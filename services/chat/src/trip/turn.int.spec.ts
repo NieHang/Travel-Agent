@@ -228,7 +228,7 @@ describe('TurnService', () => {
     expect(end.components[0]).toMatchObject({ type: 'form' });
     expect(end.message.metadata).not.toHaveProperty('trace');
 
-    llm.responses.push([...searchAndShow('hotels'), { type: 'text', delta: DRAFT }]);
+    llm.responses.push([...searchAndShow('hotels'), { type: 'text', delta: DRAFT }, { type: 'text', delta: '。' }]);
     const events = await send({
       revision: 2,
       command: { type: 'submit_requirements', values: { departureDate: '2026-12-01', returnDate: '2026-12-03', travelers: 4 } },
@@ -236,8 +236,10 @@ describe('TurnService', () => {
     expect(events.filter((e) => e.type === 'status').map((e) => e.type === 'status' && e.phase)).toEqual(['searching', 'writing', 'organizing']);
     // The draft streams to the panel; the chat gets a short reply.
     expect(events.filter((e) => e.type === 'text')).toEqual([]);
-    expect(events.filter((e) => e.type === 'draft').map((e) => e.type === 'draft' && e.delta).join('')).toBe(DRAFT);
+    const drafts = events.filter(e => e.type === 'draft');
     end = done(events);
+    expect(events[1]).toMatchObject({ type: 'draft', trip: { days: [], overview: null } });
+    expect(drafts.at(-1)?.trip.days).toEqual(end.trip!.days.slice(0, 1));
     expect(end.message.content).toBe('完整行程在行程面板中。');
     expect(end.trip).toMatchObject({ status: 'draft', destination: '杭州', overview: '## 杭州行程草稿' });
     expect(end.trip!.itineraryMarkdown).toContain('**第 1 天 | 西湖（轻松）**\n- 10:00 西湖\n- 今晚：Casa do Fado Alfama');
@@ -602,14 +604,19 @@ describe('TurnService', () => {
 
   it('keeps a stopped draft out of the chat', async () => {
     llm.classifications.push(planned({ destination: '杭州', tripType: 'solo', departureDate: '2026-12-01', returnDate: '2026-12-03', travelers: 1 }));
-    llm.responses.push([{ type: 'text', delta: '## 草稿' }]);
+    llm.responses.push([{ type: 'text', delta: DRAFT }, { type: 'text', delta: '。' }]);
     llm.hang = true;
     const controller = new AbortController();
     for await (const e of turns.run(conversationId, { revision: 0, command: { type: 'message', text: '…' } }, controller.signal))
-      if (e.type === 'draft') controller.abort();
+      if (e.type === 'draft' && e.trip.days.length === 1) controller.abort();
+    expect(controller.signal.aborted).toBe(true);
     const assistant = await prisma.message.findFirstOrThrow({ where: { conversationId, role: 'ASSISTANT' } });
     expect(assistant).toMatchObject({ status: 'partial', content: '' });
     expect((await prisma.conversation.findUniqueOrThrow({ where: { id: conversationId } })).tripState).toBeNull();
+    llm.hang = false;
+    llm.classifications.push(chatted);
+    llm.responses.push([{ type: 'text', delta: '你好' }]);
+    expect(done(await send({ revision: 1, command: { type: 'message', text: '你好' } })).message.content).toBe('你好');
   });
 
   it('keeps the context in step with what a stopped turn saved', async () => {

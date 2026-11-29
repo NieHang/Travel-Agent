@@ -1,6 +1,6 @@
 import type { ResultItem, TripView } from '@autix/contracts'
 import { makeTripView } from '@/test/fixtures'
-import { coverFacts, dayDates, dayMap, stayRun, timeMark } from './plan-model'
+import { coverFacts, dayDates, dayMap, stayRun, timeMark, tripDays } from './plan-model'
 import { sheetTabs } from './tabs'
 
 type Day = TripView['days'][number]
@@ -31,6 +31,24 @@ describe('dayDates', () => {
 
   it('has no dates while the trip has no departure date', () => {
     expect(dayDates(makeTripView({ departureDate: null, days: [day(), day()] }))).toEqual([null, null])
+  })
+
+  it('dates days not written yet when given a count', () => {
+    expect(dayDates(makeTripView({ departureDate: '2026-11-29', days: [day()] }), 3)).toEqual([
+      utc('2026-11-29'), utc('2026-11-30'), utc('2026-12-01'),
+    ])
+  })
+})
+
+describe('tripDays', () => {
+  it('counts both the departure and the return day, across a month end', () => {
+    expect(tripDays(kyoto)).toBe(5)
+    expect(tripDays(makeTripView({ departureDate: '2026-11-30', returnDate: '2026-12-02' }))).toBe(3)
+  })
+
+  it('is null without both dates', () => {
+    expect(tripDays(makeTripView({ returnDate: null }))).toBeNull()
+    expect(tripDays(makeTripView({ departureDate: null }))).toBeNull()
   })
 })
 

@@ -1,20 +1,21 @@
+import { isDeepStrictEqual } from 'node:util';
 import type { BaseMessage } from '@langchain/core/messages';
 import type { StatusPhase } from '@autix/contracts';
 import type { Effect, EditTarget } from './commands.js';
 import { copy } from './copy.js';
-import { mergeStays, overviewLine, parseDraft, splice, type PlanDay } from './itinerary.js';
+import { dayText, mergeStays, overviewLine, parseDraft, settledDraft, splice, type PlanDay } from './itinerary.js';
 import type { TripLlm } from './llm.js';
 import { groundResults } from './results.js';
 import type { TripState } from './state.js';
 import { MAX_STORED_RESULTS, USE_STAY, WRITE_DAY, type EditCall, type LoopEvent } from './tool-loop.js';
 
-/** What a turn streams while an effect runs; the same shapes as TripStreamEvent. */
+/** What a turn streams while an effect runs. */
 export type EffectEvent =
   | { type: 'status'; phase: StatusPhase }
   /** Chat bubble text: an answer or a revise summary. */
   | { type: 'text'; delta: string }
-  /** The itinerary markdown while it is written, for the panel. */
-  | { type: 'draft'; delta: string };
+  /** The settled itinerary while it is written. */
+  | { type: 'draft'; state: TripState };
 
 export type EffectObservation = LoopEvent | { type: 'grounding'; kept: number; dropped: number };
 
@@ -34,7 +35,8 @@ export async function* runEffect(
   const next = input.state;
   const target = effect.type === 'revise' ? effect.target : undefined;
   const edits = new Edits(next, target ?? { days: [], nights: [] });
-  const stream = effect.type === 'itinerary' ? 'draft' : 'text';
+  const drafting = effect.type === 'itinerary' ? new Drafting(llm, next.locale, signal) : null;
+  if (drafting) yield { type: 'draft', state: { ...next, ...drafting.shown } };
   let text = '';
   for await (const event of llm.respond(effect.type, { ...input, target }, signal)) {
     signal.throwIfAborted();
@@ -47,7 +49,7 @@ export async function* runEffect(
         if (!event.delta) break;
         if (!text) yield { type: 'status', phase: 'writing' };
         text += event.delta;
-        yield { type: stream, delta: event.delta };
+        if (!drafting) yield { type: 'text', delta: event.delta };
         break;
       case 'discard_text':
         // Narration before a tool call; the client drops what it streamed when a search starts.
@@ -72,36 +74,99 @@ export async function* runEffect(
         event.reply = edits.apply(event.call);
         break;
     }
+    const written = drafting?.progress(text, next.stays);
+    if (written) yield { type: 'draft', state: { ...next, ...written } };
   }
-  const c = copy(next.locale);
-  switch (effect.type) {
-    case 'answer':
-      return text || null;
-    case 'itinerary': {
-      if (!text.trim()) throw new Error('Empty itinerary');
-      yield { type: 'status', phase: 'organizing' };
-      const draft = parseDraft(text, next.stays);
-      const [brief, stops] = await Promise.all([
-        llm.extractBrief(draft.preamble, next.locale, signal),
-        Promise.all(draft.days.map((day) => llm.extractStops(day, next.locale, signal))),
-      ]);
-      Object.assign(next, brief);
-      next.preamble = draft.preamble;
-      next.days = draft.days.map((day, i) => ({ ...day, stops: stops[i] }));
-      next.footer = draft.footer;
-      return c.draftReady(overviewLine(next.preamble));
+  if (drafting) {
+    if (!text.trim()) throw new Error('Empty itinerary');
+    yield { type: 'status', phase: 'organizing' };
+    Object.assign(next, await drafting.finish(text, next.stays));
+    return copy(next.locale).draftReady(overviewLine(next.preamble));
+  }
+  if (effect.type === 'answer') return text || null;
+  if (edits.days.size || edits.preamble !== undefined) yield { type: 'status', phase: 'organizing' };
+  const rewritten = await Promise.all(
+    [...edits.days].map(async ([i, day]) => [i, { ...day, stops: await llm.extractStops(day, next.locale, signal) }] as const),
+  );
+  if (edits.preamble !== undefined) Object.assign(next, await llm.extractBrief(edits.preamble, next.locale, signal));
+  const spliced = splice(next, { days: new Map(rewritten), preamble: edits.preamble, nights: edits.nights });
+  next.preamble = spliced.preamble;
+  next.days = spliced.days;
+  return text || null;
+}
+
+type Brief = Pick<TripState, 'tip' | 'todos'>;
+type Written = Pick<TripState, 'preamble' | 'days' | 'footer'> & Brief;
+type Extraction<T> = {
+  promise: Promise<T>;
+  result: { status: 'pending' } | { status: 'done'; value: T } | { status: 'failed'; error: unknown };
+};
+
+function extraction<T>(cache: Map<string, Extraction<T>>, key: string, start: () => Promise<T>): Extraction<T> {
+  const cached = cache.get(key);
+  if (cached) return cached;
+  const entry: Extraction<T> = { promise: start(), result: { status: 'pending' } };
+  // A withdrawn input may never be awaited by finish.
+  void entry.promise.then(
+    value => { entry.result = { status: 'done', value }; },
+    (error: unknown) => { entry.result = { status: 'failed', error }; },
+  );
+  cache.set(key, entry);
+  return entry;
+}
+
+class Drafting {
+  private readonly briefs = new Map<string, Extraction<Brief>>();
+  private readonly stops = new Map<string, Extraction<PlanDay['stops']>>();
+  private lines = '';
+  private stays: TripState['stays'] = null;
+  private settled: ReturnType<typeof settledDraft> = { preamble: null, days: [] };
+  private hadText = false;
+  shown: Written = { preamble: null, tip: null, todos: [], days: [], footer: '' };
+
+  constructor(private readonly llm: TripLlm, private readonly locale: TripState['locale'], private readonly signal: AbortSignal) {}
+
+  private brief(preamble: string) {
+    return extraction(this.briefs, preamble, () => this.llm.extractBrief(preamble, this.locale, this.signal));
+  }
+
+  private dayStops(day: Omit<PlanDay, 'stops'>) {
+    return extraction(this.stops, dayText(day), () => this.llm.extractStops(day, this.locale, this.signal));
+  }
+
+  progress(text: string, stays: TripState['stays']): Written | null {
+    const withdrawn = this.hadText && !text;
+    this.hadText = Boolean(text);
+    const lines = text.slice(0, text.lastIndexOf('\n') + 1);
+    if (lines !== this.lines || stays !== this.stays) {
+      this.lines = lines;
+      this.stays = stays;
+      this.settled = settledDraft(lines, stays);
     }
-    case 'revise': {
-      if (edits.days.size || edits.preamble !== undefined) yield { type: 'status', phase: 'organizing' };
-      const rewritten = await Promise.all(
-        [...edits.days].map(async ([i, day]) => [i, { ...day, stops: await llm.extractStops(day, next.locale, signal) }] as const),
-      );
-      if (edits.preamble !== undefined) Object.assign(next, await llm.extractBrief(edits.preamble, next.locale, signal));
-      const spliced = splice(next, { days: new Map(rewritten), preamble: edits.preamble, nights: edits.nights });
-      next.preamble = spliced.preamble;
-      next.days = spliced.days;
-      return text || null;
+    const { preamble, days } = this.settled;
+    const brief = preamble === null ? null : this.brief(preamble).result;
+    if (brief?.status === 'failed') throw brief.error;
+    const ready: PlanDay[] = [];
+    for (const [index, day] of days.entries()) {
+      const stops = this.dayStops(day).result;
+      if (stops.status === 'failed') throw stops.error;
+      if (stops.status === 'done' && ready.length === index) ready.push({ ...day, stops: stops.value });
     }
+    const written: Written = brief?.status === 'done'
+      ? { preamble, ...brief.value, days: ready, footer: '' }
+      : { preamble: null, tip: null, todos: [], days: [], footer: '' };
+    if (!withdrawn && isDeepStrictEqual(written, this.shown)) return null;
+    this.shown = written;
+    return written;
+  }
+
+  async finish(text: string, stays: TripState['stays']): Promise<Written> {
+    const draft = parseDraft(text, stays);
+    const [brief, days] = await Promise.all([
+      this.brief(draft.preamble).promise,
+      Promise.all(draft.days.map(async day => ({ ...day, stops: await this.dayStops(day).promise }))),
+    ]);
+    return { ...draft, ...brief, days };
   }
 }
 

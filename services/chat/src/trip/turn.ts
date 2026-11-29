@@ -13,7 +13,7 @@ import { CommandError, assertAllowed, reduce, uncheckedDestination } from './com
 import { copy, lookupSubject } from './copy.js';
 import { TRIP_LLM, type TripLlm } from './llm.js';
 import { runEffect } from './effect.js';
-import { readState, toTripView, type TripState } from './state.js';
+import { readState, toDraftView, toTripView, type TripState } from './state.js';
 import { describe, render, stageMessage } from './view.js';
 import { lookupCount, TurnTraceBuilder } from './trace.js';
 
@@ -120,7 +120,7 @@ export class TurnService {
             // Only chat text is kept as a partial reply; a half-written draft never lands in the chat.
             if (event.type === 'text') text += event.delta;
             if (event.type === 'status' && event.phase === 'searching') text = '';
-            yield event;
+            yield event.type === 'draft' ? { type: 'draft', trip: toDraftView(event.state, placeImage) } : event;
           }
         } finally {
           await events.return(null);

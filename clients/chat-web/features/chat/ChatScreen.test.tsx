@@ -885,6 +885,51 @@ it('restores the latest panel snapshot without loading older failed message page
   expect(listCursors).toEqual([null])
 })
 
+it('生成行程时面板显示写好的天；停止后回到保存的行程，不留草稿里的天', async () => {
+  nav.path = '/chat/conv_1'
+  onList({ first: { items: [], nextCursor: null } })
+  const saved = makeTripView({ status: 'collecting', destination: '杭州', departureDate: '2026-12-01', returnDate: '2026-12-02' })
+  let uiStateServed = false
+  server.use(
+    http.get(apiUrl('/api/conversations/:id/ui-state'), () => {
+      uiStateServed = true
+      return HttpResponse.json({ revision: 1, components: [], trip: saved })
+    }),
+  )
+  const stream = sseController()
+  onSend(() => sseResponse(stream.body))
+  const { user } = renderScreen()
+  await waitFor(() => expect(uiStateServed).toBe(true))
+  await typeAndSend(user, '生成行程')
+  await waitFor(() => expect(sends).toBe(1))
+  const day = {
+    title: '第 1 天 | 市区漫步（轻松）', heading: '市区漫步', pace: 'light' as const, stay: null,
+    stops: [{ name: '西湖', note: null, time: null, hours: null, transit: null, image: null }],
+  }
+  act(() =>
+    stream.push(
+      ev.userMessage(userMsg({ conversationId: 'conv_1', content: '生成行程' })),
+      { type: 'draft', trip: { ...saved, status: 'draft' } },
+      { type: 'draft', trip: { ...saved, status: 'draft', days: [day] } },
+    ),
+  )
+
+  await user.click(screen.getByRole('button', { name: '查看行程' }))
+  const dialog = await screen.findByRole('dialog')
+  expect(await within(dialog).findByRole('heading', { name: '市区漫步' })).toBeInTheDocument()
+  expect(within(dialog).getByText('行程草稿')).toBeInTheDocument()
+  expect(within(within(dialog).getByRole('radiogroup', { name: '选择哪一天' })).getAllByRole('radio')).toHaveLength(2)
+  await user.click(within(dialog).getByRole('button', { name: '关闭' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+  await user.click(screen.getByRole('button', { name: '停止' }))
+  await user.click(screen.getByRole('button', { name: '查看行程' }))
+  const reopened = await screen.findByRole('dialog')
+  expect(await within(reopened).findByText('完善需求中')).toBeInTheDocument()
+  expect(within(reopened).getByText('尚无行程草稿')).toBeInTheDocument()
+  expect(within(reopened).queryByRole('heading', { name: '市区漫步' })).toBeNull()
+})
+
 it('已有会话发送：请求体带当前 trip revision、message 命令与 locale；点击组件发送对应命令', async () => {
   nav.path = '/chat/conv_1'
   onList({ first: { items: [], nextCursor: null } })

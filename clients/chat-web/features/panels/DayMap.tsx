@@ -1,6 +1,7 @@
 'use client'
 
 import type { TripView } from '@autix/contracts'
+import { motion, type MotionProps } from 'motion/react'
 import Image from 'next/image'
 import { useState } from 'react'
 import { dayMap, stopHue, type MapPin } from './plan-model'
@@ -24,10 +25,11 @@ const PIN_STEP = 64
  * A drawn town, not a real map: every stop of the day sits on it with its photo and name, joined by a
  * dotted route. It is as tall as the timeline beside it, and never too short for its pins.
  */
-export function DayMap({ stops, day }: { stops: TripView['days'][number]['stops']; day: number }) {
+export function DayMap({ stops, day, entrance }: { stops: TripView['days'][number]['stops']; day: number; entrance: MotionProps }) {
   const { pins, route } = dayMap(stops, day)
   return (
-    <div
+    <motion.div
+      {...entrance}
       aria-hidden
       data-testid="day-map"
       // The @3xl variant reads PlanTab's row: a column beside the timeline once both fit, else full width under it.
@@ -57,7 +59,7 @@ export function DayMap({ stops, day }: { stops: TripView['days'][number]['stops'
           <Pin key={`${i}:${pin.name}`} pin={pin} index={i} />
         ))}
       </div>
-    </div>
+    </motion.div>
   )
 }
 

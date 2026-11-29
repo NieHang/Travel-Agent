@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { ResultGroupSchema } from '@autix/contracts';
 import type { Effect } from './commands.js';
 import { runEffect } from './effect.js';
-import { parseDraft, renderPlan } from './itinerary.js';
+import { parseDraft, renderPlan, type PlanDay } from './itinerary.js';
 import type { LlmTask, RespondInput, TripLlm } from './llm.js';
 import { initialState, type TripState } from './state.js';
 import type { LoopEvent } from './tool-loop.js';
@@ -25,7 +25,7 @@ function scripted(events: LoopEvent[]) {
       }
     },
     extractBrief: vi.fn(async () => ({ tip: 'Visit early.', todos: [{ kind: 'reserve' as const, title: 'Reserve entry', note: null }] })),
-    extractStops: async (day) => [{ name: day.title.split('|')[1].trim(), note: null, time: null, hours: null, closes: null, transit: null }],
+    extractStops: vi.fn(async (day: Pick<PlanDay, 'title' | 'body'>) => [{ name: day.title.split('|')[1].trim(), note: null, time: null, hours: null, closes: null, transit: null }]),
   } satisfies TripLlm;
   return { llm, replies };
 }
@@ -50,10 +50,22 @@ function drafted(): TripState {
 describe('runEffect: itinerary', () => {
   it('streams the draft to the panel, splits it into days and replies with the overview', async () => {
     const state = { ...initialState(4, 'en'), stays };
-    const { llm } = scripted([{ type: 'text', delta: kyoto.slice(0, 40) }, { type: 'text', delta: kyoto.slice(40) }]);
+    const split = kyoto.indexOf('- 07:30');
+    const { llm } = scripted([
+      { type: 'text', delta: kyoto.slice(0, split) },
+      { type: 'text', delta: '- ' },
+      { type: 'text', delta: kyoto.slice(split + 2) },
+    ]);
     const { reply, streamed } = await run(llm, { type: 'itinerary' }, state);
     expect(streamed.filter((e) => e.type === 'text')).toEqual([]);
-    expect(streamed.filter((e) => e.type === 'draft').map((e) => e.type === 'draft' && e.delta).join('')).toBe(kyoto);
+    expect(streamed[0]).toMatchObject({ type: 'draft', state: { days: [], preamble: null } });
+    const drafts = streamed.filter(e => e.type === 'draft');
+    expect(drafts.map(e => e.state.days.length)).toEqual([0, 1]);
+    expect(drafts[1].state).toMatchObject({
+      days: [state.days[0]], tip: 'Visit early.', todos: [{ title: 'Reserve entry' }],
+    });
+    expect(llm.extractStops).toHaveBeenCalledTimes(4);
+    expect(llm.extractBrief).toHaveBeenCalledTimes(1);
     expect(state.days.map((d) => [d.stayRef, d.stops[0]?.name])).toEqual([
       ['h1', 'Kyoto Station area · Nishiki Market (light)'],
       ['h1', 'Fushimi Inari Taisha · Tofuku-ji · Gion (standard)'],
@@ -63,6 +75,41 @@ describe('runEffect: itinerary', () => {
     expect(llm.extractBrief).toHaveBeenCalledWith(state.preamble, 'en', expect.any(AbortSignal));
     expect(state).toMatchObject({ tip: 'Visit early.', todos: [{ kind: 'reserve', title: 'Reserve entry', note: null }] });
     expect(reply).toMatch(/^Kyoto 3 nights, one base[\s\S]*The full itinerary is in the trip panel\.$/);
+  });
+
+  it('clears the shown prefix after a search and ignores a withdrawn extraction', async () => {
+    const state = initialState();
+    const { llm } = scripted([]);
+    let finishWithdrawn!: (value: Awaited<ReturnType<typeof llm.extractStops>>) => void;
+    const withdrawn = new Promise<Awaited<ReturnType<typeof llm.extractStops>>>(resolve => { finishWithdrawn = resolve; });
+    llm.extractStops.mockImplementationOnce(async () => []).mockImplementationOnce(() => withdrawn);
+    const stream = runEffect({
+      ...llm,
+      async *respond() {
+        yield { type: 'text', delta: 'Old\nDay 1 | A\nDay 2 | B\nDay 3 | C\n' };
+        yield { type: 'text', delta: '- continuing' };
+        yield { type: 'discard_text' };
+        finishWithdrawn([{ name: 'Withdrawn stop', note: null, time: null, hours: null, closes: null, transit: null }]);
+        yield { type: 'text', delta: 'New\nDay 1 | D\n- park' };
+      },
+    }, { type: 'itinerary' }, { state, history: [], text: null }, signal());
+    const events = [];
+    for await (const event of stream) events.push(event);
+    const search = events.findIndex(e => e.type === 'status' && e.phase === 'searching');
+    expect(events[search + 1]).toMatchObject({ type: 'draft', state: { preamble: null, days: [], tip: null, todos: [] } });
+    expect(events.filter(e => e.type === 'draft').map(e => e.state.days.map(d => d.title))).toEqual([[], ['Day 1 | A'], []]);
+    expect(state.days).toMatchObject([{ title: 'Day 1 | D', stops: [{ name: 'D' }] }]);
+  });
+
+  it('fails before organizing if a settled extraction rejects while writing', async () => {
+    const state = initialState();
+    const { llm } = scripted([{ type: 'text', delta: 'Day 1 | A\nDay 2 | B\n' }, { type: 'text', delta: '- more' }]);
+    llm.extractStops.mockRejectedValueOnce(new Error('stops unavailable'));
+    const events = runEffect(llm, { type: 'itinerary' }, { state, history: [], text: null }, signal());
+    expect((await events.next()).value).toMatchObject({ type: 'draft' });
+    expect((await events.next()).value).toEqual({ type: 'status', phase: 'writing' });
+    await expect(events.next()).rejects.toThrow('stops unavailable');
+    expect(state.days).toEqual([]);
   });
 
   it('fails on an empty draft so the old state is kept', async () => {

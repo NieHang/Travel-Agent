@@ -7,17 +7,25 @@ import { ResultCard } from '@/components/ai-ui/ResultCard'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Markdown } from '@/components/ui/Markdown'
 import { PillLink } from '@/components/ui/PillButton'
+import { Skeleton } from '@/components/ui/Skeleton'
+import type { EntrancePart, StreamDraft } from '@/stores/ai-ui.store'
 import { Checklist } from './Checklist'
+import { tripDays } from './plan-model'
 import { PlanTab } from './PlanTab'
 import { useNightsLabel } from './StayCard'
 import { TripCover } from './TripCover'
 import type { SheetTab } from './tabs'
 
+const NO_DRAFT: StreamDraft = { status: 'none' }
+const ignore = () => {}
+
 export type LiveTripPanelsProps = {
   tab: SheetTab
+  /** While the draft is `writing`, its trip: the days written so far. */
   data: TripView | null
-  /** The itinerary while it is being written. */
-  draft?: string
+  /** Which parts of the plan still play their entrance; a saved trip shown on its own never does. */
+  draft?: StreamDraft
+  markPlayed?: (part: EntrancePart) => void
   busy?: boolean
   onCommand?: (command: Command) => void
   /** Keys this viewer's checklist ticks. */
@@ -34,9 +42,19 @@ export type LiveTripPanelsProps = {
  * The trip as a cover with a sheet over its lower edge. The desktop aside renders this only at
  * lg and up and the mobile sheet only below lg, so `lg:` variants switch between the two designs.
  */
-export function LiveTripPanels({ tab, data, draft = '', busy = false, onCommand, conversationId, tabs, footer, onOpenChecklist }: LiveTripPanelsProps) {
+export function LiveTripPanels({
+  tab, data, draft = NO_DRAFT, markPlayed = ignore, busy = false, onCommand, conversationId, tabs, footer, onOpenChecklist,
+}: LiveTripPanelsProps) {
   const [day, setDay] = useState(0)
-  const lastDay = Math.max((data?.days.length ?? 0) - 1, 0)
+  const writing = draft.status === 'writing'
+  const [wasWriting, setWasWriting] = useState(writing)
+  // A new draft opens on day 1, the first day to arrive, whichever day of the old plan was selected.
+  if (writing !== wasWriting) {
+    setWasWriting(writing)
+    if (writing) setDay(0)
+  }
+  // While writing, every date gets a day, written or not, so the picker does not grow as days arrive.
+  const dayCount = data ? Math.max(data.days.length, writing ? (tripDays(data) ?? 0) : 0) : 0
   return (
     <div data-testid="live-trip-panel" className="flex flex-col text-trip-ink">
       <TripCover data={data} />
@@ -46,10 +64,12 @@ export function LiveTripPanels({ tab, data, draft = '', busy = false, onCommand,
           tab={tab}
           data={data}
           draft={draft}
+          markPlayed={markPlayed}
           busy={busy}
           onCommand={onCommand}
           conversationId={conversationId}
-          day={Math.min(day, lastDay)}
+          dayCount={dayCount}
+          day={Math.min(day, Math.max(dayCount - 1, 0))}
           onDay={setDay}
           onOpenChecklist={onOpenChecklist}
         />
@@ -59,27 +79,51 @@ export function LiveTripPanels({ tab, data, draft = '', busy = false, onCommand,
   )
 }
 
-function TabBody({ tab, data, draft, busy, onCommand, conversationId, day, onDay, onOpenChecklist }: {
+function TabBody({ tab, data, draft, markPlayed, busy, onCommand, conversationId, dayCount, day, onDay, onOpenChecklist }: {
   tab: SheetTab
   data: TripView | null
-  draft: string
+  draft: StreamDraft
+  markPlayed: (part: EntrancePart) => void
   busy: boolean
   onCommand?: (command: Command) => void
   conversationId: string | null
+  dayCount: number
   day: number
   onDay: (day: number) => void
   onOpenChecklist?: () => void
 }) {
   const t = useTranslations('panels')
-  if (draft && tab === 'plan') return <MarkdownCard content={draft} />
   if (!data || conversationId === null) return <EmptyState icon={MapIcon} title={t('live.empty')} />
+  const writing = draft.status === 'writing'
   switch (tab) {
     case 'plan':
-      if (data.days.length)
-        return <PlanTab data={data} day={day} onDay={onDay} conversationId={conversationId} onOpenChecklist={onOpenChecklist} />
+      if (data.days.length || writing)
+        return (
+          <PlanTab
+            data={data}
+            dayCount={dayCount}
+            day={day}
+            onDay={onDay}
+            conversationId={conversationId}
+            onOpenChecklist={onOpenChecklist}
+            draft={draft}
+            markPlayed={markPlayed}
+          />
+        )
       return data.itineraryMarkdown ? <MarkdownCard content={data.itineraryMarkdown} /> : <EmptyState icon={NotebookPen} title={t('live.waiting')} />
     case 'checklist':
-      return data.todos.length ? <Checklist todos={data.todos} conversationId={conversationId} /> : <EmptyState icon={SquareCheckBig} title={t('live.noTodos')} />
+      if (data.todos.length) return <Checklist todos={data.todos} conversationId={conversationId} />
+      // The checklist arrives with the first day.
+      if (writing && !data.days.length)
+        return (
+          <div aria-busy className="flex flex-col gap-4">
+            <Skeleton className="h-8 w-1/2" />
+            <div className="grid gap-3">
+              {[0, 1, 2].map((i) => <Skeleton key={i} className="h-[68px] rounded-trip-md!" />)}
+            </div>
+          </div>
+        )
+      return <EmptyState icon={SquareCheckBig} title={t('live.noTodos')} />
     case 'hotels':
       if (onCommand && data.stayPlan.some((segment) => segment.options.length))
         return (

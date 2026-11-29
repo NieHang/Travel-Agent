@@ -1,5 +1,5 @@
 import type { ResultGroup, ResultItem } from '@autix/contracts';
-import { initialState, readState, toTripView, type TripState } from './state.js';
+import { initialState, readState, toDraftView, toTripView, type TripState } from './state.js';
 
 const hotel = (ref: string): ResultItem => ({
   ref,
@@ -52,17 +52,19 @@ describe('toTripView', () => {
   });
 
   it('attaches each day to its stay card', () => {
-    const view = toTripView(
-      state({
-        stage: 'review',
-        preamble: '# 草稿',
-        stays: group('hotels', ['h1']),
-        days: [
-          { title: '第 1 天', body: '', stops: [], stayRef: 'h1' },
-          { title: '第 2 天', body: '', stops: [], stayRef: null },
-        ],
-      }),
-    )!;
+    const trip = state({
+      stage: 'review',
+      preamble: '# 草稿',
+      stays: group('hotels', ['h1']),
+      days: [
+        { title: '第 1 天', body: '', stops: [], stayRef: 'h1' },
+        { title: '第 2 天', body: '', stops: [], stayRef: null },
+      ],
+    });
+    const view = toTripView(trip)!;
+    expect(toDraftView(trip, () => null)).toMatchObject({
+      status: 'draft', overview: '# 草稿', days: view.days, stayPlan: [], itineraryMarkdown: null,
+    });
     expect(view.days.map((d) => d.stay?.ref ?? null)).toEqual(['h1', null]);
     expect(view.stayPlan).toEqual([{ nights: { from: 0, to: 0 }, stay: expect.objectContaining({ ref: 'h1' }), options: [expect.objectContaining({ ref: 'h1' })] }]);
     expect(view.itineraryMarkdown).toBe('# 草稿\n\n**第 1 天**\n- 今晚：Hotel h1\n\n**第 2 天**');
