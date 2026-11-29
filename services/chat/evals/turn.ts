@@ -26,6 +26,8 @@ export async function turn(
   let roundsExhausted = false;
   if (effect) {
     const events = runEffect(llm, effect, { text, state: next, history }, signal, (e) => {
+      if (e.type === 'text') draft += e.delta;
+      if (e.type === 'discard_text') draft = '';
       if (e.type === 'wiki_read') options.onRead?.(e.pages.map(page => page.id));
       if (e.type === 'rounds_exhausted') roundsExhausted = true;
       if (e.type === 'tool_call') {
@@ -39,9 +41,6 @@ export async function turn(
         reply = step.value;
         break;
       }
-      // `draft` is the model's raw text (the itinerary markdown, or the reply for other effects).
-      if (step.value.type === 'status' && step.value.phase === 'searching') draft = '';
-      if (step.value.type !== 'status') draft += step.value.delta;
     }
   }
   return { classified, place, next, effect: effect?.type ?? null, draft, reply, calls, toolCalls, toolResults, roundsExhausted };

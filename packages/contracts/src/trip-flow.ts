@@ -216,8 +216,9 @@ export const TripStreamEventSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('start'), userMessage: MessageSchema }),
   z.object({ type: z.literal('status'), phase: StatusPhaseSchema }),
   z.object({ type: z.literal('text'), delta: z.string() }),
-  // The itinerary markdown while it is written; it goes to the panel, not the chat bubble.
-  z.object({ type: z.literal('draft'), delta: z.string() }),
+  // The trip while its itinerary is written, for the panel. Each one replaces the last: `days` holds the days
+  // that can no longer change (none at first, fewer after the model withdraws text), `stayPlan` stays empty.
+  z.object({ type: z.literal('draft'), trip: TripViewSchema }),
   z.object({
     type: z.literal('done'),
     message: MessageSchema,

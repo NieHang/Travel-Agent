@@ -250,5 +250,4 @@ token 定义在 [app/globals.css](app/globals.css)，动效参数在 [lib/motion
 | 字阶 | 用 `text-[13px]`、`text-[15px]` 等任意值，另有 14、16、17、20px | 在 `@theme` 里定义七档字阶 token 并替换 |
 | 衬线强调字体 | 未加载 | 选定并加载一款衬线斜体，仅拉丁字符 |
 | 旧圆角与阴影 | `rounded-card`、`rounded-panel`、`shadow-float`、一处 `rounded-[30px]` | 换成 4.2、4.3 的 token 后删除 |
-| 零散的动效时长 | `ReplyTrace`（0.28s）、`BrandLoader`（1.2s）、`FloatingCard`（6s）写在组件里 | 在 `lib/motion.ts` 里补上时长常量并引用 |
 | 文字滚动替换 | 没有共用实现 | 第二次用到时抽成 `components/ui` 里的组件 |

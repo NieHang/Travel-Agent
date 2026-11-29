@@ -1,3 +1,4 @@
+import { setImmediate } from 'node:timers/promises';
 import type { BaseMessage } from '@langchain/core/messages';
 import type { Classified, Place } from './commands.js';
 import type { PlanDay, Stop } from './itinerary.js';
@@ -46,8 +47,14 @@ export class FakeTripLlm implements TripLlm {
     const chunks =
       task === 'answer'
         ? FAKE_REPLY_CHUNKS
-        : [`## ${input.state.requirements.destination ?? ''}行程草稿\n\n**总览**：轻松\n${CROWD_TIP}\n\n**出发前要办**\n- ${ARRIVAL_TASK}\n\n`, '**第 1 天 | 市区漫步（轻松）**\n- 10:00 市区漫步'];
-    for (const delta of chunks) {
+        : [
+            `## ${input.state.requirements.destination ?? ''}行程草稿\n\n**总览**：轻松\n${CROWD_TIP}\n\n**出发前要办**\n- ${ARRIVAL_TASK}\n\n`,
+            '**第 1 天 | 市区漫步（轻松）**\n- 10:00 市区漫步\n\n',
+            '**第 2 天 | 河畔散步（轻松）**\n',
+            '- 09:00 河畔散步',
+          ];
+    for (const [index, delta] of chunks.entries()) {
+      if (task === 'itinerary' && index > 0) await setImmediate();
       signal.throwIfAborted();
       yield { type: 'text', delta };
     }

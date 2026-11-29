@@ -1,8 +1,10 @@
-import { fireEvent, screen, within } from '@testing-library/react'
+import { act, fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ResultItem, TripView } from '@autix/contracts'
+import { useStore } from 'zustand'
 import { Toaster } from '@/components/ui/toast'
-import { makeTripView } from '@/test/fixtures'
+import { createAIUIStore } from '@/stores/ai-ui.store'
+import { makeMessage, makeTripView } from '@/test/fixtures'
 import { renderWithProviders } from '@/test/render'
 import { LiveTripPanels } from './LiveTripPanels'
 import { MobileTrip } from './MobileTrip'
@@ -230,15 +232,179 @@ it('桌面顶栏的标签同手机一样只在有结果时给出路线和热点�
   expect(tabs()).toEqual(['行程', '酒店', '路线', '热点'])
 })
 
-describe('草稿与空态', () => {
-  it('草稿生成时行程页显示正在写的草稿，完成后按天显示', () => {
-    const { rerender } = renderWithProviders(<LiveTripPanels tab="plan" data={null} draft={'## 正在写\n\n第 1 天'} conversationId="c-draft" />)
-    expect(screen.getByRole('heading', { name: '正在写' })).toBeInTheDocument()
-    rerender(<LiveTripPanels tab="plan" data={kyoto} conversationId="c-draft" />)
-    expect(screen.queryByRole('heading', { name: '正在写' })).toBeNull()
-    expect(screen.getByRole('heading', { name: '京都站周边 · 东本愿寺' })).toBeInTheDocument()
+describe('边写边显示的行程', () => {
+  /** The trip a `draft` event carries once its first `count` days are written. */
+  const written = (count: number): TripView => ({
+    ...kyoto,
+    stayPlan: [],
+    days: kyoto.days.slice(0, count),
+    tip: count ? kyoto.tip : null,
+    todos: count ? kyoto.todos : [],
   })
 
+  /** The panel wired to a real stream store, the way ChatScreen wires it. */
+  function Streamed({ store, mobile = false }: { store: ReturnType<typeof createAIUIStore>; mobile?: boolean }) {
+    const { draft, trip, markPlayed } = useStore(store)
+    const data = draft.status === 'writing' ? draft.trip : (trip ?? null)
+    return mobile
+      ? <MobileTrip data={data} draft={draft} markPlayed={markPlayed} conversationId="c-stream" />
+      : <LiveTripPanels tab="plan" data={data} draft={draft} markPlayed={markPlayed} conversationId="c-stream" />
+  }
+
+  function stream() {
+    const store = createAIUIStore()
+    store.getState().begin('r1', 'c-stream')
+    return {
+      store,
+      draft: (count: number) => act(() => store.getState().receive('r1', { type: 'draft', trip: written(count) })),
+      done: () => act(() => store.getState().receive('r1', { type: 'done', message: makeMessage({ role: 'ASSISTANT' }), components: [], trip: kyoto })),
+      played: () => {
+        const { draft } = store.getState()
+        return draft.status === 'none' ? null : draft.played
+      },
+    }
+  }
+
+  const dayTiles = () => within(screen.getByRole('radiogroup', { name: '选择哪一天' })).getAllByRole('radio')
+  const skeleton = () => screen.queryByText(/^第 \d 天$/)?.closest('[aria-busy="true"]') ?? null
+  /** The element that carries a day's or the tip's entrance. */
+  const animated = (text: string) => {
+    const element = screen.getByText(text)
+    return element.tagName === 'H2' ? element.parentElement : element
+  }
+  /** Whether it played its entrance: an entrance leaves the opacity it animates on the element. */
+  const entered = (text: string) => animated(text)?.style.opacity !== ''
+
+  it('第一天写好前：每个日期一天，选中的一天是骨架，不显示 Markdown 或空态', () => {
+    const { store, draft } = stream()
+    renderWithProviders(<Streamed store={store} />)
+    act(() => store.getState().receive('r1', { type: 'draft', trip: { ...written(0), itineraryMarkdown: '## 京都行程草稿' } }))
+    expect(dayTiles().map((d) => d.textContent)).toEqual(['周日22', '周一23', '周二24', '周三25', '周四26'])
+    expect(dayTiles()[0]).toHaveAttribute('aria-checked', 'true')
+    expect(skeleton()).toHaveTextContent('第 1 天')
+    expect(screen.queryByRole('heading', { name: '京都行程草稿' })).toBeNull()
+    expect(screen.queryByText('尚无行程草稿')).toBeNull()
+    draft(1)
+    expect(skeleton()).toBeNull()
+  })
+
+  it('第一天到达时提示、清单和第一天入场，各记一次', () => {
+    const { store, draft, played } = stream()
+    renderWithProviders(<Streamed store={store} />)
+    draft(0)
+    draft(1)
+    expect(animated('京都站周边 · 东本愿寺')).toHaveStyle({ opacity: '0' })
+    expect(animated('红叶季人多：清水寺、东福寺一带早出门')).toHaveStyle({ opacity: '0' })
+    expect(screen.getByRole('region', { name: '出发前要办' })).toBeInTheDocument()
+    expect(played()).toEqual(new Set(['brief', 0]))
+  })
+
+  it('其他天到达时不动，第一次选中时才入场', async () => {
+    const { store, draft, played } = stream()
+    const { user } = renderWithProviders(<Streamed store={store} />)
+    draft(1)
+    draft(2)
+    expect(played()).toEqual(new Set(['brief', 0]))
+    await user.click(dayTiles()[1])
+    expect(entered('伏见稻荷大社 · 东福寺')).toBe(true)
+    expect(played()).toEqual(new Set(['brief', 0, 1]))
+    await user.click(dayTiles()[0])
+    expect(entered('京都站周边 · 东本愿寺')).toBe(false)
+  })
+
+  it('选中还没写到的一天显示骨架，写到时入场', async () => {
+    const { store, draft, played } = stream()
+    const { user } = renderWithProviders(<Streamed store={store} />)
+    draft(1)
+    await user.click(dayTiles()[1])
+    expect(skeleton()).toHaveTextContent('第 2 天')
+    draft(2)
+    expect(skeleton()).toBeNull()
+    expect(entered('伏见稻荷大社 · 东福寺')).toBe(true)
+    expect(played()).toEqual(new Set(['brief', 0, 1]))
+  })
+
+  it('重新生成时回到第一天，不停在旧行程选中的那天', async () => {
+    const store = createAIUIStore()
+    const { user } = renderWithProviders(<Streamed store={store} />)
+    act(() => store.setState({ trip: kyoto }))
+    await user.click(dayTiles()[2])
+    act(() => store.getState().begin('r2', 'c-stream'))
+    act(() => store.getState().receive('r2', { type: 'draft', trip: written(0) }))
+    expect(dayTiles()[0]).toHaveAttribute('aria-checked', 'true')
+    expect(skeleton()).toHaveTextContent('第 1 天')
+  })
+
+  it('撤回的天回来时再次入场', () => {
+    const { store, draft, played } = stream()
+    renderWithProviders(<Streamed store={store} />)
+    draft(1)
+    draft(0)
+    expect(skeleton()).toHaveTextContent('第 1 天')
+    expect(screen.queryByText('红叶季人多：清水寺、东福寺一带早出门')).toBeNull()
+    draft(1)
+    expect(entered('京都站周边 · 东本愿寺')).toBe(true)
+    expect(played()).toEqual(new Set(['brief', 0]))
+  })
+
+  it('写作中住宿卡片和封面不写晚数安排，完成后补上', () => {
+    const { store, draft, done } = stream()
+    renderWithProviders(<Streamed store={store} />)
+    draft(1)
+    const facts = () => within(screen.getByRole('region', { name: '住宿' })).getAllByRole('definition').map((dd) => dd.previousElementSibling?.textContent)
+    expect(within(screen.getByRole('region', { name: '住宿' })).getByText('Hotel Granvia Kyoto')).toBeInTheDocument()
+    expect(facts()).toEqual(['早餐'])
+    expect(screen.getByText('11月22日 – 26日 · 1 人 · 4 晚')).toBeInTheDocument()
+    done()
+    expect(facts()).toEqual(['入住', '退房', '早餐'])
+    expect(screen.getByText('11月22日 – 26日 · 1 人 · 4 晚不换酒店')).toBeInTheDocument()
+  })
+
+  it('完成后重新打开面板：入过场的部分不再入场，没选过的天选中时入场', async () => {
+    const { store, draft, done, played } = stream()
+    const { user, unmount } = renderWithProviders(<Streamed store={store} mobile />)
+    draft(1)
+    done()
+    unmount()
+    renderWithProviders(<Streamed store={store} mobile />)
+    expect(entered('京都站周边 · 东本愿寺')).toBe(false)
+    await user.click(dayTiles()[1])
+    expect(entered('伏见稻荷大社 · 东福寺')).toBe(true)
+    expect(played()).toEqual(new Set(['brief', 0, 1]))
+  })
+
+  it('停止后不留草稿里的天', () => {
+    const { store, draft } = stream()
+    renderWithProviders(<Streamed store={store} />)
+    draft(1)
+    act(() => store.getState().cancel('r1'))
+    expect(screen.queryByRole('heading', { name: '京都站周边 · 东本愿寺' })).toBeNull()
+    expect(screen.getByText('还没有行程')).toBeInTheDocument()
+  })
+
+  it('手机清单页在第一天写好前显示骨架', async () => {
+    const { store, draft } = stream()
+    const { user, container } = renderWithProviders(<Streamed store={store} mobile />)
+    draft(0)
+    await user.click(screen.getByRole('tab', { name: '清单' }))
+    expect(container.querySelector('[aria-busy="true"]')).toBeInTheDocument()
+    expect(screen.queryByText('出发前无待办')).toBeNull()
+    draft(1)
+    expect(screen.getByRole('button', { name: /买交通 IC 卡/ })).toBeInTheDocument()
+  })
+
+  it('保存的行程从不入场', async () => {
+    const markPlayed = vi.fn()
+    const { user } = renderWithProviders(<LiveTripPanels tab="plan" data={kyoto} markPlayed={markPlayed} conversationId="c-saved" />)
+    expect(entered('京都站周边 · 东本愿寺')).toBe(false)
+    expect(entered('红叶季人多：清水寺、东福寺一带早出门')).toBe(false)
+    await user.click(dayTiles()[1])
+    expect(entered('伏见稻荷大社 · 东福寺')).toBe(false)
+    expect(markPlayed).not.toHaveBeenCalled()
+  })
+})
+
+describe('草稿与空态', () => {
   it('还没有按天拆分时显示行程全文，没有全文时显示尚无草稿', () => {
     const collecting = makeTripView({ status: 'collecting', destination: '杭州', itineraryMarkdown: null })
     const { rerender } = renderWithProviders(<LiveTripPanels tab="plan" data={collecting} conversationId="c-md" />)

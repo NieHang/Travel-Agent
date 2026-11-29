@@ -13,10 +13,16 @@ function tripDate(isoDate: string, offset = 0): Date {
   return new Date(Date.UTC(year, month - 1, day + offset))
 }
 
-/** Each day's calendar date; null while the trip has no departure date. */
-export function dayDates(view: TripView): (Date | null)[] {
+/** The first `count` days' calendar dates; null while the trip has no departure date. */
+export function dayDates(view: TripView, count = view.days.length): (Date | null)[] {
   const { departureDate } = view
-  return view.days.map((_, i) => (departureDate ? tripDate(departureDate, i) : null))
+  return Array.from({ length: count }, (_, i) => (departureDate ? tripDate(departureDate, i) : null))
+}
+
+/** How many calendar days the trip's dates span, both included; null without both dates. */
+export function tripDays(view: TripView): number | null {
+  if (!view.departureDate || !view.returnDate) return null
+  return Math.round((tripDate(view.returnDate).getTime() - tripDate(view.departureDate).getTime()) / DAY_MS) + 1
 }
 
 export type CoverFacts = {

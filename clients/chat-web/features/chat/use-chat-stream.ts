@@ -17,6 +17,8 @@ import { streamTurn } from './ui-stream-client'
 import { uiStateKey } from './ui-state'
 import {
   createAIUIStore,
+  type EntrancePart,
+  type StreamDraft,
   type TraceStep,
   type StreamOutcome,
 } from '@/stores/ai-ui.store'
@@ -55,8 +57,9 @@ function invalidateMessages(queryClient: QueryClient, conversationId: string) {
 export function useChatStream(conversationId: string | null): {
   phase: StreamPhase
   text: string
-  /** The itinerary being written in this stream, for the panel. */
-  draft: string
+  /** The itinerary this stream drafts, for the panel; kept after `done` so entrances do not replay. */
+  draft: StreamDraft
+  markPlayed: (part: EntrancePart) => void
   activeConversationId: string | null
   components: Component[]
   /** Phases the in-flight reply has reached. */
@@ -280,7 +283,8 @@ export function useChatStream(conversationId: string | null): {
   return {
     phase,
     text: phase === 'idle' ? '' : ui.text || text,
-    draft: phase === 'idle' ? '' : ui.draft,
+    draft: ui.draft,
+    markPlayed: ui.markPlayed,
     activeConversationId,
     send,
     stop,

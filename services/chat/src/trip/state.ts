@@ -111,9 +111,19 @@ export function readState(raw: unknown, revision: number): TripState {
   return parsed.success ? { ...parsed.data, revision } : initialState(revision);
 }
 
+type PlaceImage = (name: string) => string | null;
+
 /** `placeImage` finds a stop's photo by its name; a stop without one shows its name alone. */
-export function toTripView(s: TripState, placeImage: (name: string) => string | null = () => null): TripView | null {
+export function toTripView(s: TripState, placeImage: PlaceImage = () => null): TripView | null {
   if (s.stage === 'idle' && s.results.length === 0) return null;
+  return tripView(s, placeImage);
+}
+
+export function toDraftView(s: TripState, placeImage: PlaceImage): TripView {
+  return { ...tripView(s, placeImage), status: 'draft', itineraryMarkdown: null, stayPlan: [] };
+}
+
+function tripView(s: TripState, placeImage: PlaceImage): TripView {
   const fromResults = (panel: Panel): ResultItem[] =>
     s.results.filter((g) => g.panel === panel).flatMap((g) => g.items);
   const stays = s.stays?.items ?? [];

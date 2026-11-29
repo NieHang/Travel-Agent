@@ -4,7 +4,7 @@ import type { Message, TraceVerification } from '@autix/contracts'
 import { AnimatePresence, motion } from 'motion/react'
 import { useFormatter, useTranslations } from 'next-intl'
 import { IconSwap } from '@/components/ui/IconSwap'
-import { enter, springs } from '@/lib/motion'
+import { enter, springs, tweens } from '@/lib/motion'
 import { useReducedMotion } from '@/lib/use-reduced-motion'
 import type { TraceStep } from '@/stores/ai-ui.store'
 
@@ -159,7 +159,7 @@ function Check({ draw }: { draw: boolean }) {
         strokeLinejoin="round"
         initial={draw ? { pathLength: 0 } : false}
         animate={{ pathLength: 1 }}
-        transition={{ duration: 0.28, ease: 'easeOut' }}
+        transition={tweens.stroke}
       />
     </svg>
   )

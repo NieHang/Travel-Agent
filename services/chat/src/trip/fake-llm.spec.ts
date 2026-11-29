@@ -1,3 +1,4 @@
+import { runEffect } from './effect.js';
 import { initialState } from './state.js';
 import { FakeTripLlm } from './fake-llm.js';
 
@@ -26,6 +27,14 @@ describe('FakeTripLlm', () => {
     expect(await llm.extractStops({ title: '第 1 天 | 市区漫步（轻松）', body: '' }, 'zh', signal)).toEqual([
       { name: '市区漫步', note: null, time: null, hours: null, closes: null, transit: null },
     ]);
+  });
+  it('streams a structured first day before finishing the second', async () => {
+    const state = initialState();
+    const counts = [];
+    for await (const event of runEffect(llm, { type: 'itinerary' }, { state, text: null, history: [] }, signal))
+      if (event.type === 'draft') counts.push(event.state.days.length);
+    expect(counts).toContain(1);
+    expect(state.days.map(d => d.stops[0].name)).toEqual(['市区漫步', '河畔散步']);
   });
   it('rewrites the first target day on revise', async () => {
     const events = [];

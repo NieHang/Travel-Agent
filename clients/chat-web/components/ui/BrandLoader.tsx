@@ -4,6 +4,7 @@ import { useReducedMotion } from '@/lib/use-reduced-motion'
 
 import { motion } from 'motion/react'
 import { useTranslations } from 'next-intl'
+import { loops } from '@/lib/motion'
 import { LogoDot } from './Logo'
 
 export function BrandLoader() {
@@ -19,7 +20,7 @@ export function BrandLoader() {
         aria-hidden
         className="block"
         animate={reduced ? { opacity: [1, 0.5, 1] } : { scale: [1, 1.5, 1] }}
-        transition={{ duration: 1.2, repeat: Infinity, ease: 'easeInOut' }}
+        transition={loops.pulse}
       >
         <LogoDot className="size-6 bg-lime" />
       </motion.span>

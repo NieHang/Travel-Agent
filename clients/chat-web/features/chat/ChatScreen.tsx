@@ -29,6 +29,7 @@ import { MobileTrip } from '@/features/panels/MobileTrip'
 import { PanelTabs, SaveTripButton } from '@/features/panels/TripPanels'
 import { panelTabs, type PanelTab } from '@/features/panels/tabs'
 import { useIsDesktop } from '@/lib/use-media-query'
+import type { StreamDraft } from '@/stores/ai-ui.store'
 import { Composer } from './Composer'
 import { MessageList, SkeletonBubbles } from './MessageList'
 import { TopBar } from './TopBar'
@@ -110,10 +111,14 @@ export function ChatScreen(): ReactNode {
             .reverse(),
     [notFound, query.data],
   )
+  const streamed = stream.streamConversationId === viewId
+  const draft: StreamDraft = streamed ? stream.draft : { status: 'none' }
   const panelData =
-    stream.streamConversationId === viewId && stream.trip !== undefined
-      ? stream.trip
-      : (uiState.data?.trip ?? null)
+    draft.status === 'writing'
+      ? draft.trip
+      : streamed && stream.trip !== undefined
+        ? stream.trip
+        : (uiState.data?.trip ?? null)
   const loadingInitial = viewId !== null && query.isPending && !notFound
   // Once `done` arrives the saved message is already in the cache; showing the
   // streamed bubble too would render its components twice until the stream closes.
@@ -366,7 +371,8 @@ export function ChatScreen(): ReactNode {
               key={viewId ?? 'new'}
               tab={shownTab}
               data={panelData}
-              draft={stream.draft}
+              draft={draft}
+              markPlayed={stream.markPlayed}
               busy={generating || uiState.isPending}
               onCommand={(command) => void sendCommand(command)}
               conversationId={viewId}
@@ -379,7 +385,8 @@ export function ChatScreen(): ReactNode {
           <MobileTrip
             key={viewId ?? 'new'}
             data={panelData}
-            draft={stream.draft}
+            draft={draft}
+            markPlayed={stream.markPlayed}
             busy={generating || uiState.isPending}
             onCommand={(command) => void sendCommand(command)}
             conversationId={viewId}

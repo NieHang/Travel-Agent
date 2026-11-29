@@ -82,6 +82,12 @@ export function parseDraft(markdown: string, stays: ResultGroup | null): Draft {
   };
 }
 
+/** A day settles when the next header line ends. The last day and footer wait for finish. */
+export function settledDraft(markdown: string, stays: ResultGroup | null): { preamble: string | null; days: Draft['days'] } {
+  const draft = parseDraft(markdown.slice(0, markdown.lastIndexOf('\n') + 1), stays);
+  return draft.days.length ? { preamble: draft.preamble, days: draft.days.slice(0, -1) } : { preamble: null, days: [] };
+}
+
 function toDay(header: string, body: string[], stays: ResultItem[]): DraftDay {
   const at = body.findLastIndex((line) => STAY_LINE.test(line));
   const item = at < 0 ? undefined : namedStay(body[at], stays);

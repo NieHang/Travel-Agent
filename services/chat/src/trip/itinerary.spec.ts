@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { ResultGroupSchema } from '@autix/contracts';
-import { mergeStays, nightsOf, overviewLine, parseDraft, renderPlan, segments, splice, type Plan } from './itinerary.js';
+import { mergeStays, nightsOf, overviewLine, parseDraft, renderPlan, segments, settledDraft, splice, type Plan } from './itinerary.js';
 
 const fixture = (name: string) => readFileSync(new URL(`../../test/fixtures/drafts/${name}`, import.meta.url), 'utf8');
 // A draft and its grounded stays, recorded from a live Kyoto run.
@@ -11,6 +11,26 @@ function kyotoPlan(): Plan {
   const draft = parseDraft(kyoto, stays);
   return { ...draft, days: draft.days.map((d) => ({ ...d, stops: [] })), stays };
 }
+
+describe('settledDraft', () => {
+  it('settles the preamble and preceding day only at header newlines', () => {
+    expect(settledDraft('Intro\nDay 1', null)).toEqual({ preamble: null, days: [] });
+    const text = 'Intro\nDay 1 | Park\n- Walk\nDay 2';
+    expect(settledDraft(text, null)).toEqual({ preamble: 'Intro', days: [] });
+    expect(settledDraft(text + '\n', null)).toEqual({
+      preamble: 'Intro', days: [{ title: 'Day 1 | Park', body: '- Walk', stayRef: null }],
+    });
+  });
+
+  it('returns two grounded Kyoto days partway through day three', () => {
+    const draft = settledDraft(kyoto.slice(0, kyoto.indexOf('flat grounds')), stays);
+    expect(draft.days.map(d => [d.title, d.stayRef])).toEqual([
+      ['Day 1 | Kyoto Station area · Nishiki Market (light)', 'h1'],
+      ['Day 2 | Fushimi Inari Taisha · Tofuku-ji · Gion (standard)', 'h1'],
+    ]);
+    expect(draft.days[0].body).toBe('- 14:00 Arrive Kyoto Station, check in and rest\n- 16:00 Nishiki Market by subway: covered food market, good for snacks\n- 18:00 Dinner near the hotel');
+  });
+});
 
 describe('parseDraft', () => {
   it('splits a live draft into preamble, days and footer, and links each night by hotel name', () => {
