@@ -5,6 +5,16 @@ export const springs = {
   gentle: { type: 'spring', stiffness: 120, damping: 18 },
 } as const
 
+export const tweens = {
+  fade: { duration: 0.15, ease: 'easeOut' },
+  stroke: { duration: 0.28, ease: 'easeOut' },
+} as const
+
+export const loops = {
+  pulse: { duration: 1.2, repeat: Infinity, ease: 'easeInOut' },
+  float: { duration: 6, repeat: Infinity, ease: 'easeInOut' },
+} as const
+
 const STAGGER_MS = 40
 const STAGGER_MAX = 8
 

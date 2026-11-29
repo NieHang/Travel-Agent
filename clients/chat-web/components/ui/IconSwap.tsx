@@ -2,10 +2,8 @@
 
 import { AnimatePresence, motion } from 'motion/react'
 import type { ReactNode } from 'react'
-import { springs } from '@/lib/motion'
+import { springs, tweens } from '@/lib/motion'
 import { useReducedMotion } from '@/lib/use-reduced-motion'
-
-const FADE = { duration: 0.15, ease: 'easeOut' } as const
 
 export function IconSwap({ swapKey, children }: { swapKey: string; children: ReactNode }) {
   const reduced = useReducedMotion()
@@ -19,7 +17,7 @@ export function IconSwap({ swapKey, children }: { swapKey: string; children: Rea
           initial={hidden}
           animate={shown}
           exit={hidden}
-          transition={{ scale: springs.snappy, opacity: FADE }}
+          transition={{ scale: springs.snappy, opacity: tweens.fade }}
           className="col-start-1 row-start-1 flex"
         >
           {children}
