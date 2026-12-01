@@ -4,6 +4,8 @@ import { z } from 'zod';
 import type { BaseCallbackHandler } from '@langchain/core/callbacks/base';
 import { WikiRead, type WikiPageRef } from '../knowledge/index.js';
 import { compactToolContent } from '../llm/mcp/compact.js';
+import type { LlmTask } from './llm.js';
+import { lodgingNote, recordHotelSearch, type Lodging } from './lodging.js';
 import {
   SHOW_RESULTS,
   SHOW_RESULTS_RULES,
@@ -24,6 +26,7 @@ export type LoopEvent =
   /** Every tool round is used up; the round that follows runs with tools disabled. */
   | { type: 'rounds_exhausted' }
   | { type: 'tool_results'; results: ToolResult[] }
+  | { type: 'lodging'; plan: Lodging; checkIn: string; callId: string }
   | { type: 'show_results'; input: ShowResultsInput; results: ToolResult[] }
   /**
    * A call to one of the draft-editing tools. The consumer validates it and may set `reply` before asking
@@ -125,12 +128,21 @@ export async function* streamToolLoop(
   maxRounds = MAX_TOOL_ROUNDS,
   unrecorded: ReadonlySet<string> = new Set(),
   callbacks: BaseCallbackHandler[] = [],
+  options?: { task: LlmTask; departureDate?: string | null },
 ): AsyncGenerator<LoopEvent> {
   const byName = new Map(tools.map((t) => [t.name, t]));
   const conversation = [...messages];
   const results = [...storedResults];
   let lastResultId = Math.max(0, ...storedResults.map(({ callId }) => Number(/^t(\d+)$/.exec(callId)?.[1] ?? 0)));
   const shown: LoopEvent[] = [];
+  let plan: Lodging | null = null;
+  let noteSent = false;
+  let searchedLastRound = false;
+  const takeLodgingNote = () => {
+    if (!plan || noteSent) return null;
+    noteSent = true;
+    return lodgingNote(plan, options?.departureDate);
+  };
   const showTool = createShowResultsTool(results, (input) => shown.push({ type: 'show_results', input, results: [...results] }));
   for (let round = 0; round <= maxRounds; round++) {
     signal.throwIfAborted();
@@ -139,6 +151,12 @@ export async function* streamToolLoop(
       yield { type: 'rounds_exhausted' };
       conversation.push(new HumanMessage(FINAL_ROUND_NOTE));
     }
+    // Wait until searches stop so the model gets the combined plan, including any retries.
+    if (!searchedLastRound) {
+      const note = takeLodgingNote();
+      if (note) conversation.push(new HumanMessage(note));
+    }
+    searchedLastRound = false;
     let reply: AIMessageChunk | undefined;
     let wrote = false;
     for await (const chunk of await model.stream(conversation, { signal, runName: 'trip.respond', ...final ? { tool_choice: 'none' as const } : {} })) {
@@ -175,10 +193,14 @@ export async function* streamToolLoop(
           return `Invalid show_results arguments: ${error instanceof Error ? error.message : String(error)}`;
         });
         yield* shown.splice(0);
+        const content = typeof response === 'string' ? response : response.content;
+        // Always here, even after the earlier note: this is the last thing the model reads before it writes.
+        const note = plan ? lodgingNote(plan, options?.departureDate) : null;
+        noteSent = true;
         conversation.push(
           new ToolMessage({
             tool_call_id: callId,
-            content: typeof response === 'string' ? response : response.content,
+            content: note ? `${typeof content === 'string' ? content : JSON.stringify(content)}\n${note}` : content,
           }),
         );
         continue;
@@ -208,6 +230,14 @@ export async function* streamToolLoop(
       // show_results items cite a short id, not the provider's: models mis-copy long random ids
       // (call_01_t8cufVY… came back with a lowercase v and grounding dropped every hotel).
       const result = toResult(`t${++lastResultId}`, call.name, call.args, output);
+      if (options?.task === 'itinerary' && found && call.name.endsWith('searchHotels')) {
+        searchedLastRound = true;
+        const search = recordHotelSearch(plan, call.args);
+        if (search) {
+          plan = search.plan;
+          yield { type: 'lodging', ...search, callId: result.callId };
+        }
+      }
       results.push(result);
       yield { type: 'tool_results', results: [...results] };
       conversation.push(

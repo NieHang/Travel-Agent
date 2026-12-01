@@ -1,4 +1,5 @@
 import type { FormFieldName, TripType } from '@autix/contracts';
+import type { Lodging } from './lodging.js';
 import { z } from 'zod';
 
 const en = {
@@ -32,6 +33,11 @@ const en = {
   edit: 'Edit requirements',
   resume: 'Return to itinerary planning',
   separator: ': ',
+  staysLine: (plan: Lodging): string => {
+    const route = plan.map(({ city, nights }) => `${city} ${nights} night${nights === 1 ? '' : 's'}`).join(' → ');
+    const changes = plan.length - 1;
+    return `**Stays**: ${route} | ${changes} hotel change${changes === 1 ? '' : 's'}`;
+  },
   draftReady: (overview: string | null): string =>
     `${overview ? `${overview}\n\n` : ''}The full itinerary is in the trip panel.`,
   nights: (from: number, to: number): string => (from === to ? `night ${from + 1}` : `nights ${from + 1}–${to + 1}`),
@@ -72,6 +78,8 @@ const zh: Copy = {
   edit: '修改需求',
   resume: '返回路线规划',
   separator: '：',
+  staysLine: (plan: Lodging): string =>
+    `**住宿**：${plan.map(({ city, nights }) => `${city} ${nights} 晚`).join(' → ')}｜换 ${plan.length - 1} 次酒店`,
   draftReady: (overview: string | null): string => `${overview ? `${overview}\n\n` : ''}完整行程在行程面板中。`,
   nights: (from: number, to: number): string => (from === to ? `第 ${from + 1} 晚` : `第 ${from + 1}–${to + 1} 晚`),
   chooseStay: (hotel: string, nights: string): string => `${nights}住${hotel}`,

@@ -3,7 +3,7 @@ import type { StructuredToolInterface } from '@langchain/core/tools';
 import type { BaseCallbackHandler } from '@langchain/core/callbacks/base';
 import { TodoSchema, type Todo } from '@autix/contracts';
 import { z } from 'zod';
-import { loadLibrary, READ_WIKI, readWikiTool, tripDates } from '../knowledge/index.js';
+import { loadLibrary, pageNames, READ_WIKI, readWikiTool, tripDates } from '../knowledge/index.js';
 import { createChatModel } from '../llm/model.factory.js';
 import type { Skill } from '../skills/registry.js';
 import { ClassifiedSchema, PlaceSchema, type Classified, type EditTarget, type Place } from './commands.js';
@@ -86,7 +86,7 @@ const TASKS: Record<LlmTask, string> = {
   revise: `Task: change only part of the itinerary draft in serverContext.plan, as the user asked. The app shows the
 whole draft in its trip panel; the days you do not change stay exactly as they are.
 - The app writes each day's hotel line ("- Tonight: …" / "- 今晚：…") from the hotel of that night. Never write or fix
-  a hotel line yourself.
+  a hotel line yourself. The app also writes the overview's stays line. Never write or fix the stays line yourself.
 - serverContext.target.days are the [D#] days to rewrite (1-based). Rewrite each with write_day: the whole day in the
   draft's format without its hotel line, its header updated to the day's places and intensity. Do not write any other day.
 - If the change makes the overview's intensity line or before-you-go wrong, rewrite that part with write_preamble.
@@ -100,8 +100,12 @@ Hilda covers travel in Japan only. If the user asks about visiting a place outsi
   itinerary: `Task: the trip requirements in serverContext are complete and validated. Write the itinerary draft.
 - serverContext.nights is the number of overnight stays. If it is above 0 and a lodging tool is available,
   search accommodation first: destination, check-in = departureDate, check-out = returnDate, travelers,
-  preferences, and budget if stated. For a multi-city trip, search each city. If nights is 0 (a same-day
-  trip) or the user already has lodging, do not search accommodation and do not show hotels.
+  preferences, and budget if stated. For a multi-city trip, search each overnight city once, with its own
+  check-in date and number of nights; cities visited as day trips are not searched. These searches fix the
+  stay plan. If nights is 0 (a same-day trip) or the user already has lodging, do not search accommodation
+  and do not show hotels.
+- The app writes the stays line above the Overview and each day's hotel from the stay plan. Do not repeat
+  the nights per city or the number of hotel changes in the draft.
 - Call show_results with panel "hotels" for the options you recommend.
 - Then write the draft day by day in Markdown. Every day that ends with an overnight stay closes with one
   line "- Tonight: <hotel>" ("- 今晚：<hotel>" in Chinese) naming exactly one hotel for that night, chosen from
@@ -117,12 +121,21 @@ const hotelNameRule = (locale: Locale) =>
     : 'Name a hotel in text by its nameEn alone; when it has no nameEn, translate its name and put the name in brackets.';
 
 const wiki = loadLibrary();
-const wikiEntries = [...wiki.values()].filter(page => page.type === 'city').map(page => `- ${page.id}: ${page.title}`).join('\n');
+const cityPages = [...wiki.values()].filter(page => page.type === 'city');
+
+function wikiEntries({ text, state: { requirements } }: RespondInput): string {
+  const request = [requirements.destination, requirements.preferences, text].join(' ').toLowerCase();
+  const named = cityPages.filter(page => pageNames(page).some(name => request.includes(name.toLowerCase())));
+  const lines = (pages: typeof cityPages) => pages.map(page => `- ${page.id}: ${page.title}`).join('\n');
+  if (!named.length || named.length === cityPages.length) return lines(cityPages);
+  const others = cityPages.filter(page => !named.includes(page));
+  return `Cities the user named:\n${lines(named)}\nOther cities, for day trips only (never an overnight stay unless the user asks for one):\n${lines(others)}`;
+}
 
 const FACTS_RULE = 'State concrete facts only from tool results. Use sourced Practical facts from read_wiki and compare their schedules with serverContext.tripDates.';
 const SKILL_FACTS_RULE = `${FACTS_RULE} Never invent prices, availability, addresses, opening hours, travel times or distances. Skills give rules, not facts. Give each travel leg its mode only. Time spent at a place may be estimated; mark it as approximate ("约" in Chinese, "approx." in English).`;
 
-function systemPrompt(task: LlmTask, locale: Locale, skills: Skill[], today: string): string {
+function systemPrompt(task: LlmTask, locale: Locale, skills: Skill[], today: string, entries: string): string {
   let prompt = `You are Hilda, a travel assistant. Reply in ${language(locale)}. ${DATA_RULE}
 ${skills.length ? SKILL_FACTS_RULE : 'Never invent prices, availability, addresses or distances. ' + FACTS_RULE}
 Use show_results to show items from tool results as cards. ${hotelNameRule(locale)}
@@ -131,7 +144,7 @@ Today is ${today}.
 
 ${TASKS[task]}`;
   for (const skill of skills) prompt += `\n\nSkill ${skill.name}:\n${skill.body}`;
-  return prompt + `\n\nWiki city entry pages for ${READ_WIKI}:\n${wikiEntries}\nFor each planned city listed above, read its entry page in your first tool round, including day trips. Follow its links to the area, topic and place pages needed before writing. Request all pages needed for a round in one call (up to six).`;
+  return prompt + `\n\nWiki city entry pages for ${READ_WIKI}:\n${entries}\nFor each planned city listed above, read its entry page in your first tool round, including day trips. Follow its links to the area, topic and place pages needed before writing. Request all pages needed for a round in one call (up to six).`;
 }
 
 /** Nights between the trip dates; null until both are known. */
@@ -231,12 +244,13 @@ export class ModelTripLlm implements TripLlm {
   }
 
   async *respond(task: LlmTask, input: RespondInput, signal: AbortSignal): AsyncIterable<LoopEvent> {
-    const tools: StructuredToolInterface[] = [...(this.mcp?.mcpManager.getTools() ?? [])];
+    const tools = (this.mcp?.mcpManager.getTools() ?? [])
+      .filter(tool => task !== 'itinerary' || tool.name.endsWith('searchHotels'));
     tools.push(readWikiTool(wiki, input.state.locale));
     const bound = [...tools, showResultsTool, ...(task === 'revise' ? editTools : [])];
     const model = createChatModel({ operation: 'trip.respond', callbacks: this.options.callbacks }).bindTools(bound) as unknown as StreamingModel;
     const last = input.text ?? (task === 'itinerary' ? 'Write the itinerary draft now.' : '');
-    const system = systemPrompt(task, input.state.locale, this.skills, this.today());
+    const system = systemPrompt(task, input.state.locale, this.skills, this.today(), wikiEntries(input));
     yield* streamToolLoop(
       model,
       tools,
@@ -246,6 +260,7 @@ export class ModelTripLlm implements TripLlm {
       MAX_TOOL_ROUNDS,
       new Set([READ_WIKI]),
       this.options.callbacks,
+      { task, departureDate: input.state.requirements.departureDate },
     );
   }
 

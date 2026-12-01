@@ -64,6 +64,7 @@ describe('runEffect: itinerary', () => {
     expect(drafts[1].state).toMatchObject({
       days: [state.days[0]], tip: 'Visit early.', todos: [{ title: 'Reserve entry' }],
     });
+    expect(state.lodging).toBeNull();
     expect(llm.extractStops).toHaveBeenCalledTimes(4);
     expect(llm.extractBrief).toHaveBeenCalledTimes(1);
     expect(state.days.map((d) => [d.stayRef, d.stops[0]?.name])).toEqual([
@@ -75,6 +76,51 @@ describe('runEffect: itinerary', () => {
     expect(llm.extractBrief).toHaveBeenCalledWith(state.preamble, 'en', expect.any(AbortSignal));
     expect(state).toMatchObject({ tip: 'Visit early.', todos: [{ kind: 'reserve', title: 'Reserve entry', note: null }] });
     expect(reply).toMatch(/^Kyoto 3 nights, one base[\s\S]*The full itinerary is in the trip panel\.$/);
+  });
+
+  it('grounds stays by search date and applies the same three-plus-two split in the streamed and saved days', async () => {
+    const state = initialState(4, 'en');
+    state.requirements = { departureDate: '2026-12-01', returnDate: '2026-12-06' };
+    const tokyo = { city: 'Tokyo', nights: 3, checkIn: '2026-12-01', refs: [] };
+    const osaka = { city: 'Osaka', nights: 2, checkIn: '2026-12-04', refs: [] };
+    const results = [
+      { callId: 't1', place: 'Tokyo', stay: tokyo, name: 'Hotel Kanda' },
+      { callId: 't2', place: 'Tokyo Station', stay: tokyo, name: 'Hotel Marunouchi' },
+      { callId: 't3', place: 'Osaka', stay: osaka, name: 'Hotel Namba' },
+    ].map(({ callId, place, stay, name }) => ({
+      callId, tool: 'searchHotels', isError: false,
+      args: { place, checkInParam: { checkInDate: stay.checkIn, stayNights: stay.nights } },
+      content: JSON.stringify({ hotels: [{ name }] }),
+    }));
+    const events: LoopEvent[] = results.flatMap((result, i) => [
+      { type: 'tool_call', name: result.tool, args: result.args },
+      { type: 'lodging', callId: result.callId, checkIn: result.args.checkInParam.checkInDate, plan: i < 2 ? [tokyo] : [tokyo, osaka] },
+      { type: 'tool_results', results: results.slice(0, i + 1) },
+    ]);
+    // Separate panels each start their card refs at r1. Tokyo cites the search before the retry.
+    for (const [source, name] of [['t3', 'Hotel Namba'], ['t1', 'Hotel Kanda']]) {
+      events.push({ type: 'show_results', results, input: { panel: 'hotels', items: [
+        { source, id: null, title: { original: name, translation: null }, details: [], amenities: [], summary: null },
+      ] } });
+    }
+    const preamble = '# Japan draft\n\n**Overview**: Tokyo and Osaka';
+    const text = [
+      '# Japan draft', '**Stays**: echoed split', '', '**Overview**: Tokyo and Osaka', '',
+      'Day 1 | Tokyo', '- Tonight: Hotel Kanda', 'Day 2 | Tokyo', '- Tonight: Hotel Kanda',
+      'Day 3 | Osaka day trip', '- Tonight: Hotel Namba', 'Day 4 | Osaka', '- Tonight: Hotel Namba',
+      'Day 5 | Osaka', '- Tonight: Hotel Namba', 'Day 6 | Departure', '- Tonight: Unknown Hotel', '',
+    ].join('\n');
+    events.push({ type: 'text', delta: text }, { type: 'text', delta: '- Fly home.' });
+    const { llm } = scripted(events);
+    const { reply, streamed } = await run(llm, { type: 'itinerary' }, state);
+    expect(state.lodging).toEqual([{ ...tokyo, refs: ['h2'] }, { ...osaka, refs: ['h1'] }]);
+    const lastDraft = streamed.filter(e => e.type === 'draft').at(-1)?.state;
+    expect(lastDraft?.days.map(d => d.stayRef)).toEqual(['h2', 'h2', 'h2', 'h1', 'h1']);
+    expect(lastDraft?.preamble).toBe(preamble);
+    expect(state.days.map(d => d.stayRef)).toEqual(['h2', 'h2', 'h2', 'h1', 'h1', null]);
+    expect(state.days[5].body).toBe('- Fly home.');
+    expect(state.preamble).toBe(preamble);
+    expect(reply).toBe('**Stays**: Tokyo 3 nights → Osaka 2 nights | 1 hotel change\n\nTokyo and Osaka\n\nThe full itinerary is in the trip panel.');
   });
 
   it('clears the shown prefix after a search and ignores a withdrawn extraction', async () => {
@@ -146,7 +192,7 @@ describe('runEffect: revise', () => {
   it('replaces the brief when the preamble is rewritten', async () => {
     const state = drafted();
     const markdown = 'Overview: Visit early.\n\nBefore you go\n- Reserve entry';
-    const { llm } = scripted([{ type: 'edit', call: { name: 'write_preamble', args: { markdown } }, results: [] }]);
+    const { llm } = scripted([{ type: 'edit', call: { name: 'write_preamble', args: { markdown: '**Stays**: invented split\n' + markdown } }, results: [] }]);
     await run(llm, { type: 'revise', target: { days: [], nights: [] } }, state);
     expect(llm.extractBrief).toHaveBeenCalledWith(markdown, 'en', expect.any(AbortSignal));
     expect(state).toMatchObject({ preamble: markdown, tip: 'Visit early.', todos: [{ kind: 'reserve', title: 'Reserve entry', note: null }] });

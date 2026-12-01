@@ -289,6 +289,10 @@ score over those 54 checks; failed tasks remain
 in its denominator. `live_checks_pass` is per original scenario, while
 `code_checks_pass` additionally includes the other applicable code checks.
 
+For multi-city scenarios, `city_min_nights` now requires at least two stays of two or more nights in the recorded lodging plan.
+The new `lodging_consistent` score checks the total nights and each nightly hotel ref against its covering stay on trips that request accommodation.
+Older results used overview text for `city_min_nights` and lack `lodging_consistent`, so they are not comparable on these two metrics.
+
 Additional checks require every overnight day to link a grounded stay, no
 lodging search for day trips/already-booked lodging, and matching lodging search
 destinations, dates and traveler counts. Known English/Japanese/Chinese city

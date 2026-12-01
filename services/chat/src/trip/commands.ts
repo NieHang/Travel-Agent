@@ -154,6 +154,7 @@ function clearDraft(s: TripState) {
   s.days = [];
   s.footer = '';
   s.stays = null;
+  s.lodging = null;
 }
 
 /**

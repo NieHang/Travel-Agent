@@ -1,9 +1,10 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { BaseMessage } from '@langchain/core/messages';
-import type { StatusPhase } from '@autix/contracts';
+import type { ResultGroup, StatusPhase } from '@autix/contracts';
 import type { Effect, EditTarget } from './commands.js';
 import { copy } from './copy.js';
-import { dayText, mergeStays, overviewLine, parseDraft, settledDraft, splice, type PlanDay } from './itinerary.js';
+import { STAY_LINE, type Draft, stripStaysLine, dayText, mergeStays, overviewLine, parseDraft, settledDraft, splice, type PlanDay } from './itinerary.js';
+import { assignLodging, type Lodging } from './lodging.js';
 import type { TripLlm } from './llm.js';
 import { groundResults } from './results.js';
 import type { TripState } from './state.js';
@@ -35,8 +36,11 @@ export async function* runEffect(
   const next = input.state;
   const target = effect.type === 'revise' ? effect.target : undefined;
   const edits = new Edits(next, target ?? { days: [], nights: [] });
-  const drafting = effect.type === 'itinerary' ? new Drafting(llm, next.locale, signal) : null;
-  if (drafting) yield { type: 'draft', state: { ...next, ...drafting.shown } };
+  const drafting = effect.type === 'itinerary' ? new Drafting(llm, next, signal) : null;
+  if (drafting) {
+    next.lodging = null;
+    yield { type: 'draft', state: { ...next, ...drafting.shown } };
+  }
   let text = '';
   for await (const event of llm.respond(effect.type, { ...input, target }, signal)) {
     signal.throwIfAborted();
@@ -59,13 +63,18 @@ export async function* runEffect(
       case 'wiki_read':
       case 'rounds_exhausted':
         break;
+      case 'lodging':
+        drafting?.recordSearch(event);
+        break;
       case 'tool_results':
         next.toolResults = event.results.slice(-MAX_STORED_RESULTS);
         break;
       case 'show_results': {
-        const group = groundResults(event.input, event.results);
+        const sources = drafting && event.input.panel === 'hotels' ? new Map<string, string>() : undefined;
+        const group = groundResults(event.input, event.results, sources);
         observe?.({ type: 'grounding', kept: group.items.length, dropped: event.input.items.length - group.items.length });
-        if (effect.type !== 'answer' && group.panel === 'hotels')
+        if (drafting && sources) drafting.mergeHotels(group, sources);
+        else if (effect.type !== 'answer' && group.panel === 'hotels')
           next.stays = mergeStays(next.stays, group, new Set(next.days.flatMap((d) => d.stayRef ?? [])));
         else if (group.items.length) next.results.push(group);
         break;
@@ -74,14 +83,16 @@ export async function* runEffect(
         event.reply = edits.apply(event.call);
         break;
     }
-    const written = drafting?.progress(text, next.stays);
+    const written = drafting?.progress(text);
     if (written) yield { type: 'draft', state: { ...next, ...written } };
   }
   if (drafting) {
     if (!text.trim()) throw new Error('Empty itinerary');
     yield { type: 'status', phase: 'organizing' };
-    Object.assign(next, await drafting.finish(text, next.stays));
-    return copy(next.locale).draftReady(overviewLine(next.preamble));
+    Object.assign(next, await drafting.finish(text));
+    const c = copy(next.locale);
+    const summary = [next.lodging && c.staysLine(next.lodging), overviewLine(next.preamble)].filter(Boolean).join('\n\n');
+    return c.draftReady(summary);
   }
   if (effect.type === 'answer') return text || null;
   if (edits.days.size || edits.preamble !== undefined) yield { type: 'status', phase: 'organizing' };
@@ -116,32 +127,72 @@ function extraction<T>(cache: Map<string, Extraction<T>>, key: string, start: ()
 }
 
 class Drafting {
+  private readonly checkInBySource = new Map<string, string>();
   private readonly briefs = new Map<string, Extraction<Brief>>();
   private readonly stops = new Map<string, Extraction<PlanDay['stops']>>();
   private lines = '';
   private stays: TripState['stays'] = null;
+  private lodging: Lodging | null = null;
   private settled: ReturnType<typeof settledDraft> = { preamble: null, days: [] };
   private hadText = false;
   shown: Written = { preamble: null, tip: null, todos: [], days: [], footer: '' };
 
-  constructor(private readonly llm: TripLlm, private readonly locale: TripState['locale'], private readonly signal: AbortSignal) {}
+  constructor(private readonly llm: TripLlm, private readonly state: TripState, private readonly signal: AbortSignal) {}
+
+  recordSearch({ plan, checkIn, callId }: Extract<LoopEvent, { type: 'lodging' }>) {
+    this.checkInBySource.set(callId, checkIn);
+    const previous = this.state.lodging;
+    this.state.lodging = plan.map(stay => ({
+      ...stay, refs: previous?.find(s => s.checkIn === stay.checkIn)?.refs ?? [],
+    }));
+  }
+
+  mergeHotels(group: ResultGroup, sources: Map<string, string>) {
+    const { lodging, stays, days } = this.state;
+    const refs = new Map(lodging?.map(stay => [stay.checkIn, new Set(stay.refs)]));
+    const merged = mergeStays(stays, group, new Set(days.flatMap(d => d.stayRef ?? [])), (cardRef, stayRef) => {
+      const source = sources.get(cardRef);
+      const date = source && this.checkInBySource.get(source);
+      if (date) refs.get(date)?.add(stayRef);
+    });
+    this.state.stays = merged;
+    if (lodging) {
+      // mergeStays can evict older cards at its size limit.
+      const kept = new Set(merged.items.map(item => item.ref));
+      this.state.lodging = lodging.map(stay => ({
+        ...stay, refs: [...refs.get(stay.checkIn)!].filter(ref => kept.has(ref)),
+      }));
+    }
+  }
+
+  private assignDays(days: Draft['days']): Draft['days'] {
+    const { lodging, requirements } = this.state;
+    if (!lodging) return days;
+    const refs = assignLodging(lodging, requirements.departureDate, days.map(day => day.stayRef));
+    return days.map((day, i) => ({
+      ...day, stayRef: refs[i], body: day.body.split('\n').filter(line => !STAY_LINE.test(line)).join('\n').trim(),
+    }));
+  }
 
   private brief(preamble: string) {
-    return extraction(this.briefs, preamble, () => this.llm.extractBrief(preamble, this.locale, this.signal));
+    return extraction(this.briefs, preamble, () => this.llm.extractBrief(preamble, this.state.locale, this.signal));
   }
 
   private dayStops(day: Omit<PlanDay, 'stops'>) {
-    return extraction(this.stops, dayText(day), () => this.llm.extractStops(day, this.locale, this.signal));
+    return extraction(this.stops, dayText(day), () => this.llm.extractStops(day, this.state.locale, this.signal));
   }
 
-  progress(text: string, stays: TripState['stays']): Written | null {
+  progress(text: string): Written | null {
+    const { stays, lodging } = this.state;
     const withdrawn = this.hadText && !text;
     this.hadText = Boolean(text);
     const lines = text.slice(0, text.lastIndexOf('\n') + 1);
-    if (lines !== this.lines || stays !== this.stays) {
+    if (lines !== this.lines || stays !== this.stays || lodging !== this.lodging) {
       this.lines = lines;
       this.stays = stays;
-      this.settled = settledDraft(lines, stays);
+      this.lodging = lodging;
+      const draft = settledDraft(lines, stays);
+      this.settled = { preamble: draft.preamble === null ? null : stripStaysLine(draft.preamble), days: this.assignDays(draft.days) };
     }
     const { preamble, days } = this.settled;
     const brief = preamble === null ? null : this.brief(preamble).result;
@@ -160,13 +211,14 @@ class Drafting {
     return written;
   }
 
-  async finish(text: string, stays: TripState['stays']): Promise<Written> {
-    const draft = parseDraft(text, stays);
+  async finish(text: string): Promise<Written> {
+    const draft = parseDraft(text, this.state.stays);
+    const preamble = stripStaysLine(draft.preamble);
     const [brief, days] = await Promise.all([
-      this.brief(draft.preamble).promise,
-      Promise.all(draft.days.map(async day => ({ ...day, stops: await this.dayStops(day).promise }))),
+      this.brief(preamble).promise,
+      Promise.all(this.assignDays(draft.days).map(async day => ({ ...day, stops: await this.dayStops(day).promise }))),
     ]);
-    return { ...draft, ...brief, days };
+    return { preamble, footer: draft.footer, ...brief, days };
   }
 }
 
@@ -184,7 +236,7 @@ class Edits {
   apply(call: EditCall): string {
     if (call.name === WRITE_DAY) return this.writeDay(call.args.day, call.args.markdown);
     if (call.name === USE_STAY) return this.useStay(call.args.hotelId, call.args.days);
-    this.preamble = call.args.markdown.trim();
+    this.preamble = stripStaysLine(call.args.markdown);
     return 'ok';
   }
 

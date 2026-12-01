@@ -304,3 +304,76 @@ describe('streamToolLoop', () => {
     await expect(collect(scripted([textChunks('x')]), controller.signal)).rejects.toThrow();
   });
 });
+
+describe('itinerary lodging searches', () => {
+  const provider = tool(async () => '{"hotels":[]}', {
+    name: 'mcp_rollingGo_searchHotels', description: 'Search hotels',
+    schema: z.object({ place: z.string(), checkInParam: z.object({ checkInDate: z.string(), stayNights: z.number() }) }),
+  });
+  const search = (place: string, date: string, nights: number) => callChunk(place, provider.name, {
+    place, checkInParam: { checkInDate: date, stayNights: nights },
+  });
+  const show = (id: string) => callChunk(id, 'show_results', { panel: 'hotels', items: [validItem] });
+  const signal = new AbortController().signal;
+
+  async function run(model: StreamingModel, task: 'itinerary' | 'revise' | 'answer' = 'itinerary') {
+    const events: LoopEvent[] = [];
+    for await (const event of streamToolLoop(model, [provider, rawTool('wiki notes')], [], [], signal,
+      MAX_TOOL_ROUNDS, new Set(['read_notes']), [], { task, departureDate: '2026-12-01' })) events.push(event);
+    return events;
+  }
+
+  it('emits the short source for every check-in, including narrower retries, and puts the final plan on every show_results reply', async () => {
+    const model = scripted([
+      [search('Osaka', '2026-12-03', 1)], [search('Kyoto', '2026-12-01', 1)], [search('Kyoto Station', '2026-12-01', 2)],
+      [show('show1')], [show('show2')], textChunks('draft'),
+    ]);
+    const events = (await run(model)).filter(event => event.type === 'lodging');
+    expect(events).toHaveLength(3);
+    expect(events).toMatchObject([
+      { checkIn: '2026-12-03', callId: 't1' }, { checkIn: '2026-12-01', callId: 't2' },
+      { checkIn: '2026-12-01', callId: 't3', plan: [
+        { city: 'Kyoto', checkIn: '2026-12-01', nights: 2 }, { city: 'Osaka', checkIn: '2026-12-03', nights: 1 },
+      ] },
+    ]);
+    for (const messages of model.seen.slice(0, 4)) expect(messages.some(m => m.text.includes('[Server note'))).toBe(false);
+    const firstShow = model.seen[4].at(-1);
+    expect(firstShow).toBeInstanceOf(ToolMessage);
+    expect(firstShow?.text).toContain('Shown 0/1');
+    expect(firstShow?.text).toContain('Day 3');
+    const noted = model.seen[5].filter(m => m.text.includes('[Server note'));
+    expect(noted).toHaveLength(2);
+    expect(noted[0]).toBe(firstShow);
+    expect(noted[1]).toBeInstanceOf(ToolMessage);
+    expect(noted[1].text).toContain('Shown 0/1');
+  });
+
+  it('adds the note as a human message after the first round without another hotel search', async () => {
+    const notes = [callChunk('read', 'read_notes', { names: ['notes'] })];
+    const model = scripted([[search('Tokyo', '2026-12-01', 1)], notes, [show('show')], textChunks('draft')]);
+    await run(model);
+    expect(model.seen[1].some(m => m.text.includes('[Server note'))).toBe(false);
+    const note = model.seen[2].at(-1);
+    expect(note).toBeInstanceOf(HumanMessage);
+    expect(note?.text).toContain('Tokyo');
+    // The show_results reply repeats it, so the plan is the last thing read before the draft.
+    const noted = model.seen[3].filter(m => m.text.includes('[Server note'));
+    expect(noted).toHaveLength(2);
+    expect(noted[0]).toBe(note);
+    expect(noted[1]).toBeInstanceOf(ToolMessage);
+  });
+
+  it.each(['answer', 'revise'] as const)('keeps a %s hotel search out of the lodging plan', async task => {
+    const model = scripted([[search('Tokyo', '2026-12-01', 1)], [show('show')], textChunks('done')]);
+    const events = await run(model, task);
+    expect(events.map(e => e.type)).toEqual(['tool_call', 'tool_results', 'show_results', 'text']);
+    expect(model.seen[2].some(m => m.text.includes('[Server note'))).toBe(false);
+  });
+
+  it('leaves an itinerary without lodging when the search has no check-in', async () => {
+    const model = scripted([[callChunk('bad', provider.name, { place: 'Tokyo' })], [show('show')], textChunks('done')]);
+    const events = await run(model);
+    expect(events.map(e => e.type)).toEqual(['tool_call', 'tool_results', 'show_results', 'text']);
+    expect(model.seen[2].some(m => m.text.includes('[Server note'))).toBe(false);
+  });
+});

@@ -7,6 +7,7 @@ import {
   type ResultItem,
   type TripView,
 } from '@autix/contracts';
+import { LodgingSchema } from './lodging.js';
 import { ToolResultSchema } from './results.js';
 import { PlanDaySchema, dayHeading, parseDraft, renderPlan, segments, type PlanDay } from './itinerary.js';
 
@@ -34,6 +35,7 @@ const TripStateFields = {
     places: z.array(z.string().min(1).max(200)),
     japan: z.string().min(1).max(200).nullable(),
   }).strict().nullable().default(null),
+  lodging: LodgingSchema.nullable().default(null),
   stays: ResultGroupSchema.nullable(),
   toolResults: z.array(ToolResultSchema).max(8),
   results: z.array(ResultGroupSchema).max(10),
@@ -98,6 +100,7 @@ export function initialState(revision = 0, locale: Locale = 'zh'): TripState {
     todos: [],
     days: [],
     footer: '',
+    lodging: null,
     stays: null,
     toolResults: [],
     results: [],

@@ -9,7 +9,7 @@ const stays = ResultGroupSchema.parse(JSON.parse(fixture('kyoto.stays.json')));
 
 function kyotoPlan(): Plan {
   const draft = parseDraft(kyoto, stays);
-  return { ...draft, days: draft.days.map((d) => ({ ...d, stops: [] })), stays };
+  return { ...draft, days: draft.days.map((d) => ({ ...d, stops: [] })), lodging: null, stays };
 }
 
 describe('settledDraft', () => {
@@ -85,6 +85,18 @@ describe('parseDraft', () => {
 });
 
 describe('renderPlan', () => {
+  const single = [{ city: 'Tokyo', checkIn: '2026-12-05', nights: 1, refs: [] }];
+  const plan: Plan = { preamble: '# Draft\n\nOverview: Light', days: [], footer: '', lodging: single, stays: null };
+
+  it('inserts the stays immediately after the title or before an untitled preamble', () => {
+    expect(renderPlan(plan, 'en')).toBe('# Draft\n**Stays**: Tokyo 1 night | 0 hotel changes\n\nOverview: Light');
+    expect(renderPlan({ ...plan, preamble: 'Overview: Light' }, 'en')).toBe('**Stays**: Tokyo 1 night | 0 hotel changes\nOverview: Light');
+  });
+
+  it('preserves the original markdown when there is no lodging plan', () => {
+    expect(renderPlan({ ...plan, lodging: null }, 'en')).toBe('# Draft\n\nOverview: Light');
+  });
+
   it('writes each hotel line from the stay, so a changed stay shows in the text', () => {
     const plan = kyotoPlan();
     const changed = { ...plan, ...splice(plan, { nights: nightsOf({ from: 0, to: 2 }, 'h3') }) };
@@ -96,7 +108,7 @@ describe('renderPlan', () => {
   });
 
   it('is null before there is a draft', () => {
-    expect(renderPlan({ preamble: null, days: [], footer: '', stays: null }, 'en')).toBeNull();
+    expect(renderPlan({ preamble: null, days: [], footer: '', lodging: null, stays: null }, 'en')).toBeNull();
   });
 });
 
