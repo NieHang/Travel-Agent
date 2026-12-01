@@ -1,7 +1,7 @@
 import { initialState } from '../../src/trip/state.js';
 import { ItineraryEntrySchema } from '../schemas.js';
 import type { TurnOutput } from '../turn.js';
-import { gradeItinerary } from './itinerary.js';
+import { failedItineraryScores, gradeItinerary } from './itinerary.js';
 import { groundResults } from '../../src/trip/results.js';
 
 const entry = ItineraryEntrySchema.parse({ id: 'l3-en-family', today: '2026-10-30', locale: 'en', text: 'Family Osaka trip', history: [], expected: { effect: 'itinerary', nights: 2 }, must: ['Family pacing'] });
@@ -19,6 +19,7 @@ it('does not pass missing stays or night links and catches invented hotel mentio
   result.draft += '\nStay at Imaginary Moon Hotel';
   const scores = gradeItinerary(entry, result);
   expect(scores).toContainEqual({ name: 'has_stays', value: 0 });
+  expect(scores).toContainEqual({ name: 'lodging_consistent', value: 0 });
   expect(scores).toContainEqual({ name: 'every_night_linked', value: 0 });
   expect(scores).toContainEqual({ name: 'invented_hotel', value: 1 });
 });
@@ -71,10 +72,58 @@ it.each([
 
 function withHotel(result: TurnOutput): TurnOutput {
   result.next.stays = groundResults({ panel: 'hotels', items: [{ source: 'c1', id: '1', title: { original: 'Real Hotel', translation: null }, address: { original: 'Namba, Osaka', translation: null }, price: null, rating: null, url: null, image: 'https://example.com/h.jpg', details: [], amenities: [], summary: null }] }, [{ callId: 'c1', tool: 'searchHotels', args: {}, content: 'Real Hotel 1 Namba, Osaka https://example.com/h.jpg', isError: false }]);
+  result.next.lodging = [{ city: 'Osaka', checkIn: '2026-12-01', nights: 2, refs: ['r1'] }];
   result.next.days.forEach((d) => { d.stayRef = 'r1'; });
   result.toolCalls = [{ name: 'mcp_rollingGo_searchHotels', args: { place: 'Osaka', checkInParam: { checkInDate: '2026-12-01', stayNights: 2, adultCount: 4 } } }];
   return result;
 }
+
+it('grades the city split from the lodging plan even when the overview disagrees', () => {
+  const multi = { ...entry, id: 'l3-en-multi-city' };
+  const result = output();
+  const tokyo = { city: 'Tokyo', checkIn: '2026-12-01', nights: 3, refs: ['r1'] };
+  const osaka = { city: 'Osaka', checkIn: '2026-12-04', nights: 2, refs: ['r2'] };
+  result.next.lodging = [tokyo, osaka];
+  expect(gradeItinerary(multi, result)).toContainEqual({ name: 'city_min_nights', value: 1 });
+  result.draft = 'Overview: Tokyo 3 nights, Osaka 2 nights\nBefore you go';
+  result.next.lodging = [tokyo, { ...osaka, nights: 1 }];
+  expect(gradeItinerary(multi, result)).toContainEqual({ name: 'city_min_nights', value: 0 });
+  result.next.lodging = [tokyo];
+  expect(gradeItinerary(multi, result)).toContainEqual({ name: 'city_min_nights', value: 0 });
+});
+
+it('requires the exact night total and a reference from the stay covering each night', () => {
+  const result = output();
+  result.next.lodging = [
+    { city: 'Tokyo', checkIn: '2026-12-01', nights: 1, refs: ['r1', 'r2'] },
+    { city: 'Osaka', checkIn: '2026-12-02', nights: 1, refs: ['r3'] },
+  ];
+  result.next.days[0].stayRef = 'r2';
+  result.next.days[1].stayRef = 'r3';
+  const score = () => gradeItinerary(entry, result).find((s) => s.name === 'lodging_consistent')?.value;
+  expect(score()).toBe(1);
+  result.next.days[1].stayRef = 'r1';
+  expect(score()).toBe(0);
+  result.next.days[1].stayRef = 'r3';
+  result.next.lodging[1].nights = 2;
+  expect(score()).toBe(0);
+  result.next.lodging[1].nights = 1;
+  result.next.lodging[1].checkIn = '2026-12-03';
+  expect(score()).toBe(0);
+  result.next.lodging[1].checkIn = '2026-12-02';
+  result.next.days = result.next.days.slice(0, 1);
+  expect(score()).toBe(0);
+  expect(failedItineraryScores(entry)).toContainEqual({ name: 'lodging_consistent', value: 0 });
+});
+
+it.each([
+  { id: 'l3-zh-lodging-booked', nights: 3 },
+  { id: 'l3-en-day-trip', nights: 0 },
+])('omits lodging consistency for $id, including failed tasks', ({ id, nights }) => {
+  const item = { ...entry, id, expected: { ...entry.expected, nights } };
+  expect(gradeItinerary(item, output()).map((s) => s.name)).not.toContain('lodging_consistent');
+  expect(failedItineraryScores(item).map((s) => s.name)).not.toContain('lodging_consistent');
+});
 
 it('fails Osaka scenarios whose only stays are outside Osaka', () => {
   const result = withHotel(output());

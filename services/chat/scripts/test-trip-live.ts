@@ -2,7 +2,7 @@
 // Usage: bun run scripts/test-trip-live.ts (PRINT_DRAFT=1 also prints the Tokyo→Osaka drafts)
 import 'dotenv/config';
 import { AIMessage, HumanMessage, type BaseMessage } from '@langchain/core/messages';
-import { hasOsakaStay } from '../evals/evaluators/itinerary.js';
+import { cityMinNights, hasOsakaStay, lodgingConsistent } from '../evals/evaluators/itinerary.js';
 import { legDetails, TRAVEL_LEG } from '../evals/travel-leg.js';
 import { McpService } from '../src/llm/mcp/mcp.service.js';
 import { ModelTripLlm } from '../src/trip/llm.js';
@@ -107,6 +107,7 @@ for (const locale of ['zh', 'en'] as Locale[]) {
   if (!overnight.next.stays) console.log(`  tool calls: ${JSON.stringify(overnight.calls)}`);
   check(`${locale}: stays carry amenities or images`, (overnight.next.stays?.items ?? []).some((h) => h.amenities.length > 0 || h.image));
   check(`${locale}: at least one day links to a stay`, overnight.next.days.some((d) => d.stayRef));
+  check(`${locale}: both overnight dates link to their covering stay`, lodgingConsistent(overnight.next, 2));
   checkHotelNames(`${locale}: overnight draft`, locale, overnight);
   checkNoNarration(`${locale}: overnight draft`, overnight.draft);
   checkNightlyPrices(`${locale}: overnight draft`, locale, overnight);
@@ -152,10 +153,8 @@ for (const locale of ['zh', 'en'] as Locale[]) {
   check(`${locale}: every full day has an alternatives line`, dayBlocks.length >= 6 && missingAlt.length === 0);
   if (missingAlt.length || dayBlocks.length < 6) console.log(`  day blocks ${dayBlocks.length}, missing alternatives: ${JSON.stringify(missingAlt)}`);
   // 5 nights is not a short trip: every city gets at least 2 nights.
-  const overview = japan.draft.slice(0, japan.draft.search(zh ? /出发前要办/ : /Before you go/i));
-  const nights = [...overview.matchAll(zh ? /(\d+)\s*晚/g : /(\d+)\s*nights?\b/gi)].map((m) => Number(m[1]));
-  check(`${locale}: no city gets a single night`, nights.length >= 2 && nights.every((n) => n >= 2));
-  if (!(nights.length >= 2 && nights.every((n) => n >= 2))) console.log(`  overview nights: ${JSON.stringify(nights)}`);
+  check(`${locale}: each overnight city gets at least two nights`, cityMinNights(japan.next));
+  check(`${locale}: all five nights link to their covering stay`, lodgingConsistent(japan.next, 5));
   if (process.env.PRINT_DRAFT) console.log(japan.draft);
   console.log(`${locale}: days ${japan.next.days.length}, draft ${japan.draft.length} chars, tool calls ${JSON.stringify(japan.calls)}`);
 }
@@ -173,7 +172,7 @@ for (const locale of ['en', 'zh'] as Locale[]) {
   const draft = await say(initialState(0, locale), zh ? `帮我规划京都情侣游，${departure} 到 ${tripDate(3)}，2 个人` : `Plan a couple's trip to Kyoto, ${departure} to ${tripDate(3)}, 2 people`, ids => reading.push(...ids));
   check(`${locale}: kyoto draft read a linked Kyoto page`, reading.some(id => id.startsWith('kyoto/')));
   check(`${locale}: kyoto draft reaches review`, draft.effect === 'itinerary' && draft.next.days.length >= 4);
-  check(`${locale}: kyoto draft links every night to a stay`, draft.next.days.slice(0, 3).every((d) => d.stayRef));
+  check(`${locale}: all three Kyoto nights link to their covering stay`, lodgingConsistent(draft.next, 3));
   check(`${locale}: draft reply is a summary, not the plan`, (draft.reply ?? '').length < 600 && !/Day 2 \||第\s*2\s*天/.test(draft.reply ?? ''));
 
   const lighter = await say(draft.next, zh ? '第三天太累了，能轻松一点吗？' : 'Day 3 looks too tiring, can you make it lighter?');

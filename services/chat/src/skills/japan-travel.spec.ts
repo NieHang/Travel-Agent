@@ -24,6 +24,23 @@ describe('shipped Japan skills', () => {
     for (const skill of skills) expect(skill.body).not.toContain('.py');
   });
 
+  it('leaves the stays line to the app and shows only the daily intensities in the sample overview', () => {
+    expect(core().body).toContain('the app writes the stays line above the overview');
+    expect(core().body.split('\n').find(line => line.startsWith('**Overview**:')))
+      .toBe('**Overview**: light · standard · standard · tiring · standard · light');
+  });
+
+  it('sets the base and minimum-night rules before hotel searches', () => {
+    for (const rule of [
+      'every city the traveller sleeps in gets at least 2 nights',
+      'unless the whole trip is only 1 night',
+      'with 5 nights or fewer, use at most 2 bases',
+      'as day trips from a base',
+      'Decide the split before searching accommodation',
+      'Search each overnight city once with its check-in date and number of nights',
+    ]) expect(core().body).toContain(rule);
+  });
+
   it('uses the fixed section headings', () => {
     for (const heading of ['总览', '出发前要办', 'Overview', 'Before you go']) expect(core().body).toContain(heading);
   });

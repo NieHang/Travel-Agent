@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { ItineraryEntry, Score } from '../schemas.js';
+import { coveringStay, dateAfter } from '../../src/trip/lodging.js';
 import type { TripState } from '../../src/trip/state.js';
 import type { TurnOutput } from '../turn.js';
 import { legDetails, TRAVEL_LEG } from '../travel-leg.js';
@@ -15,6 +16,20 @@ export const hasOsakaStay = (state: TripState) =>
   (state.stays?.items ?? []).some((h) =>
     /大阪|Osaka/i.test([h.title.original, h.title.translation, h.address?.original, h.address?.translation].join(' ')),
   );
+export function lodgingConsistent(state: TripState, nights: number): boolean {
+  const { departureDate } = state.requirements;
+  if (!state.lodging || !departureDate || state.lodging.reduce((sum, stay) => sum + stay.nights, 0) !== nights) return false;
+  for (let i = 0; i < nights; i++) {
+    const ref = state.days[i]?.stayRef;
+    if (!ref || !coveringStay(state.lodging, dateAfter(departureDate, i))?.refs.includes(ref)) return false;
+  }
+  return true;
+}
+
+export function cityMinNights(state: TripState): boolean {
+  return state.lodging !== null && state.lodging.length >= 2 && state.lodging.every((stay) => stay.nights >= 2);
+}
+
 const MEAL_STOP = /\b(?:breakfast|brunch|lunch|dinner|meal|snacks?|drinks?|coffee|rest)\b|\bcaf[eé]|早餐|午餐|晚餐|午饭|晚饭|用餐|吃饭|小吃|休息/i;
 
 const LIVE_CHECKS: Record<string, string[]> = {
@@ -54,6 +69,7 @@ export function gradeItinerary(item: ItineraryEntry, out: TurnOutput): Score[] {
       if (OSAKA_STAYS.includes(kind)) check('osaka_stays', hasOsakaStay(next));
       check('stays_have_media', hotels.some((h) => h.amenities.length > 0 || Boolean(h.image)));
       check('at_least_one_stay_link', next.days.some((d) => d.stayRef));
+      check('lodging_consistent', lodgingConsistent(next, item.expected.nights));
       check('every_night_linked', next.days.length >= item.expected.nights && next.days.slice(0, item.expected.nights).every((d) => hotels.some((h) => h.ref === d.stayRef)));
     } else check('no_lodging_search', !out.toolCalls.some((c) => /searchHotels|getHotelDetail/.test(c.name)));
     check('headings_present', (zh ? ['总览', '出发前要办'] : ['Overview', 'Before you go']).every((s) => draft.includes(s)));
@@ -61,12 +77,7 @@ export function gradeItinerary(item: ItineraryEntry, out: TurnOutput): Score[] {
     check('every_day_covered', next.days.length >= item.expected.nights + 1);
     const blocks = draft.split(/^(?=[#*\s]*(?:Day\s*\d+|第\s*\d+\s*天|D\d+\b))/im).filter((b) => /^[#*\s]*(?:Day\s*\d+|第\s*\d+\s*天|D\d+\b)/i.test(b));
     check('full_day_alternatives', blocks.length >= item.expected.nights + 1 && blocks.slice(1, -1).every((b) => /备选|Alternative/i.test(b)));
-    if (kind === 'multi-city') {
-      const end = draft.search(zh ? /出发前要办/ : /Before you go/i);
-      const overview = end < 0 ? '' : draft.slice(0, end);
-      const nights = [...overview.matchAll(zh ? /(\d+)\s*晚/g : /(\d+)\s*nights?\b/gi)].map((m) => Number(m[1]));
-      check('city_min_nights', nights.length >= 2 && nights.every((n) => n >= 2));
-    }
+    if (kind === 'multi-city') check('city_min_nights', cityMinNights(next));
     // Same rule as the japan-travel skill: restaurants and shops count as places; stations, airports, "nearby" meals and same-day repeats do not.
     // A meal at one of the day's places is a repeat: "Lunch in Gion" next to "Gion". So is an area named inside another
     // place, since extraction makes the area a stop too: "奈良" (from "抵达奈良") next to "奈良公园", "Shibuya" next to "Shibuya Sky".
@@ -110,7 +121,7 @@ export function failedItineraryScores(item: ItineraryEntry): Score[] {
   if (item.expected.effect === 'itinerary') {
     for (const name of ['reaches_review', 'destination_checked', 'has_stays', 'headings_present', 'legs_mode_only', 'every_day_covered', 'full_day_alternatives', 'pacing_ok', 'tool_args_ok', 'geocode_coverage']) names.add(name);
     if (item.expected.nights > 0 && !item.id.endsWith('lodging-booked'))
-      for (const name of ['stays_have_media', 'at_least_one_stay_link', 'every_night_linked', ...(OSAKA_STAYS.includes(item.id.replace(/^l3-(zh|en)-/, '')) ? ['osaka_stays'] : [])]) names.add(name);
+      for (const name of ['stays_have_media', 'at_least_one_stay_link', 'every_night_linked', 'lodging_consistent', ...(OSAKA_STAYS.includes(item.id.replace(/^l3-(zh|en)-/, '')) ? ['osaka_stays'] : [])]) names.add(name);
     else names.add('no_lodging_search');
     if (item.expected.budget) { names.add('budget_ok'); names.add('budget_checkable'); }
   }

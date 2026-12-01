@@ -115,7 +115,7 @@ type GroundedItem = Omit<ResultItem, 'ref'>;
  * Builds cards from the cited, successful tool result. A hotel found by id takes its facts from the
  * hotel's record; any other item keeps only the copied fields whose values occur in the result.
  */
-export function groundResults(input: ShowResultsInput, results: ToolResult[]): ResultGroup {
+export function groundResults(input: ShowResultsInput, results: ToolResult[], sourceByRef?: Map<string, string>): ResultGroup {
   const contentByCall = new Map(results.filter((r) => !r.isError).map((r) => [r.callId, r.content]));
   const items: ResultItem[] = [];
   for (const item of input.items) {
@@ -123,7 +123,10 @@ export function groundResults(input: ShowResultsInput, results: ToolResult[]): R
     if (content === undefined) continue;
     const hotel = findHotel(content, item.id);
     const grounded = hotel ? fromHotel(item, hotel) : fromCopy(item, content);
-    if (grounded) items.push({ ref: `r${items.length + 1}`, ...grounded });
+    if (!grounded) continue;
+    const ref = `r${items.length + 1}`;
+    items.push({ ref, ...grounded });
+    sourceByRef?.set(ref, item.source);
   }
   return { panel: input.panel, items };
 }

@@ -1,6 +1,9 @@
 import { z } from 'zod';
 import { PaceSchema, type NightRange, type Pace, type ResultGroup, type ResultItem } from '@autix/contracts';
 
+import { copy } from './copy.js';
+import type { Lodging } from './lodging.js';
+
 type Locale = 'zh' | 'en';
 
 export const StopSchema = z.object({
@@ -35,7 +38,7 @@ export type PlanDay = z.infer<typeof PlanDaySchema>;
  * The itinerary part of TripState. The full markdown is never stored: renderPlan derives it.
  * `preamble` is null until there is a draft. Every non-null stayRef names an item in `stays`.
  */
-export type Plan = { preamble: string | null; days: PlanDay[]; footer: string; stays: ResultGroup | null };
+export type Plan = { preamble: string | null; days: PlanDay[]; footer: string; lodging: Lodging | null; stays: ResultGroup | null };
 
 type DraftDay = Omit<PlanDay, 'stops'>;
 export type Draft = { preamble: string; days: DraftDay[]; footer: string };
@@ -58,7 +61,7 @@ export function dayHeading(title: string): { heading: string; pace: Pace | null 
 }
 
 /** The hotel line the itinerary task asks for under each overnight day. */
-const STAY_LINE = /^[-*\s]*(?:Tonight|今晚|住宿)[^:：\n]{0,6}[:：]/i;
+export const STAY_LINE = /^[-*\s]*(?:Tonight|今晚|住宿)[^:：\n]{0,6}[:：]/i;
 const LIST_LINE = /^\s*(?:[-*+]|\d+[.)])\s/;
 const THEMATIC_BREAK = /^([-*_])(?:\s*\1){2,}$/;
 
@@ -139,7 +142,12 @@ export function renderPlan(plan: Plan, locale: Locale, options: { numbered?: boo
       .filter(Boolean)
       .join('\n');
   });
-  return [plan.preamble, ...days, plan.footer].filter(Boolean).join('\n\n');
+  const lines = plan.preamble ? plan.preamble.split('\n') : [];
+  if (plan.lodging?.length) {
+    const title = lines.findIndex(line => line.startsWith('#'));
+    lines.splice(title + 1, 0, copy(locale).staysLine(plan.lodging));
+  }
+  return [lines.join('\n'), ...days, plan.footer].filter(Boolean).join('\n\n');
 }
 
 function stayLine(item: ResultItem, locale: Locale): string {
@@ -188,6 +196,10 @@ export function nightsOf(range: NightRange, stayRef: string): Map<number, string
   return new Map(Array.from({ length: range.to - range.from + 1 }, (_, i) => [range.from + i, stayRef]));
 }
 
+export function stripStaysLine(preamble: string): string {
+  return preamble.split('\n').filter(line => !/^\s*\*\*(?:Stays|住宿)\*\*/i.test(line)).join('\n').trim();
+}
+
 /** The draft's overview line, used as the chat reply for a fresh draft. */
 export function overviewLine(preamble: string | null): string | null {
   const paragraph = preamble?.split(/\n\s*\n/).find((p) => /overview|总览/i.test(p));
@@ -196,13 +208,18 @@ export function overviewLine(preamble: string | null): string | null {
 }
 
 /** Hotels from several show_results calls. Refs never change, because days point at them. */
-export function mergeStays(stays: ResultGroup | null, group: ResultGroup, inUse: ReadonlySet<string> = new Set()): ResultGroup {
+export function mergeStays(
+  stays: ResultGroup | null, group: ResultGroup, inUse: ReadonlySet<string> = new Set(),
+  onRef?: (cardRef: string, stayRef: string) => void,
+): ResultGroup {
   const items = [...(stays?.items ?? [])];
   let next = Math.max(0, ...items.map((i) => Number(i.ref.slice(1)) || 0)) + 1;
   for (const item of group.items) {
     const at = item.id ? items.findIndex((i) => i.id === item.id) : -1;
-    if (at >= 0) items[at] = { ...item, ref: items[at].ref };
-    else items.push({ ...item, ref: `h${next++}` });
+    const ref = at >= 0 ? items[at].ref : `h${next++}`;
+    if (at >= 0) items[at] = { ...item, ref };
+    else items.push({ ...item, ref });
+    onRef?.(item.ref, ref);
   }
   // Over the cap, drop the oldest stays no day uses.
   while (items.length > 20) {
