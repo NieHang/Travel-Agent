@@ -3,7 +3,7 @@ import type { StructuredToolInterface } from '@langchain/core/tools';
 import type { BaseCallbackHandler } from '@langchain/core/callbacks/base';
 import { TodoSchema, type Todo } from '@autix/contracts';
 import { z } from 'zod';
-import { loadLibrary, pageNames, READ_WIKI, readWikiTool, tripDates } from '../knowledge/index.js';
+import { loadLibrary, nameKey, pageNames, READ_WIKI, readWikiTool, tripDates } from '../knowledge/index.js';
 import { createChatModel } from '../llm/model.factory.js';
 import type { Skill } from '../skills/registry.js';
 import { ClassifiedSchema, PlaceSchema, type Classified, type EditTarget, type Place } from './commands.js';
@@ -122,6 +122,9 @@ const hotelNameRule = (locale: Locale) =>
 
 const wiki = loadLibrary();
 const cityPages = [...wiki.values()].filter(page => page.type === 'city');
+const placeByName = new Map([...wiki.values()]
+  .filter(page => page.type === 'place')
+  .flatMap(page => pageNames(page).map(name => [nameKey(name), page] as const)));
 
 function wikiEntries({ text, state: { requirements } }: RespondInput): string {
   const request = [requirements.destination, requirements.preferences, text].join(' ').toLowerCase();
@@ -173,6 +176,27 @@ const context = (state: TripState, target?: EditTarget) =>
   );
 
 const StopsSchema = z.object({ stops: z.array(StopSchema) });
+
+function mergeConsecutivePlaces(stops: Stop[], locale: Locale): Stop[] {
+  const merged: Stop[] = [];
+  for (const stop of stops) {
+    const previous = merged.at(-1);
+    const page = placeByName.get(nameKey(stop.name));
+    if (!previous || !page || placeByName.get(nameKey(previous.name)) !== page) {
+      merged.push(stop);
+      continue;
+    }
+    merged[merged.length - 1] = {
+      name: locale === 'zh' ? page.names.zh : page.title,
+      time: previous.time ?? stop.time,
+      note: previous.note ?? stop.note,
+      hours: previous.hours ?? stop.hours,
+      closes: previous.closes ?? stop.closes,
+      transit: stop.transit,
+    };
+  }
+  return merged;
+}
 
 // DeepSeek's strict mode does not hold maxItems either; extra clarify options failed the whole turn.
 const ClassifyOutputSchema = ClassifiedSchema.extend({
@@ -276,6 +300,6 @@ export class ModelTripLlm implements TripLlm {
     const output = await createChatModel({ operation: 'trip.extract_stops', callbacks: this.options.callbacks })
       .withStructuredOutput(StopsSchema, { name: 'day_stops', method: 'functionCalling', strict: true })
       .invoke([new SystemMessage(extractStopsPrompt(locale)), new HumanMessage(dayText(day))], { signal, runName: 'trip.extract_stops' });
-    return StopsSchema.parse(output).stops.slice(0, 20);
+    return mergeConsecutivePlaces(StopsSchema.parse(output).stops, locale).slice(0, 20);
   }
 }

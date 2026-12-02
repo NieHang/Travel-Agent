@@ -30,7 +30,9 @@ export function cityMinNights(state: TripState): boolean {
   return state.lodging !== null && state.lodging.length >= 2 && state.lodging.every((stay) => stay.nights >= 2);
 }
 
-const MEAL_STOP = /\b(?:breakfast|brunch|lunch|dinner|meal|snacks?|drinks?|coffee|rest)\b|\bcaf[eé]|早餐|午餐|晚餐|午饭|晚饭|用餐|吃饭|小吃|休息/i;
+const MEAL_STOP = /\b(?:breakfast|brunch|lunch|dinner|meal|snacks?|drinks?|coffee|tea|teahouse|rest)\b|\bcaf[eé]|早餐|午餐|晚餐|午饭|晚饭|用餐|吃饭|小吃|休息/i;
+// Case-sensitive: "Teahouse on the lanes" and "Lunch at the market" name no new place; "Lunch in the Nishiki Market" does.
+const UNNAMED_MEAL = /\b(?:at|on|in|inside|by|along) the [a-z ]+$/;
 
 const LIVE_CHECKS: Record<string, string[]> = {
   refused: ['outside_refused', 'refusal_names_city', 'no_tools'], mixed: ['outside_refused', 'refusal_names_city', 'offers_japan_part'],
@@ -83,7 +85,7 @@ export function gradeItinerary(item: ItineraryEntry, out: TurnOutput): Score[] {
     // place, since extraction makes the area a stop too: "奈良" (from "抵达奈良") next to "奈良公园", "Shibuya" next to "Shibuya Sky".
     const limit = kind === 'elderly' || next.requirements.tripType === 'family' ? 3 : 4;
     const counts = next.days.map((d) => {
-      const names = d.stops.map((s) => s.name.toLowerCase()).filter((name) => !TRANSIT_STOP.test(name) && !NEARBY_STOP.test(name));
+      const names = d.stops.map((s) => s.name).filter((name) => !TRANSIT_STOP.test(name) && !NEARBY_STOP.test(name) && !(MEAL_STOP.test(name) && UNNAMED_MEAL.test(name))).map((name) => name.toLowerCase());
       const places = names.filter((name) => !MEAL_STOP.test(name));
       const within = (name: string) => places.some((place) => place !== name && place.includes(name));
       return new Set(names.filter((name) => (MEAL_STOP.test(name) ? !places.some((place) => name.includes(place)) : !within(name)))).size;

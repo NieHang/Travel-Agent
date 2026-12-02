@@ -26,7 +26,7 @@ Keep it tight: one line per stop or leg.
 
 **Energy and pace**
 - Choose each day's places first and list them in the day header. At most 4 places a day; 2–3 for families with children, older travellers or a relaxed pace (read the pace from the traveller's preferences).
-- A place is any named sight, temple, shrine, park, museum, restaurant, café, market, shop, shopping street or neighbourhood. "Senso-ji and Nakamise" is 2 places; a walk through 清水寺, 三年坂, 二年坂 and 八坂神社 is 4. Stations, airports and the hotel are not places.
+- A place is any named sight, temple, shrine, park, museum, restaurant, café, market, shop, shopping street or neighbourhood. Two separate sights joined by "and" count as 2 places. "Sannenzaka and Ninenzaka" (三年坂二年坂) share one wiki place page and count as 1, so a walk through 清水寺, 三年坂二年坂 and 八坂神社 is 3. Stations, airports and the hotel are not places.
 - The timeline names only the header's places. Do not walk "via" or "through" other named streets or sights, and do not add a quick stop, an evening extra or a dinner at another named place. Eat at one of the day's places, or "nearby" / "near the hotel" without naming a new place.
 - What does not fit is left out.
 - Arrival day and departure day are light: only places near the hotel or on the way.

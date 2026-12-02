@@ -247,6 +247,22 @@ describe('extractStops', () => {
     expect(sent[1].text).toBe('Day 3 | Nijo Castle (light)\n- 09:30 Nijo Castle');
   });
 
+  it.each([
+    ['en', 'Sannenzaka', 'Ninenzaka', 'Sannenzaka and Ninenzaka'],
+    ['zh', '三年坂', '二年坂', '三年坂二年坂'],
+  ] as const)('merges consecutive stops for one wiki place in %s', async (locale, first, second, expected) => {
+    const fields = { time: null, note: null, hours: null, closes: null, transit: null };
+    model.classify.mockReset().mockResolvedValue({ stops: [
+      { ...fields, name: 'Kiyomizu-dera' },
+      { ...fields, name: first, time: '15:00', note: 'Walk downhill' },
+      { ...fields, name: second, note: 'Browse shops', hours: 'All day', closes: '18:00', transit: 'on foot' },
+      { ...fields, name: 'Yasaka Shrine' },
+    ] });
+    const stops = await new ModelTripLlm().extractStops({ title: 'Day 1', body: '' }, locale, signal());
+    expect(stops.map(stop => stop.name)).toEqual(['Kiyomizu-dera', expected, 'Yasaka Shrine']);
+    expect(stops[1]).toEqual({ name: expected, time: '15:00', note: 'Walk downhill', hours: 'All day', closes: '18:00', transit: 'on foot' });
+  });
+
   it('specifies which places are stops and where travel legs and hours belong', async () => {
     model.classify.mockReset().mockResolvedValue({ stops: [] });
     await new ModelTripLlm().extractStops({ title: 'Day 1', body: '' }, 'en', signal());
