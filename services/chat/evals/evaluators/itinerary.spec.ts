@@ -62,6 +62,7 @@ it.each([
   { tripType: 'family', stops: ['Kiyomizu-dera', 'Gion', 'Lunch in Pontocho', 'Yasaka Shrine'], expected: 0 },
   { tripType: 'couple', stops: ['奈良', '奈良公园', '东大寺', '春日大社', '奈良町'], expected: 1 },
   { tripType: 'couple', stops: ['Shibuya Sky', 'Shibuya', 'Meiji Jingu', 'Harajuku', 'Omotesando'], expected: 1 },
+  { tripType: 'couple', stops: ['Fushimi Inari Taisha', 'Kiyomizu-dera', 'Sannenzaka', 'Ninenzaka', 'Gion'], expected: 1 },
   { tripType: 'couple', stops: ['Shibuya Sky', 'Meiji Jingu', 'Harajuku', 'Omotesando', 'Shinjuku Gyoen'], expected: 0 },
 ] as const)('allows four places a day ($tripType: three), counting restaurants and shops but not stations, nearby meals, meals at a listed place or repeats: $stops', ({ tripType, stops, expected }) => {
   const result = output();
@@ -78,18 +79,24 @@ function withHotel(result: TurnOutput): TurnOutput {
   return result;
 }
 
-it('grades the city split from the lodging plan even when the overview disagrees', () => {
+it('allows en-route Kyoto sightseeing on a Tokyo-to-Osaka move day while failing a Tokyo-to-Kyoto round-trip day trip', () => {
   const multi = { ...entry, id: 'l3-en-multi-city' };
   const result = output();
+  result.next.requirements = { destination: 'Tokyo and Osaka', departureDate: '2026-12-01', returnDate: '2026-12-06', travelers: 2, tripType: 'couple' };
   const tokyo = { city: 'Tokyo', checkIn: '2026-12-01', nights: 3, refs: ['r1'] };
   const osaka = { city: 'Osaka', checkIn: '2026-12-04', nights: 2, refs: ['r2'] };
   result.next.lodging = [tokyo, osaka];
-  expect(gradeItinerary(multi, result)).toContainEqual({ name: 'city_min_nights', value: 1 });
-  result.draft = 'Overview: Tokyo 3 nights, Osaka 2 nights\nBefore you go';
-  result.next.lodging = [tokyo, { ...osaka, nights: 1 }];
-  expect(gradeItinerary(multi, result)).toContainEqual({ name: 'city_min_nights', value: 0 });
-  result.next.lodging = [tokyo];
-  expect(gradeItinerary(multi, result)).toContainEqual({ name: 'city_min_nights', value: 0 });
+  result.next.days = [
+    { title: 'Day 1 | Senso-ji', body: '', stayRef: 'r1', stops: [] },
+    { title: 'Day 2 | Ueno', body: '', stayRef: 'r1', stops: [] },
+    { title: 'Day 3 | Meiji Jingu', body: '', stayRef: 'r1', stops: [] },
+    { title: 'Day 4 | Fushimi Inari · Kiyomizu-dera', body: '', stayRef: 'r2', stops: [] },
+    { title: 'Day 5 | Osaka Castle', body: '', stayRef: 'r2', stops: [] },
+    { title: 'Day 6 | Departure', body: '', stayRef: null, stops: [] },
+  ];
+  expect(gradeItinerary(multi, result)).toContainEqual({ name: 'no_cross_region_round_trip', value: 1 });
+  result.next.days[2].title = 'Day 3 | Kyoto day trip · Fushimi Inari';
+  expect(gradeItinerary(multi, result)).toContainEqual({ name: 'no_cross_region_round_trip', value: 0 });
 });
 
 it('requires the exact night total and a reference from the stay covering each night', () => {

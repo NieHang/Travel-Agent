@@ -58,11 +58,11 @@ export function dateAfter(date: string, nights: number): string {
   return new Date(Date.parse(date) + nights * DAY_MS).toISOString().slice(0, 10);
 }
 
-export function daysBetween(start: string, end: string): number {
+function daysBetween(start: string, end: string): number {
   return Math.round((Date.parse(end) - Date.parse(start)) / DAY_MS);
 }
 
-export function parseHotelSearch(args: unknown): { place: string; city: string; checkIn: string; nights: number } | null {
+function parseHotelSearch(args: unknown): { place: string; city: string; checkIn: string; nights: number } | null {
   const parsed = SearchSchema.safeParse(args);
   if (!parsed.success) return null;
   const { place, checkInParam: { checkInDate: checkIn, stayNights: nights } } = parsed.data;
@@ -140,7 +140,7 @@ export function isSupersededHotelResult(plan: Lodging | null, args: unknown): bo
   return true;
 }
 
-export function matchingStayCheckIns(plan: Lodging, args: unknown): string[] {
+function matchingStayCheckIns(plan: Lodging, args: unknown): string[] {
   const parsed = parseHotelSearch(args);
   if (parsed) {
     const matched = new Set<string>();

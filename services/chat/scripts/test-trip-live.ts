@@ -2,7 +2,7 @@
 // Usage: bun run scripts/test-trip-live.ts (PRINT_DRAFT=1 also prints the Tokyo→Osaka drafts)
 import 'dotenv/config';
 import { AIMessage, HumanMessage, type BaseMessage } from '@langchain/core/messages';
-import { cityMinNights, hasOsakaStay, lodgingConsistent } from '../evals/evaluators/itinerary.js';
+import { hasOsakaStay, lodgingConsistent, noCrossRegionRoundTrip } from '../evals/evaluators/itinerary.js';
 import { legDetails, TRAVEL_LEG } from '../evals/travel-leg.js';
 import { McpService } from '../src/llm/mcp/mcp.service.js';
 import { ModelTripLlm } from '../src/trip/llm.js';
@@ -151,8 +151,7 @@ for (const locale of ['zh', 'en'] as Locale[]) {
   const missingAlt = dayBlocks.slice(1, -1).filter((b) => !/备选|Alternative/i.test(b)).map((b) => b.split('\n')[0].trim());
   check(`${locale}: every full day has an alternatives line`, dayBlocks.length >= 6 && missingAlt.length === 0);
   if (missingAlt.length || dayBlocks.length < 6) console.log(`  day blocks ${dayBlocks.length}, missing alternatives: ${JSON.stringify(missingAlt)}`);
-  // 5 nights is not a short trip: every city gets at least 2 nights.
-  check(`${locale}: each overnight city gets at least two nights`, cityMinNights(japan.next));
+  check(`${locale}: no cross-region round-trip day trips`, noCrossRegionRoundTrip(japan.next));
   check(`${locale}: all five nights link to their covering stay`, lodgingConsistent(japan.next, 5));
   if (process.env.PRINT_DRAFT) console.log(japan.draft);
   console.log(`${locale}: days ${japan.next.days.length}, draft ${japan.draft.length} chars, tool calls ${JSON.stringify(japan.calls)}`);
