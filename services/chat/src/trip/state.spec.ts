@@ -70,6 +70,31 @@ describe('toTripView', () => {
     expect(view.itineraryMarkdown).toBe('# 草稿\n\n**第 1 天**\n- 今晚：Hotel h1\n\n**第 2 天**');
   });
 
+  it('filters stayPlan options by covering lodging stay while keeping segment count for partial own stays', () => {
+    const trip = state({
+      stage: 'review',
+      preamble: '# 草稿',
+      requirements: { departureDate: '2026-12-01', returnDate: '2026-12-06' },
+      lodging: [
+        { city: '大阪', checkIn: '2026-12-03', nights: 3, refs: ['h2', 'h3'] },
+      ],
+      stays: group('hotels', ['h1', 'h2', 'h3']),
+      days: [
+        { title: '第1天 | 东京浅草', body: '', stops: [], stayRef: null },
+        { title: '第2天 | 东京新宿', body: '', stops: [], stayRef: null },
+        { title: '第3天 | 大阪难波', body: '', stops: [], stayRef: 'h2' },
+        { title: '第4天 | 京都一日游', body: '', stops: [], stayRef: 'h2' },
+        { title: '第5天 | 大阪城', body: '', stops: [], stayRef: 'h2' },
+        { title: '第6天 | 返程', body: '', stops: [], stayRef: null },
+      ],
+    });
+    const view = toTripView(trip)!;
+    expect(view.stayPlan).toHaveLength(2);
+    expect(view.stayPlan[0]).toEqual({ nights: { from: 0, to: 1 }, stay: null, options: [] });
+    expect(view.stayPlan[1]?.options.map((h) => h.ref)).toEqual(['h2', 'h3']);
+    expect(view.itineraryMarkdown).toContain('**住宿**：东京（自理）2 晚 → 大阪 3 晚｜换 0 次酒店');
+  });
+
   it('copies requirements and routes/hotspots groups', () => {
     const view = toTripView(
       state({

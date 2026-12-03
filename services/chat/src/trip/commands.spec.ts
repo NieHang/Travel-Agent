@@ -292,4 +292,18 @@ describe('scoped edits', () => {
   it('refuses choose_stay without a draft', () => {
     expect(() => assertAllowed(at({ stage: 'requirements' }), { type: 'choose_stay', ref: 'h1', nights: { from: 0, to: 0 } })).toThrow(CommandError);
   });
+
+  it('refuses choosing an Osaka hotel for Tokyo nights when lodging is recorded', () => {
+    const multiCity = at({
+      ...drafted(),
+      requirements: { ...full, departureDate: '2026-12-01', returnDate: '2026-12-04' },
+      lodging: [
+        { city: 'Tokyo', checkIn: '2026-12-01', nights: 2, refs: ['h1'] },
+        { city: 'Osaka', checkIn: '2026-12-03', nights: 1, refs: ['h2'] },
+      ],
+      days: [day(1, 'h1'), day(2, 'h1'), day(3, 'h2'), day(4, null)],
+    });
+    expect(() => assertAllowed(multiCity, { type: 'choose_stay', ref: 'h2', nights: { from: 0, to: 1 } })).toThrow(CommandError);
+    expect(() => assertAllowed(multiCity, { type: 'choose_stay', ref: 'h2', nights: { from: 2, to: 2 } })).not.toThrow();
+  });
 });

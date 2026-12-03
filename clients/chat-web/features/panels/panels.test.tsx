@@ -447,6 +447,19 @@ it('有行程时酒店页按连续的晚上分组，选另一家酒店会发出 
   expect(screen.getAllByRole('radio')[1]).toBeDisabled()
 })
 
+it('半程自理住宿时不渲染无候选酒店的空白分段标题', () => {
+  const partialOwnStay: TripView = {
+    ...lisbon,
+    stayPlan: [
+      { nights: { from: 0, to: 1 }, stay: null, options: [] },
+      { nights: { from: 2, to: 4 }, stay: hotel('h1', 'Casa do Fado'), options: [hotel('h1', 'Casa do Fado')] },
+    ],
+  }
+  renderWithProviders(<LiveTripPanels tab="hotels" data={partialOwnStay} onCommand={vi.fn()} conversationId="c-own" />)
+  expect(screen.queryByRole('radiogroup', { name: '第 1–2 晚' })).toBeNull()
+  expect(screen.getByRole('radiogroup', { name: '第 3–5 晚' })).toBeInTheDocument()
+})
+
 it('酒店页用卡片列表，可选择，并显示所选酒店的价格和预订', async () => {
   const user = userEvent.setup()
   renderWithProviders(<LiveTripPanels tab="hotels" data={lisbon} conversationId="c-list" />)

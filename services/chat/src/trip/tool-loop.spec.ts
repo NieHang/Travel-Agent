@@ -321,7 +321,7 @@ describe('itinerary lodging searches', () => {
   async function run(model: StreamingModel, task: 'itinerary' | 'revise' | 'answer' = 'itinerary') {
     const events: LoopEvent[] = [];
     for await (const event of streamToolLoop(model, [provider, rawTool('wiki notes')], [], [], signal,
-      MAX_TOOL_ROUNDS, new Set(['read_notes']), [], { task, departureDate: '2026-12-01' })) events.push(event);
+      MAX_TOOL_ROUNDS, new Set(['read_notes']), [], { task, departureDate: '2026-12-01', returnDate: '2026-12-04' })) events.push(event);
     return events;
   }
 
@@ -350,19 +350,32 @@ describe('itinerary lodging searches', () => {
     expect(noted[1].text).toContain('Shown 0/1');
   });
 
-  it('adds the note as a human message after the first round without another hotel search', async () => {
+  it('waits until show_results to inject the server note so mid-loop wiki rounds do not lock an early search', async () => {
     const notes = [callChunk('read', 'read_notes', { names: ['notes'] })];
     const model = scripted([[search('Tokyo', '2026-12-01', 1)], notes, [show('show')], textChunks('draft')]);
     await run(model);
     expect(model.seen[1].some(m => m.text.includes('[Server note'))).toBe(false);
-    const note = model.seen[2].at(-1);
-    expect(note).toBeInstanceOf(HumanMessage);
-    expect(note?.text).toContain('Tokyo');
-    // The show_results reply repeats it, so the plan is the last thing read before the draft.
+    expect(model.seen[2].some(m => m.text.includes('[Server note'))).toBe(false);
     const noted = model.seen[3].filter(m => m.text.includes('[Server note'));
-    expect(noted).toHaveLength(2);
-    expect(noted[0]).toBe(note);
-    expect(noted[1]).toBeInstanceOf(ToolMessage);
+    expect(noted).toHaveLength(1);
+    expect(noted[0]).toBeInstanceOf(ToolMessage);
+  });
+
+  it('rejects out-of-bounds hotel search dates before emitting tool_call and drops superseded city sources in show_results', async () => {
+    const model = scripted([
+      [search('Tokyo', '2026-11-30', 2)],
+      [search('Kyoto', '2026-12-01', 3)],
+      [search('Osaka', '2026-12-01', 3)],
+      [show('show')],
+      textChunks('draft'),
+    ]);
+    const events = await run(model);
+    expect(events.filter(e => e.type === 'tool_call').map(e => e.args)).toEqual([
+      { place: 'Kyoto', checkInParam: { checkInDate: '2026-12-01', stayNights: 3 } },
+      { place: 'Osaka', checkInParam: { checkInDate: '2026-12-01', stayNights: 3 } },
+    ]);
+    expect(model.seen[1].at(-1)?.text).toContain('departureDate 2026-12-01');
+    expect(model.seen[4].at(-1)?.text).toContain('source t1 was superseded by a newer stay search');
   });
 
   it.each(['answer', 'revise'] as const)('keeps a %s hotel search out of the lodging plan', async task => {

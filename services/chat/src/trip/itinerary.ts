@@ -38,7 +38,14 @@ export type PlanDay = z.infer<typeof PlanDaySchema>;
  * The itinerary part of TripState. The full markdown is never stored: renderPlan derives it.
  * `preamble` is null until there is a draft. Every non-null stayRef names an item in `stays`.
  */
-export type Plan = { preamble: string | null; days: PlanDay[]; footer: string; lodging: Lodging | null; stays: ResultGroup | null };
+export type Plan = {
+  preamble: string | null;
+  days: PlanDay[];
+  footer: string;
+  lodging: Lodging | null;
+  stays: ResultGroup | null;
+  requirements?: { departureDate?: string; returnDate?: string };
+};
 
 type DraftDay = Omit<PlanDay, 'stops'>;
 export type Draft = { preamble: string; days: DraftDay[]; footer: string };
@@ -145,7 +152,11 @@ export function renderPlan(plan: Plan, locale: Locale, options: { numbered?: boo
   const lines = plan.preamble ? plan.preamble.split('\n') : [];
   if (plan.lodging?.length) {
     const title = lines.findIndex(line => line.startsWith('#'));
-    lines.splice(title + 1, 0, copy(locale).staysLine(plan.lodging));
+    lines.splice(title + 1, 0, copy(locale).staysLine(plan.lodging, {
+      departureDate: plan.requirements?.departureDate,
+      returnDate: plan.requirements?.returnDate,
+      days: plan.days,
+    }));
   }
   return [lines.join('\n'), ...days, plan.footer].filter(Boolean).join('\n\n');
 }

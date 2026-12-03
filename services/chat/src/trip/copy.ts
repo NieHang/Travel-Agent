@@ -1,6 +1,12 @@
 import type { FormFieldName, TripType } from '@autix/contracts';
-import type { Lodging } from './lodging.js';
+import { summarizeStays, type Lodging } from './lodging.js';
 import { z } from 'zod';
+
+type StaysLineContext = {
+  departureDate?: string | null;
+  returnDate?: string | null;
+  days?: readonly { title: string; stayRef: string | null }[];
+};
 
 const en = {
   japanDestinationTitle: 'Choose a destination in Japan',
@@ -33,10 +39,16 @@ const en = {
   edit: 'Edit requirements',
   resume: 'Return to itinerary planning',
   separator: ': ',
-  staysLine: (plan: Lodging): string => {
-    const route = plan.map(({ city, nights }) => `${city} ${nights} night${nights === 1 ? '' : 's'}`).join(' → ');
-    const changes = plan.length - 1;
-    return `**Stays**: ${route} | ${changes} hotel change${changes === 1 ? '' : 's'}`;
+  staysLine: (plan: Lodging, context?: StaysLineContext): string => {
+    const { segments, hotelChanges } = summarizeStays(plan, 'en', context);
+    const route = segments
+      .map(({ city, nights, own }) => {
+        const unit = `night${nights === 1 ? '' : 's'}`;
+        if (own) return city ? `${city} (own stay) ${nights} ${unit}` : `Own stay ${nights} ${unit}`;
+        return `${city} ${nights} ${unit}`;
+      })
+      .join(' → ');
+    return `**Stays**: ${route} | ${hotelChanges} hotel change${hotelChanges === 1 ? '' : 's'}`;
   },
   draftReady: (overview: string | null): string =>
     `${overview ? `${overview}\n\n` : ''}The full itinerary is in the trip panel.`,
@@ -78,8 +90,13 @@ const zh: Copy = {
   edit: '修改需求',
   resume: '返回路线规划',
   separator: '：',
-  staysLine: (plan: Lodging): string =>
-    `**住宿**：${plan.map(({ city, nights }) => `${city} ${nights} 晚`).join(' → ')}｜换 ${plan.length - 1} 次酒店`,
+  staysLine: (plan: Lodging, context?: StaysLineContext): string => {
+    const { segments, hotelChanges } = summarizeStays(plan, 'zh', context);
+    const route = segments
+      .map(({ city, nights, own }) => (own ? `${city ? `${city}（自理）` : '自理 '}${nights} 晚` : `${city} ${nights} 晚`))
+      .join(' → ');
+    return `**住宿**：${route}｜换 ${hotelChanges} 次酒店`;
+  },
   draftReady: (overview: string | null): string => `${overview ? `${overview}\n\n` : ''}完整行程在行程面板中。`,
   nights: (from: number, to: number): string => (from === to ? `第 ${from + 1} 晚` : `第 ${from + 1}–${to + 1} 晚`),
   chooseStay: (hotel: string, nights: string): string => `${nights}住${hotel}`,
