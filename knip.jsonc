@@ -16,9 +16,7 @@
         "src/main.ts",
         "scripts/*.ts",
         "evals/*.ts",
-        "evals/judge/*.ts",
-        // Skill instructions invoke Python scripts outside the TypeScript import graph.
-        "skills/**/scripts/*.py"
+        "evals/judge/*.ts"
       ],
       "project": ["**/*.{js,cjs,mjs,jsx,ts,cts,mts,tsx,prisma}", "!src/generated/prisma/**"],
       "ignoreDependencies": [

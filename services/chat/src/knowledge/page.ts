@@ -16,7 +16,7 @@ export function parsePage(id: string, text: string) {
   const header = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text);
   if (!header) throw new Error('Missing wiki frontmatter');
   const meta = frontmatter.parse(load(header[1]));
-  const body = text.slice(header[0].length).trim();
+  const body = text.slice(header[0].length).replaceAll('\r\n', '\n').trim();
   const links = [...body.matchAll(/\[\[([^\]\n]+)\]\]/g)].map(match => match[1]);
   const rendered = `# ${meta.title} (${meta.names.zh} / ${meta.names.ja})\n${body}`;
   return { ...meta, id, body, links, rendered };

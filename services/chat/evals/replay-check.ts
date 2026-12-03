@@ -4,7 +4,6 @@ import { isDeepStrictEqual } from 'node:util';
 import { ModelTripLlm, type McpToolSource } from '../src/trip/llm.js';
 import { initialState } from '../src/trip/state.js';
 import { reduce } from '../src/trip/commands.js';
-import { loadSkills } from '../src/skills/registry.js';
 import { readCassette } from './replay/cassette.js';
 import { recordMcp } from './replay/record.js';
 import { ReplayMcp } from './replay/replay.js';
@@ -57,7 +56,7 @@ async function main(): Promise<void> {
 }
 
 async function runCase(mcp: McpToolSource) {
-  const llm = new ModelTripLlm(mcp, loadSkills(), { today: '2026-10-29' });
+  const llm = new ModelTripLlm(mcp, { today: '2026-10-29' });
   const text = '京都站附近 1000 元以内的酒店';
   const state = initialState(0, 'zh');
   const signal = AbortSignal.timeout(180_000);

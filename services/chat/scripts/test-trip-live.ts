@@ -6,13 +6,12 @@ import { cityMinNights, hasOsakaStay, lodgingConsistent } from '../evals/evaluat
 import { legDetails, TRAVEL_LEG } from '../evals/travel-leg.js';
 import { McpService } from '../src/llm/mcp/mcp.service.js';
 import { ModelTripLlm } from '../src/trip/llm.js';
-import { loadSkills } from '../src/skills/registry.js';
 import { turn as runTurn } from '../evals/turn.js';
 import { initialState, type Locale, type TripState } from '../src/trip/state.js';
 
 const mcp = new McpService();
 await mcp.mcpManager.start();
-const llm = new ModelTripLlm(mcp, loadSkills());
+const llm = new ModelTripLlm(mcp);
 let failures = 0;
 const check = (label: string, ok: boolean) => {
   console.log(`${ok ? 'PASS' : 'FAIL'} ${label}`);

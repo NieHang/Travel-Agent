@@ -1,37 +1,40 @@
 import { AIMessage, AIMessageChunk, HumanMessage, type BaseMessage } from '@langchain/core/messages';
-import { tool } from '@langchain/core/tools';
+import { DynamicStructuredTool, tool } from '@langchain/core/tools';
 import { convertToOpenAITool } from '@langchain/core/utils/function_calling';
 import { z } from 'zod';
 import type { Classified } from './commands.js';
 import { BaseCallbackHandler } from '@langchain/core/callbacks/base';
 
-const model = vi.hoisted(() => ({ seen: [] as BaseMessage[][], streamOptions: [] as { runName?: string }[], bound: [] as string[], classify: vi.fn() }));
+const model = vi.hoisted(() => ({
+  seen: [] as BaseMessage[][],
+  streamOptions: [] as { runName?: string }[],
+  bound: [] as { name: string; description: string; schema: unknown }[],
+  classify: vi.fn(),
+}));
 vi.mock('../llm/model.factory.js', () => ({
   createChatModel: vi.fn(() => ({
     withStructuredOutput: () => ({ invoke: model.classify }),
-    bindTools: (tools: { name: string }[]) => {
-      model.bound = tools.map((t) => t.name);
+    bindTools: (tools: { name: string; description: string; schema: unknown }[]) => {
+      model.bound = tools;
       return {
-      async stream(messages: BaseMessage[], options: { runName?: string }) {
-        model.seen.push([...messages]);
-        model.streamOptions.push(options);
-        return (async function* () {
-          yield new AIMessageChunk({ content: 'ok' });
-        })();
-      },
+        async stream(messages: BaseMessage[], options: { runName?: string }) {
+          model.seen.push([...messages]);
+          model.streamOptions.push(options);
+          return (async function* () {
+            yield new AIMessageChunk({ content: 'ok' });
+          })();
+        },
       };
     },
   })),
 }));
 
 import { CLASSIFY_PROMPT, LOCATE_PROMPT, countNights, ModelTripLlm, type LlmTask, type RespondInput } from './llm.js';
+import { HOTEL_PLACE_RULE } from './prompts.js';
 import { initialState } from './state.js';
 import { editTools } from './tool-loop.js';
-import type { Skill } from '../skills/registry.js';
 import { createChatModel } from '../llm/model.factory.js';
 
-const core: Skill = { name: 'japan-travel', description: 'Japan rules', body: 'JAPAN-RULES' };
-const packing: Skill = { name: 'packing', description: 'Packing rules', body: 'PACKING-RULES' };
 const signal = () => new AbortController().signal;
 const systemText = (messages: BaseMessage[]) => messages[0].text;
 
@@ -41,7 +44,6 @@ async function respond(llm: ModelTripLlm, task: LlmTask, input: RespondInput = {
   return systemText(model.seen[0]);
 }
 
-/** The part of a bound tool's JSON schema these tests read. */
 const BoundToolSchema = z.object({
   function: z.object({ parameters: z.object({ properties: z.record(z.object({ description: z.string().optional() })) }) }),
 });
@@ -56,6 +58,7 @@ describe('ModelTripLlm', () => {
   beforeEach(() => {
     model.seen = [];
     model.streamOptions = [];
+    model.bound = [];
     model.classify.mockReset().mockResolvedValue(chatted);
   });
 
@@ -84,14 +87,14 @@ describe('ModelTripLlm', () => {
   });
 
   it('uses the injected date in the system prompt sent by respond', async () => {
-    expect(await respond(new ModelTripLlm(undefined, [], { today: '2026-01-15' }), 'answer'))
+    expect(await respond(new ModelTripLlm(undefined, { today: '2026-01-15' }), 'answer'))
       .toContain('Today is 2026-01-15.');
   });
 
   it('passes callbacks to classify, respond and both extractors', async () => {
     class ExtraHandler extends BaseCallbackHandler { name = 'extra'; }
     const callbacks = [new ExtraHandler()];
-    const llm = new ModelTripLlm(undefined, [], { callbacks });
+    const llm = new ModelTripLlm(undefined, { callbacks });
     const input = { text: 'next', state: initialState(), history: [] };
     vi.mocked(createChatModel).mockClear();
     await llm.classify(input, signal());
@@ -135,7 +138,7 @@ describe('ModelTripLlm', () => {
   });
 
   it('gives classify the date to resolve relative dates', async () => {
-    await new ModelTripLlm(undefined, [], { today: '2026-10-30' }).classify({ text: '12月1号出发', state: initialState(), history: [] }, signal());
+    await new ModelTripLlm(undefined, { today: '2026-10-30' }).classify({ text: '12月1号出发', state: initialState(), history: [] }, signal());
     const [sent] = model.classify.mock.calls[0] as [BaseMessage[]];
     expect(systemText(sent)).toContain('Today is 2026-10-30.');
   });
@@ -145,69 +148,57 @@ describe('ModelTripLlm', () => {
     const [sent] = model.classify.mock.calls[0] as [BaseMessage[]];
     expect(sent.slice(1, 31)).toEqual(history);
   });
-});
 
-describe('ModelTripLlm skills', () => {
-  beforeEach(() => {
-    model.seen = [];
-    model.bound = [];
-    model.classify.mockReset().mockResolvedValue(chatted);
+  it('lists only named wiki entry pages when specific cities are named, without injecting unnamed day-trip cities', async () => {
+    const state = { ...initialState(), requirements: { destination: '東京', preferences: 'VISIT OSAKA' } };
+    const system = await respond(new ModelTripLlm(), 'itinerary', { state, text: '5 nights', history: [new HumanMessage('Nara')] });
+    const wikiBlock = system.split('Wiki city entry pages for read_wiki:\n')[1];
+    expect(wikiBlock).toContain('- tokyo: Tokyo');
+    expect(wikiBlock).toContain('- osaka: Osaka');
+    expect(wikiBlock).not.toContain('- kyoto: Kyoto');
+    expect(wikiBlock).not.toContain('- nara: Nara');
+    expect(wikiBlock).not.toContain('Other cities, for day trips only');
   });
 
-  it.each(['answer', 'itinerary'] as const)('puts every skill into the %s prompt', async (task) => {
-    const system = await respond(new ModelTripLlm(undefined, [core, packing]), task);
-    expect(system).toContain('JAPAN-RULES');
-    expect(system).toContain('approx');
-    expect(system).toContain('PACKING-RULES');
-  });
-
-  it('lists wiki entry pages and binds the reader without skills', async () => {
-    const system = await respond(new ModelTripLlm(undefined, []), 'itinerary');
-    expect(system).toContain('Never invent prices, availability, addresses or distances');
-    expect(system).toContain('- kyoto: Kyoto');
-    for (const text of ['Skill ', 'approx']) expect(system).not.toContain(text);
-    expect(model.bound).toEqual(['read_wiki', 'show_results']);
-  });
-
-  it('groups named cities from the requirements and current message, keeping other wiki cities as day trips', async () => {
-    const state = { ...initialState(), requirements: { destination: '東京', preferences: 'VISIT KYOTO' } };
-    const system = await respond(new ModelTripLlm(), 'itinerary', { state, text: '也想去大阪', history: [new HumanMessage('Nara')] });
-    const [named, others] = system.split('Cities the user named:\n')[1].split('Other cities, for day trips only (never an overnight stay unless the user asks for one):\n');
-    expect(named.trim().split('\n').sort()).toEqual(['- kyoto: Kyoto', '- osaka: Osaka', '- tokyo: Tokyo']);
-    expect(others).toMatch(/^- nara: Nara\nFor each planned city listed above, read its entry page in your first tool round, including day trips/);
-  });
-
-  it.each(['Japan', 'Tokyo, Kyoto, Osaka, Nara'])('keeps a flat wiki list for %s', async (destination) => {
+  it.each(['Japan', 'Tokyo, Kyoto, Osaka, Nara'])('lists every wiki city entry for %s', async (destination) => {
     const state = { ...initialState(), requirements: { destination } };
     const system = await respond(new ModelTripLlm(), 'itinerary', { state, text: null, history: [] });
-    expect(system).not.toContain('Cities the user named');
     for (const city of ['Kyoto', 'Nara', 'Osaka', 'Tokyo']) expect(system).toContain(`- ${city.toLowerCase()}: ${city}`);
   });
 
-  it('limits itinerary provider tools to hotel search and keeps the full set for answer and revise', async () => {
-    const providers = ['mcp_rollingGo_searchHotels', 'searchFlights', 'searchPlaces'].map(name =>
+  it('limits itinerary provider tools to hotel search, overrides the place country instruction, and keeps all tools for answer and revise', async () => {
+    const searchHotels = new DynamicStructuredTool({
+      name: 'mcp_rollingGo_searchHotels',
+      description: 'Search hotels',
+      schema: {
+        type: 'object',
+        properties: { place: { type: 'string', description: '目的地（格式：城市 国家）' } },
+      } as never,
+      func: async () => ({ content: '[]', isError: false }),
+    });
+    const otherTools = ['searchFlights', 'searchPlaces'].map(name =>
       tool(async () => '[]', { name, description: name, schema: z.object({}) }));
-    const llm = new ModelTripLlm({ mcpManager: { getTools: () => providers } });
+    const llm = new ModelTripLlm({ mcpManager: { getTools: () => [searchHotels, ...otherTools] } });
     const itinerary = (await respond(llm, 'itinerary')).replace(/\s+/g, ' ');
-    expect(model.bound).toEqual(['mcp_rollingGo_searchHotels', 'read_wiki', 'show_results']);
-    // Searching first keeps the hotel search in the same round as the first wiki read.
-    expect(itinerary).toContain('search accommodation first');
-    expect(itinerary).toContain('search each overnight city once, with its own check-in date and number of nights');
-    expect(itinerary).toContain('These searches fix the stay plan');
+    expect(model.bound.map(t => t.name)).toEqual(['mcp_rollingGo_searchHotels', 'read_wiki', 'show_results']);
+    const boundHotel = model.bound[0]!;
+    expect(boundHotel.description).toContain(HOTEL_PLACE_RULE);
+    const placeProp = (boundHotel.schema as { properties: { place: { description: string } } }).properties.place;
+    expect(placeProp.description).toBe(HOTEL_PLACE_RULE);
+    expect(placeProp.description).not.toContain('城市 国家');
+    expect(itinerary).toContain('Plan the route before searching hotels');
     expect(itinerary).toContain("The app writes the stays line above the Overview and each day's hotel");
-    expect(itinerary).toContain('"- Tonight: <hotel>" ("- 今晚：<hotel>" in Chinese)');
     for (const task of ['answer', 'revise'] as const) {
       await respond(llm, task);
-      expect(model.bound).toEqual([...providers.map(tool => tool.name), 'read_wiki', 'show_results',
+      expect(model.bound.map(t => t.name)).toEqual(['mcp_rollingGo_searchHotels', 'searchFlights', 'searchPlaces', 'read_wiki', 'show_results',
         ...(task === 'revise' ? ['write_day', 'write_preamble', 'use_stay'] : [])]);
     }
   });
 
-  it('never gives skills to classify', async () => {
-    await new ModelTripLlm(undefined, [core, packing]).classify({ text: 'next', state: initialState(), history: [] }, signal());
+  it('keeps planning rules out of classify', async () => {
+    await new ModelTripLlm().classify({ text: 'next', state: initialState(), history: [] }, signal());
     const [sent] = model.classify.mock.calls[0] as [BaseMessage[]];
-    expect(systemText(sent)).not.toContain('JAPAN-RULES');
-    expect(systemText(sent)).not.toContain('PACKING-RULES');
+    expect(systemText(sent)).not.toContain('Planning rules:');
   });
 });
 
@@ -254,12 +245,9 @@ describe('extractStops', () => {
     expect(sent[0].text).toContain("goes in A's transit");
     expect(sent[0].text).toContain('before the first stop in its note');
     expect(sent[0].text).toContain('Omit that text from note. Use null for note if nothing else remains.');
-    // Lines like "Narita Airport → Ueno (Skyliner)" were extracted as stops in live runs, and eval drafts
-    // had hotels and transfer stations extracted as stops.
     expect(sent[0].text).toContain('never a route or an arrow');
     expect(sent[0].text).toContain('The hotel is never a stop');
     expect(sent[0].text).toContain('A station is a stop only where');
-    // ...and walks like "清水寺 → 三年坂 → 八坂神社" became one stop.
     expect(sent[0].text).toContain('make each place its own stop');
   });
 });
@@ -279,7 +267,7 @@ describe('revise', () => {
   it('binds the edit tools only for revise, and gives the model the numbered plan and 1-based target', async () => {
     const llm = new ModelTripLlm();
     for await (const _ of llm.respond('revise', { text: 'day 2 lighter', state: drafted(), history: [], target: { days: [1], nights: [] } }, signal()));
-    expect(model.bound).toEqual(['read_wiki', 'show_results', 'write_day', 'write_preamble', 'use_stay']);
+    expect(model.bound.map(t => t.name)).toEqual(['read_wiki', 'show_results', 'write_day', 'write_preamble', 'use_stay']);
     const context = JSON.parse(model.seen[0].at(-2)?.text ?? '{}') as { serverContext: { plan: string; target: unknown } };
     expect(context.serverContext.plan).toContain('[D2] **Day 2 | B (light)**');
     expect(context.serverContext).toMatchObject({
@@ -288,12 +276,9 @@ describe('revise', () => {
     expect(context.serverContext.target).toEqual({ days: [2], nights: [] });
     expect(systemText(model.seen[0])).toContain('Task: change only part of the itinerary draft');
     await respond(llm, 'answer');
-    expect(model.bound).toEqual(['read_wiki', 'show_results']);
+    expect(model.bound.map(t => t.name)).toEqual(['read_wiki', 'show_results']);
   });
 
-  // Live zh runs, 2026-11-23: told to keep a day's hotel line "unless its night is in target.nights", the model
-  // followed a cheaper-hotel use_stay with write_day on days outside the target just to change their 今晚 line.
-  // Every write was rejected, some turns spent all tool rounds, and replies said the lines still named the old hotel.
   it('tells the model the app writes hotel lines, so a hotel change rewrites no day', async () => {
     model.seen = [];
     for await (const _ of new ModelTripLlm().respond('revise', { text: 'cheaper hotel', state: drafted(), history: [], target: { days: [], nights: [0] } }, signal()));

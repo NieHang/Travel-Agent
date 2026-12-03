@@ -5,12 +5,11 @@ const model = vi.hoisted(() => ({
 }));
 vi.mock('../src/trip/llm.js', () => ({
   ModelTripLlm: class {
-    constructor(_source: unknown, _skills: unknown, options: unknown) { model.options(options); }
+    constructor(_source: unknown, options: unknown) { model.options(options); }
     classify = model.classify;
     respond = model.respond;
   },
 }));
-vi.mock('../src/skills/registry.js', () => ({ loadSkills: () => [] }));
 vi.mock('./replay/cassette.js', () => ({ readCassette: async () => ({ tools: [], calls: [] }) }));
 
 import { initialState } from '../src/trip/state.js';

@@ -65,7 +65,7 @@ async function main(): Promise<void> {
       [
         'b. classify emits metering and a generation with token usage',
         async () => {
-          const llm = new ModelTripLlm(undefined, [], { callbacks: [new CallbackHandler()] });
+          const llm = new ModelTripLlm(undefined, { callbacks: [new CallbackHandler()] });
           const traceId = await startActiveObservation('p0-spike-classify', async (span) => {
             await llm.classify(
               { text: '你好', state: initialState(0, 'zh'), history: [] },
@@ -100,7 +100,7 @@ async function main(): Promise<void> {
               tool.callbacks = callbacks;
               return tool;
             });
-          const llm = new ModelTripLlm(mcp, [], { callbacks });
+          const llm = new ModelTripLlm(mcp, { callbacks });
           const dataset = await client.dataset.get('p0-spike');
           const result = await dataset.runExperiment({
             name: 'P0 Bun SDK spike',

@@ -16,7 +16,7 @@ vi.mock('../src/trip/llm.js', async (original) => {
   const actual = await original<typeof import('../src/trip/llm.js')>();
   const { FakeTripLlm } = await import('../src/trip/fake-llm.js');
   return { ...actual, ModelTripLlm: class extends FakeTripLlm {
-    constructor(_mcp: unknown, _skills: unknown, options: unknown) { super(); mocks.options(options); }
+    constructor(_mcp: unknown, options: unknown) { super(); mocks.options(options); }
   } };
 });
 

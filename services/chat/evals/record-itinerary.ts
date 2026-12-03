@@ -5,7 +5,6 @@ import { fileURLToPath } from 'node:url';
 import { McpService } from '../src/llm/mcp/mcp.service.js';
 import { ModelTripLlm } from '../src/trip/llm.js';
 import { initialState } from '../src/trip/state.js';
-import { loadSkills } from '../src/skills/registry.js';
 import { readDataset } from './schemas.js';
 import { recordMcp } from './replay/record.js';
 import { turn } from './turn.js';
@@ -48,7 +47,7 @@ try {
     const filter = process.argv.slice(2);
     if (filter.length && !filter.includes(item.id)) continue;
     const recording = recordMcp(mcp);
-    const llm = new ModelTripLlm(recording, loadSkills(), { today: item.today });
+    const llm = new ModelTripLlm(recording, { today: item.today });
     try {
       const history = item.history.map((message) => message.role === 'user' ? new HumanMessage(message.text) : new AIMessage(message.text));
       const output = await turn(llm, initialState(0, item.locale), item.text, { history });

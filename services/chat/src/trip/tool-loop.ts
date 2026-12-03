@@ -128,7 +128,7 @@ export async function* streamToolLoop(
   maxRounds = MAX_TOOL_ROUNDS,
   unrecorded: ReadonlySet<string> = new Set(),
   callbacks: BaseCallbackHandler[] = [],
-  options?: { task: LlmTask; departureDate?: string | null },
+  options?: { task: LlmTask; departureDate?: string | null; returnDate?: string | null },
 ): AsyncGenerator<LoopEvent> {
   const byName = new Map(tools.map((t) => [t.name, t]));
   const conversation = [...messages];
