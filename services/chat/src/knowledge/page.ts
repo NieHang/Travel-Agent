@@ -58,28 +58,21 @@ function scheduleFacts(page: WikiPage): string[] {
   return out;
 }
 
-function linkedPlaces(root: WikiPage, library: ReadonlyMap<string, WikiPage>): WikiPage[] {
+export function surfacedPlaceIds(root: WikiPage, library: ReadonlyMap<string, WikiPage>): string[] {
+  if (root.type !== 'city' && root.type !== 'area') return [];
   const prefix = `${root.id.split('/')[0]}/`;
-  const seen = new Set<string>([root.id]);
-  const queue = [...root.links];
-  const places: WikiPage[] = [];
-  while (queue.length) {
-    const id = queue.shift()!;
-    if (seen.has(id) || !id.startsWith(prefix)) continue;
+  const seen = new Set<string>();
+  return root.links.filter(id => {
+    if (seen.has(id) || !id.startsWith(prefix)) return false;
     seen.add(id);
-    const page = library.get(id);
-    if (!page) continue;
-    if (page.type === 'place') places.push(page);
-    else if (page.type === 'area') queue.push(...page.links);
-  }
-  return places;
+    return library.get(id)?.type === 'place';
+  });
 }
 
-/** Reader-facing page text: provenance footnotes stripped, and child place schedules appended to city/area entries. */
 export function readerText(page: WikiPage, library: ReadonlyMap<string, WikiPage>): string {
   const base = `# ${page.title} (${page.names.zh} / ${page.names.ja})\n${stripCitations(page.body)}`;
-  if (page.type !== 'city' && page.type !== 'area') return base;
-  const summaries = linkedPlaces(page, library).flatMap(place => {
+  const summaries = surfacedPlaceIds(page, library).flatMap(id => {
+    const place = library.get(id)!;
     const facts = scheduleFacts(place);
     return facts.length ? [`- [[${place.id}]] (${place.title}): ${facts.join(' ')}`] : [];
   });

@@ -30,11 +30,10 @@ const call = (id: string, name: string, args: unknown) =>
 const hotel = (hotelId: number, name: string, price: string) => ({
   hotelId, name, lowestPrice: price, hotelAmenities: [], tags: [], imageUrl: null,
 });
-// The draft's search found a cheaper hotel (Kyoto Budget Inn) that the draft did not show.
 const draftSearch = {
   callId: 't1',
   tool: 'searchHotels',
-  args: { cityName: 'Kyoto' },
+  args: { place: 'Kyoto', checkInParam: { checkInDate: '2026-11-22', stayNights: 3 } },
   content: JSON.stringify({ hotels: [hotel(1549991, 'hotel MONday Kyoto Marutamachi', '1093.33 CNY'), hotel(777, 'Kyoto Budget Inn', '420 CNY')] }),
   isError: false,
 };

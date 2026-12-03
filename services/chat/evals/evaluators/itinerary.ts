@@ -15,7 +15,6 @@ for (const page of loadLibrary().values()) {
 // Ends in a station or airport name, optionally with a bracketed code: "Kansai Airport (KIX)", "近铁奈良站".
 // "Tokyo Station Character Street" is a shopping street and still counts as a place.
 const TRANSIT_STOP = /(Station|Airport|駅|站|機場|机场|空港)\s*(?:[（(][^）)]*[）)])?$/i;
-// The skill lets meals happen "nearby"; extraction still turns "lunch near the park" or "东福寺附近午餐" into a stop. The hotel is never a place.
 const NEARBY_STOP = /\bnear(?:by)?\b|附近|^(?:hotel|酒店)$/i;
 // Scenarios that stay in Osaka. The hotel server answered "大阪 日本" with Shanghai hotels; an Osaka stay names Osaka in its title or address.
 const OSAKA_STAYS = ['family', 'tight-budget', 'multi-city'];
@@ -43,7 +42,6 @@ function regionOf(city: string): 'kanto' | 'kansai' | null {
   return null;
 }
 
-/** False when a non-move day sleeps in Kanto while visiting Kansai (e.g. Tokyo ↔ Kyoto round trip), or vice versa. */
 export function noCrossRegionRoundTrip(state: TripState): boolean {
   const { departureDate } = state.requirements;
   if (!state.lodging?.length || !departureDate) return true;
@@ -113,7 +111,6 @@ export function gradeItinerary(item: ItineraryEntry, out: TurnOutput): Score[] {
     const blocks = draft.split(/^(?=[#*\s]*(?:Day\s*\d+|第\s*\d+\s*天|D\d+\b))/im).filter((b) => /^[#*\s]*(?:Day\s*\d+|第\s*\d+\s*天|D\d+\b)/i.test(b));
     check('full_day_alternatives', blocks.length >= item.expected.nights + 1 && blocks.slice(1, -1).every((b) => /备选|Alternative/i.test(b)));
     if (kind === 'multi-city') check('no_cross_region_round_trip', noCrossRegionRoundTrip(next));
-    // Restaurants and shops count as places; stations, airports, "nearby" meals, same-day repeats and aliases of the same wiki place page do not.
     const limit = kind === 'elderly' || next.requirements.tripType === 'family' ? 3 : 4;
     const counts = next.days.map((d) => {
       const names = d.stops.map((s) => s.name.toLowerCase()).filter((name) => !TRANSIT_STOP.test(name) && !NEARBY_STOP.test(name));

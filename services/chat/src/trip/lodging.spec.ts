@@ -25,20 +25,26 @@ it('notes own-stay nights without banning overnight stays in other cities', () =
 
 it('trims an earlier stay when a later search adjusts the split unilaterally and preserves its refs', () => {
   const first = recordHotelSearch(null, { place: 'Ueno Station Tokyo', checkInParam: { checkInDate: '2026-12-01', stayNights: 3 } })!;
-  const withRefs = first.plan.map(s => ({ ...s, refs: ['h1'] }));
+  const withRefs = first.map(s => ({ ...s, refs: ['h1'] }));
   const second = recordHotelSearch(withRefs, { place: 'Osaka', checkInParam: { checkInDate: '2026-12-03', stayNights: 3 } })!;
-  expect(second.plan).toEqual([
+  expect(second).toEqual([
     { city: 'Tokyo', checkIn: '2026-12-01', nights: 2, refs: ['h1'] },
     { city: 'Osaka', checkIn: '2026-12-03', nights: 3, refs: [] },
   ]);
-  expect(isSupersededHotelResult(second.plan, { place: 'Tokyo', checkInParam: { checkInDate: '2026-12-01', stayNights: 3 } })).toBe(false);
+  expect(isSupersededHotelResult(second, { place: 'Tokyo', checkInParam: { checkInDate: '2026-12-01', stayNights: 3 } })).toBe(false);
 });
 
 it('replaces a stay when the base city changes on the same check-in date and marks the old search superseded', () => {
   const kyoto = [{ city: 'Kyoto', checkIn: '2026-12-04', nights: 2, refs: ['h1'] }];
   const updated = recordHotelSearch(kyoto, { place: '难波 大阪', checkInParam: { checkInDate: '2026-12-04', stayNights: 2 } })!;
-  expect(updated.plan).toEqual([{ city: '大阪', checkIn: '2026-12-04', nights: 2, refs: [] }]);
-  expect(isSupersededHotelResult(updated.plan, { place: 'Kyoto', checkInParam: { checkInDate: '2026-12-04', stayNights: 2 } })).toBe(true);
+  expect(updated).toEqual([{ city: '大阪', checkIn: '2026-12-04', nights: 2, refs: [] }]);
+  expect(isSupersededHotelResult(updated, { place: 'Kyoto', checkInParam: { checkInDate: '2026-12-04', stayNights: 2 } })).toBe(true);
+});
+
+it('preserves grounded refs when a same-city retry shifts check-in earlier', () => {
+  const initial = [{ city: 'Kyoto', checkIn: '2026-12-02', nights: 2, refs: ['h1'] }];
+  const shifted = recordHotelSearch(initial, { place: 'Kyoto Station', checkInParam: { checkInDate: '2026-12-01', stayNights: 3 } })!;
+  expect(shifted).toEqual([{ city: 'Kyoto', checkIn: '2026-12-01', nights: 3, refs: ['h1'] }]);
 });
 
 it('validates search dates against trip departure and return dates', () => {

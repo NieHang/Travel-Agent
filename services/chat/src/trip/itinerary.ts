@@ -50,7 +50,6 @@ export type Plan = {
 type DraftDay = Omit<PlanDay, 'stops'>;
 export type Draft = { preamble: string; days: DraftDay[]; footer: string };
 
-/** A day header: the skill's "Day 3 | …" / "**第3天 | …**", and older drafts' "## Day 3" or "Day 3: …". */
 const DAY_HEADER = /^[#*\s]*(?:Day\s*\d+|第\s*\d+\s*天)(?=\s*(?:[|｜:：*]|$))/i;
 const { light, standard, tiring } = PaceSchema.enum;
 const PACE_WORDS = new Map<string, Pace>([

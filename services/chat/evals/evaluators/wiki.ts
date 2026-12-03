@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { loadLibrary, READ_WIKI } from '../../src/knowledge/index.js';
+import { loadLibrary, READ_WIKI, surfacedPlaceIds } from '../../src/knowledge/index.js';
 import type { Score } from '../schemas.js';
 import type { TurnOutput } from '../turn.js';
 
@@ -30,12 +30,7 @@ export function gradeWiki(out: Pick<TurnOutput, 'next' | 'effect' | 'toolCalls' 
     scores.push({ name: 'wiki_read', value: Number(read.length > 0) });
   const stops = out.next.days.flatMap((day) => day.stops);
   const stopKeys = new Set(stops.map((stop) => key(stop.name)));
-  const surfacedIds = new Set(
-    read.filter((page) => page.type === 'city' || page.type === 'area').flatMap((page) => {
-      const prefix = `${page.id.split('/')[0]}/`;
-      return page.links.filter((link) => link.startsWith(prefix));
-    }),
-  );
+  const surfacedIds = new Set(read.flatMap((page) => surfacedPlaceIds(page, library)));
   const coveredPlaces = pages.filter((page) =>
     page.type === 'place' && (requested.includes(page.id) || (surfacedIds.has(page.id) && page.keys.some((k) => stopKeys.has(k)))),
   );

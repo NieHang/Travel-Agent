@@ -4,7 +4,7 @@ import type { ResultGroup, StatusPhase } from '@autix/contracts';
 import type { Effect, EditTarget } from './commands.js';
 import { copy } from './copy.js';
 import { STAY_LINE, type Draft, stripStaysLine, dayText, mergeStays, overviewLine, parseDraft, settledDraft, splice, type PlanDay } from './itinerary.js';
-import { allowedStayRefs, assignLodging, normalizeStayCity, syncLodgingRefs, type Lodging } from './lodging.js';
+import { allowedStayRefs, assignLodging, recordHotelSearch, syncLodgingRefs, type Lodging } from './lodging.js';
 import type { TripLlm } from './llm.js';
 import { groundResults } from './results.js';
 import type { TripState } from './state.js';
@@ -161,14 +161,8 @@ class Drafting {
 
   constructor(private readonly llm: TripLlm, private readonly state: TripState, private readonly signal: AbortSignal) {}
 
-  recordSearch({ plan }: Extract<LoopEvent, { type: 'lodging' }>) {
-    const previous = this.state.lodging;
-    this.state.lodging = plan.map(stay => {
-      const prior = previous?.find(s =>
-        s.checkIn === stay.checkIn && normalizeStayCity(s.city, 'en') === normalizeStayCity(stay.city, 'en'),
-      );
-      return { ...stay, refs: prior ? [...new Set([...prior.refs, ...stay.refs])] : stay.refs };
-    });
+  recordSearch({ args }: Extract<LoopEvent, { type: 'lodging' }>) {
+    this.state.lodging = recordHotelSearch(this.state.lodging, args) ?? this.state.lodging;
   }
 
   private assignDays(days: Draft['days']): Draft['days'] {

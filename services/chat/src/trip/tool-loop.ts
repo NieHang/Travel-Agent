@@ -26,7 +26,7 @@ export type LoopEvent =
   /** Every tool round is used up; the round that follows runs with tools disabled. */
   | { type: 'rounds_exhausted' }
   | { type: 'tool_results'; results: ToolResult[] }
-  | { type: 'lodging'; plan: Lodging; checkIn: string; callId: string }
+  | { type: 'lodging'; args: Record<string, unknown> }
   | { type: 'show_results'; input: ShowResultsInput; results: ToolResult[] }
   /**
    * A call to one of the draft-editing tools. The consumer validates it and may set `reply` before asking
@@ -209,7 +209,7 @@ export async function* streamToolLoop(
         );
         continue;
       }
-      if (options?.task && call.name.endsWith('searchHotels')) {
+      if ((options?.task === 'itinerary' || options?.task === 'revise') && call.name.endsWith('searchHotels')) {
         const dateError = validateHotelSearch(call.args, options);
         if (dateError) {
           conversation.push(new ToolMessage({ tool_call_id: callId, content: dateError }));
@@ -242,10 +242,10 @@ export async function* streamToolLoop(
       // (call_01_t8cufVY… came back with a lowercase v and grounding dropped every hotel).
       const result = toResult(`t${++lastResultId}`, call.name, call.args, output);
       if (options?.task === 'itinerary' && found && call.name.endsWith('searchHotels')) {
-        const search = recordHotelSearch(plan, call.args);
-        if (search) {
-          plan = search.plan;
-          yield { type: 'lodging', ...search, callId: result.callId };
+        const nextPlan = recordHotelSearch(plan, call.args);
+        if (nextPlan) {
+          plan = nextPlan;
+          yield { type: 'lodging', args: call.args };
         }
       }
       results.push(result);

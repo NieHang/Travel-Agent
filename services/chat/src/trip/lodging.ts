@@ -91,14 +91,7 @@ export function validateHotelSearch(
   return null;
 }
 
-/**
- * Updates the ordered lodging plan from a hotel search using interval trimming:
- * - If the new stay starts inside an earlier stay, the earlier stay's nights are trimmed to end at the new checkIn,
- *   preserving its grounded hotel refs.
- * - Any earlier stay whose start falls inside [newStart, newEnd) is replaced (preserving refs only when it had the
- *   same base city).
- */
-export function recordHotelSearch(plan: Lodging | null, args: unknown) {
+export function recordHotelSearch(plan: Lodging | null, args: unknown): Lodging | null {
   const parsed = parseHotelSearch(args);
   if (!parsed) return null;
   const { city, checkIn, nights } = parsed;
@@ -120,15 +113,13 @@ export function recordHotelSearch(plan: Lodging | null, args: unknown) {
     }
   }
   const stay = { city, checkIn, nights, refs: inheritedRefs };
-  const updated = [...kept, stay].sort((a, b) => a.checkIn.localeCompare(b.checkIn));
-  return { plan: updated, checkIn };
+  return [...kept, stay].sort((a, b) => a.checkIn.localeCompare(b.checkIn));
 }
 
 export function coveringStay(plan: Lodging, date: string) {
   return plan.find(stay => stay.checkIn <= date && date < dateAfter(stay.checkIn, stay.nights));
 }
 
-/** True when a hotel tool result is superseded by a current stay for a different city on all of its nights. */
 export function isSupersededHotelResult(plan: Lodging | null, args: unknown): boolean {
   if (!plan?.length) return false;
   const parsed = parseHotelSearch(args);
@@ -142,22 +133,13 @@ export function isSupersededHotelResult(plan: Lodging | null, args: unknown): bo
 
 function matchingStayCheckIns(plan: Lodging, args: unknown): string[] {
   const parsed = parseHotelSearch(args);
-  if (parsed) {
-    const matched = new Set<string>();
-    for (let i = 0; i < parsed.nights; i++) {
-      const stay = coveringStay(plan, dateAfter(parsed.checkIn, i));
-      if (stay && cityKey(stay.city) === cityKey(parsed.city)) matched.add(stay.checkIn);
-    }
-    return [...matched];
+  if (!parsed) return [];
+  const matched = new Set<string>();
+  for (let i = 0; i < parsed.nights; i++) {
+    const stay = coveringStay(plan, dateAfter(parsed.checkIn, i));
+    if (stay && cityKey(stay.city) === cityKey(parsed.city)) matched.add(stay.checkIn);
   }
-  if (args && typeof args === 'object') {
-    const rawCity = (args as Record<string, unknown>).place ?? (args as Record<string, unknown>).cityName ?? (args as Record<string, unknown>).city;
-    if (typeof rawCity === 'string' && rawCity.trim()) {
-      const target = cityKey(rawCity);
-      return plan.filter(stay => cityKey(stay.city) === target).map(stay => stay.checkIn);
-    }
-  }
-  return plan.length === 1 ? [plan[0].checkIn] : [];
+  return [...matched];
 }
 
 export function allowedStayRefs(
@@ -172,12 +154,12 @@ export function allowedStayRefs(
 
 export function lodgingNote(
   plan: Lodging,
-  dates?: { departureDate?: string | null; returnDate?: string | null } | string | null,
+  dates?: { departureDate?: string | null; returnDate?: string | null },
 ): string {
-  const departureDate = typeof dates === 'string' || dates === null ? dates : dates?.departureDate;
-  const returnDate = typeof dates === 'object' && dates !== null ? dates.returnDate : undefined;
-  const start = Date.parse(departureDate ?? plan[0].checkIn);
-  const dayOf = (date: string) => daysBetween(new Date(start).toISOString().slice(0, 10), date) + 1;
+  const departureDate = dates?.departureDate;
+  const returnDate = dates?.returnDate;
+  const start = departureDate ?? plan[0].checkIn;
+  const dayOf = (date: string) => daysBetween(start, date) + 1;
   const formatted = plan.map(s => `${s.city}, check-in ${s.checkIn}, check-out ${dateAfter(s.checkIn, s.nights)}`);
   const ends = plan.map(s => {
     const days = Array.from({ length: s.nights }, (_, i) => `Day ${dayOf(s.checkIn) + i}`);

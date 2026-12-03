@@ -1,5 +1,5 @@
 import { HumanMessage, SystemMessage, type BaseMessage } from '@langchain/core/messages';
-import type { StructuredToolInterface } from '@langchain/core/tools';
+import { DynamicStructuredTool, type StructuredToolInterface, type ToolSchemaBase } from '@langchain/core/tools';
 import type { BaseCallbackHandler } from '@langchain/core/callbacks/base';
 import { TodoSchema, type Requirements, type Todo } from '@autix/contracts';
 import { z } from 'zod';
@@ -46,18 +46,26 @@ const cityPages = [...wiki.values()].filter(page => page.type === 'city');
 
 function withHotelPlaceRule(tool: StructuredToolInterface): StructuredToolInterface {
   if (!tool.name.endsWith('searchHotels')) return tool;
-  const rawSchema = tool.schema as Record<string, unknown>;
+  const rawSchema = tool.schema;
   const props = rawSchema && typeof rawSchema === 'object' && 'properties' in rawSchema && rawSchema.properties && typeof rawSchema.properties === 'object'
     ? (rawSchema.properties as Record<string, unknown>)
     : null;
   const place = props?.place && typeof props.place === 'object' ? (props.place as Record<string, unknown>) : null;
-  const schema = place
-    ? { ...rawSchema, properties: { ...props, place: { ...place, description: HOTEL_PLACE_RULE } } }
-    : tool.schema;
+  const schema = (place
+    ? { ...(rawSchema as Record<string, unknown>), properties: { ...props, place: { ...place, description: HOTEL_PLACE_RULE } } }
+    : tool.schema) as ToolSchemaBase;
   const description = tool.description.includes(HOTEL_PLACE_RULE)
     ? tool.description
     : `${tool.description ? `${tool.description} ` : ''}${HOTEL_PLACE_RULE}`;
-  return Object.assign(Object.create(Object.getPrototypeOf(tool) as object) as StructuredToolInterface, tool, { description, schema });
+  const wrapped = new DynamicStructuredTool({
+    name: tool.name,
+    description,
+    schema,
+    func: async (args: Record<string, unknown>, _runManager, config) => tool.invoke(args, config),
+  });
+  const registered = 'callbacks' in tool ? tool.callbacks : undefined;
+  if (Array.isArray(registered)) wrapped.callbacks = registered;
+  return wrapped;
 }
 
 /** Nights between the trip dates; null until both are known. */

@@ -174,18 +174,19 @@ describe('ModelTripLlm', () => {
         type: 'object',
         properties: { place: { type: 'string', description: '目的地（格式：城市 国家）' } },
       } as never,
-      func: async () => ({ content: '[]', isError: false }),
+      func: async (args) => ({ content: JSON.stringify(args), isError: false }),
     });
     const otherTools = ['searchFlights', 'searchPlaces'].map(name =>
       tool(async () => '[]', { name, description: name, schema: z.object({}) }));
     const llm = new ModelTripLlm({ mcpManager: { getTools: () => [searchHotels, ...otherTools] } });
     const itinerary = (await respond(llm, 'itinerary')).replace(/\s+/g, ' ');
     expect(model.bound.map(t => t.name)).toEqual(['mcp_rollingGo_searchHotels', 'read_wiki', 'show_results']);
-    const boundHotel = model.bound[0]!;
+    const boundHotel = model.bound[0] as unknown as DynamicStructuredTool;
     expect(boundHotel.description).toContain(HOTEL_PLACE_RULE);
     const placeProp = (boundHotel.schema as { properties: { place: { description: string } } }).properties.place;
     expect(placeProp.description).toBe(HOTEL_PLACE_RULE);
     expect(placeProp.description).not.toContain('城市 国家');
+    await expect(boundHotel.invoke({ place: '大阪' })).resolves.toEqual({ content: '{"place":"大阪"}', isError: false });
     expect(itinerary).toContain('Plan the route before searching hotels');
     expect(itinerary).toContain("The app writes the stays line above the Overview and each day's hotel");
     for (const task of ['answer', 'revise'] as const) {

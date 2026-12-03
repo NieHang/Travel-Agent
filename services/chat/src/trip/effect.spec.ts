@@ -94,7 +94,7 @@ describe('runEffect: itinerary', () => {
     }));
     const events: LoopEvent[] = results.flatMap((result, i) => [
       { type: 'tool_call', name: result.tool, args: result.args },
-      { type: 'lodging', callId: result.callId, checkIn: result.args.checkInParam.checkInDate, plan: i < 2 ? [tokyo] : [tokyo, osaka] },
+      { type: 'lodging', args: result.args },
       { type: 'tool_results', results: results.slice(0, i + 1) },
     ]);
     // Separate panels each start their card refs at r1. Tokyo cites the search before the retry.
