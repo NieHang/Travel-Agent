@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { loadLibrary } from './library.js';
 import { check } from './check.js';
+import { readerText } from './page.js';
 
 it('indexes valid files by path and reports skipped pages', () => {
   const dir = mkdtempSync(join(tmpdir(), 'wiki-'));
@@ -25,5 +26,16 @@ it('checks the shipped library', () => {
   const pages = loadLibrary(undefined, error => errors.push(error));
   expect(errors).toEqual([]);
   expect([...pages.values()].filter(page => page.type === 'city').map(page => page.id)).toEqual(['kyoto', 'nara', 'osaka', 'tokyo']);
-  expect(check([...pages.values()], '2026-11-21').failures).toEqual([]);
+  expect(check([...pages.values()], '2026-12-03').failures).toEqual([]);
+});
+
+it('surfaces same-city sight schedules on city and area entries without leaking cross-city day trips or citation URLs', () => {
+  const pages = loadLibrary();
+  const osaka = readerText(pages.get('osaka')!, pages);
+  expect(osaka).toContain('[[osaka/osaka-castle-main-tower]] (Osaka Castle Main Tower): Opening hours: Jan–Dec 09:00–18:00.');
+  expect(osaka).not.toContain('[[kyoto/');
+  expect(osaka).not.toContain('https://');
+  const higashiyama = readerText(pages.get('kyoto/higashiyama')!, pages);
+  expect(higashiyama).toContain('[[kyoto/kiyomizu-dera]] (Kiyomizu-dera): 2026 hours:');
+  expect(higashiyama).not.toContain('Rail access:');
 });

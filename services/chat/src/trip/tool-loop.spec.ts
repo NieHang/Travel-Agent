@@ -88,21 +88,23 @@ describe('streamToolLoop', () => {
     expect(events.at(-1)).toEqual({ type: 'text', delta: 'done' });
   });
 
-  it('reports only pages returned and gives the model raw wiki text and same-directory alternatives', async () => {
+  it('reports only pages returned, surfaces child sight schedules on city entries, and strips citation URLs', async () => {
     const model = scripted([
-      [callChunk('w1', READ_WIKI, { pages: ['kyoto', 'kyoto/missing', 'kyoto/kiyomizu-dera'] })],
+      [callChunk('w1', READ_WIKI, { pages: ['tokyo', 'kyoto/missing', 'kyoto/kiyomizu-dera'] })],
       textChunks('done'),
     ]);
     const events: LoopEvent[] = [];
     const reader = readWikiTool(loadLibrary(), 'zh');
     for await (const event of streamToolLoop(model, [reader], [], [], new AbortController().signal, 10, new Set([READ_WIKI]))) events.push(event);
     expect(events.map(event => event.type)).toEqual(['tool_call', 'wiki_read', 'text']);
-    expect(events[1]).toEqual({ type: 'wiki_read', pages: [{ id: 'kyoto', title: '京都' }, { id: 'kyoto/kiyomizu-dera', title: '清水寺' }] });
+    expect(events[1]).toEqual({ type: 'wiki_read', pages: [{ id: 'tokyo', title: '东京' }, { id: 'kyoto/kiyomizu-dera', title: '清水寺' }] });
     const response = model.seen[1].at(-1)?.text;
     expect(response).toContain('Unknown wiki page "kyoto/missing". Pages in this directory: kyoto/');
-    expect(response).toContain('https://www.kiyomizudera.or.jp/access.php');
+    expect(response).toContain('[[tokyo/tokyo-national-museum]] (Tokyo National Museum): Site normally closed on Mondays');
+    expect(response).toContain('2026 hours: Jan 1–Mar 26 06:00–18:00');
+    expect(response).not.toContain('https://www.kiyomizudera.or.jp/access.php');
     await expect(reader.invoke({ pages: [] })).rejects.toThrow();
-    await expect(reader.invoke({ pages: Array<string>(7).fill('kyoto') })).rejects.toThrow();
+    await expect(reader.invoke({ pages: Array<string>(7).fill('tokyo') })).rejects.toThrow();
   });
 
   it('sends a wiki page in full only once per conversation', async () => {
