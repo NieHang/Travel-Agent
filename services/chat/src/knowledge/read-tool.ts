@@ -35,6 +35,8 @@ export function readWikiTool(library: ReadonlyMap<string, WikiPage>, locale: 'zh
   }, {
     name: READ_WIKI,
     description: 'Read city entries and linked wiki pages by ID. Request the pages needed for this round together.',
-    schema: z.object({ pages: z.array(z.string()).min(1).max(6) }),
+    schema: z.object({
+      pages: z.array(z.string()).min(1).max(6).describe('Lowercase wiki page IDs from the entry list or [[...]] links, e.g. "kyoto" or "kyoto/kiyomizu-dera" (never display titles).'),
+    }),
   });
 }
