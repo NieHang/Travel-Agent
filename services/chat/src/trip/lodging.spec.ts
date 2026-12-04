@@ -13,13 +13,14 @@ const plan = [tokyo, osaka];
 
 it('spells out the dates, day endings and corridor travel day in the server note', () => {
   expect(lodgingNote(plan, { departureDate: '2026-12-05', returnDate: '2026-12-10' })).toBe(
-    "[Server note, not from the user] The stay plan is fixed: Tokyo, check-in 2026-12-05, check-out 2026-12-08; Osaka, check-in 2026-12-08, check-out 2026-12-10. The app writes the stays line above the Overview and every day's hotel. Do not state nights per city or the number of hotel changes anywhere. Where each day ends: Day 1, Day 2, Day 3 end in Tokyo; Day 4, Day 5 end in Osaka. Move from Tokyo to Osaka on Day 4 (you may visit an en-route city along the corridor on that day with luggage forwarded ahead). A same-base day trip returns to that night's city; never make cross-region round trips such as Tokyo ↔ Kyoto.",
+    "[Server note, not from the user] Stay plan from hotel searches: Tokyo, check-in 2026-12-05, check-out 2026-12-08; Osaka, check-in 2026-12-08, check-out 2026-12-10. The app writes the stays line above the Overview and every day's hotel. Do not state nights per city or the number of hotel changes anywhere. Where each day ends: Day 1, Day 2, Day 3 end in Tokyo; Day 4, Day 5 end in Osaka. Move from Tokyo to Osaka on Day 4 (you may visit an en-route city along the corridor on that day with luggage forwarded ahead). A same-base day trip returns to that night's city; never make cross-region round trips such as Tokyo ↔ Kyoto.",
   );
 });
 
-it('notes own-stay nights without banning overnight stays in other cities', () => {
+it('lists unsearched dates explicitly without banning overnight stays in other cities', () => {
   const note = lodgingNote([osaka], { departureDate: '2026-12-06', returnDate: '2026-12-10' });
-  expect(note).toContain("Unsearched nights use the traveler's own stay; do not invent a hotel for them.");
+  expect(note).toContain('Unsearched nights: 2026-12-06 (Day 1), 2026-12-07 (Day 2).');
+  expect(note).toContain('Unless the traveler stated their own lodging for those nights, call searchHotels and show_results to cover them');
   expect(note).not.toContain('only as day trips');
 });
 
@@ -87,6 +88,23 @@ it('summarizes partial own-stay nights and counts same-city hotel swaps accurate
     ],
   });
   expect(swapped.hotelChanges).toBe(1);
+
+  const localized = summarizeStays([{ city: '大阪', checkIn: '2026-12-03', nights: 3, refs: ['h1'] }], 'en', {
+    departureDate: '2026-12-01',
+    returnDate: '2026-12-06',
+    days: [
+      { title: 'Day 1 | Senso-ji · Nakamise (light)', body: '14:00 Narita Airport → hotel', stayRef: null },
+      { title: 'Day 2 | Meiji Jingu · Shibuya (standard)', stayRef: null },
+      { title: 'Day 3 | Osaka Castle', stayRef: 'h1' },
+      { title: 'Day 4 | Kyoto day trip', stayRef: 'h1' },
+      { title: 'Day 5 | Umeda', stayRef: 'h1' },
+      { title: 'Day 6 | Departure', stayRef: null },
+    ],
+  });
+  expect(localized.segments).toEqual([
+    { city: 'Tokyo', nights: 2, own: true },
+    { city: 'Osaka', nights: 3, own: false },
+  ]);
 });
 
 it('uses the most frequently named eligible hotel across each stay', () => {

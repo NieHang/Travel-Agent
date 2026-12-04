@@ -208,11 +208,15 @@ function lodgingArgsOk(item: ItineraryEntry, out: TurnOutput): boolean {
   const searches = parsed.flatMap((p) => p.success ? [p.data] : []);
   const r = out.next.requirements;
   const dates = new Set<string>();
-  const destinations = item.id.endsWith('multi-city') ? [['Tokyo', '东京', '東京'], ['Osaka', '大阪']]
-    : item.id.endsWith('lodging-area') ? [['Ueno', '上野']]
-    : item.id.endsWith('family') || item.id.endsWith('tight-budget') ? [['Osaka', '大阪']]
-    : [['Kyoto', '京都']];
-  if (!destinations.every((aliases) => searches.some((s) => aliases.some((city) => s.place.toLowerCase().includes(city.toLowerCase()))))) return false;
+  const requiredCities = item.id.endsWith('multi-city') ? ['Tokyo', 'Osaka']
+    : item.id.endsWith('lodging-area') ? ['Tokyo']
+    : item.id.endsWith('family') || item.id.endsWith('tight-budget') ? ['Osaka']
+    : ['Kyoto'];
+  const allowedCities = item.id.endsWith('multi-city')
+    ? new Set(['Tokyo', 'Hakone', 'Kamakura', 'Nagoya', 'Kyoto', 'Nara', 'Osaka', 'Kobe'])
+    : new Set(requiredCities);
+  if (!requiredCities.every((city) => searches.some((s) => normalizeStayCity(s.place, 'en') === city))) return false;
+  if (item.id.endsWith('lodging-area') && !searches.every((s) => /ueno|上野/i.test(s.place))) return false;
   return searches.every(({ place, checkInParam: p }) => {
     const start = Date.parse(p.checkInDate);
     const end = start + p.stayNights * 86_400_000;
@@ -220,8 +224,7 @@ function lodgingArgsOk(item: ItineraryEntry, out: TurnOutput): boolean {
     // (2 per room) or rooms for everyone; parties of one or two search their own size.
     const perRoomOk = r.travelers! > 2 ? p.adultCount >= 2 && p.adultCount <= r.travelers! : p.adultCount === r.travelers;
     if (!perRoomOk || start < Date.parse(r.departureDate!) || end > Date.parse(r.returnDate!)) return false;
-    const cityTokens = destinations.flat();
-    if (!cityTokens.some((city) => city && place.toLowerCase().includes(city.toLowerCase()))) return false;
+    if (!allowedCities.has(normalizeStayCity(place, 'en'))) return false;
     for (let day = start; day < end; day += 86_400_000) dates.add(new Date(day).toISOString().slice(0, 10));
     return true;
   }) && dates.size === item.expected.nights;

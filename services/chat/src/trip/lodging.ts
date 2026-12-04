@@ -171,13 +171,17 @@ export function lodgingNote(
     return [`Move from ${prev.city} to ${s.city} on Day ${dayOf(s.checkIn)} (you may visit an en-route city along the corridor on that day with luggage forwarded ahead).`];
   });
   const totalNights = departureDate && returnDate ? daysBetween(departureDate, returnDate) : null;
-  const hasOwnStay = totalNights !== null && totalNights > 0 && Array.from({ length: totalNights }, (_, i) =>
-    coveringStay(plan, dateAfter(departureDate!, i))).some(stay => !stay);
-  const tail = hasOwnStay
-    ? "Unsearched nights use the traveler's own stay; do not invent a hotel for them."
+  const uncovered = totalNights !== null && totalNights > 0
+    ? Array.from({ length: totalNights }, (_, i) => {
+        const date = dateAfter(departureDate!, i);
+        return coveringStay(plan, date) ? null : `${date} (Day ${i + 1})`;
+      }).filter((v): v is string => v !== null)
+    : [];
+  const tail = uncovered.length > 0
+    ? `Unsearched nights: ${uncovered.join(', ')}. Unless the traveler stated their own lodging for those nights, call searchHotels and show_results to cover them before writing the draft; otherwise leave them without a hotel.`
     : "A same-base day trip returns to that night's city; never make cross-region round trips such as Tokyo ↔ Kyoto.";
   return [
-    `[Server note, not from the user] The stay plan is fixed: ${formatted.join('; ')}.`,
+    `[Server note, not from the user] Stay plan from hotel searches: ${formatted.join('; ')}.`,
     "The app writes the stays line above the Overview and every day's hotel.",
     'Do not state nights per city or the number of hotel changes anywhere.',
     `Where each day ends: ${ends.join('; ')}.`,
@@ -192,7 +196,7 @@ export function summarizeStays(
   context?: {
     departureDate?: string | null;
     returnDate?: string | null;
-    days?: readonly { title: string; stayRef: string | null }[];
+    days?: readonly { title: string; body?: string; stayRef: string | null }[];
   },
 ): { segments: StaySegmentSummary[]; hotelChanges: number } {
   const departureDate = context?.departureDate;
@@ -203,17 +207,22 @@ export function summarizeStays(
   if (totalNights > 0 && departureDate) {
     for (let i = 0; i < totalNights; i++) {
       const stay = coveringStay(plan, dateAfter(departureDate, i));
-      const inferred = !stay && context?.days?.[i]?.title
-        ? CITY_RULES.find(r => r.pattern.test(context.days![i].title))
+      const day = context?.days?.[i];
+      const inferred = !stay && day
+        ? CITY_RULES.find(r => r.pattern.test(day.title)) ?? (day.body ? CITY_RULES.find(r => r.pattern.test(day.body!)) : undefined)
         : undefined;
-      const city = stay ? stay.city : inferred ? (locale === 'zh' ? inferred.zh : inferred.en) : null;
+      const city = stay ? normalizeStayCity(stay.city, locale) : inferred ? (locale === 'zh' ? inferred.zh : inferred.en) : null;
       const own = !stay;
       const prev = segments.at(-1);
-      if (prev && prev.own === own && prev.city === city) prev.nights += 1;
-      else segments.push({ city, nights: 1, own });
+      if (prev && prev.own === own && (prev.city === city || (own && (prev.city === null || city === null)))) {
+        if (prev.city === null) prev.city = city;
+        prev.nights += 1;
+      } else {
+        segments.push({ city, nights: 1, own });
+      }
     }
   } else {
-    for (const stay of plan) segments.push({ city: stay.city, nights: stay.nights, own: false });
+    for (const stay of plan) segments.push({ city: normalizeStayCity(stay.city, locale), nights: stay.nights, own: false });
   }
 
   const refs = (context?.days ?? [])

@@ -99,6 +99,20 @@ it('allows en-route Kyoto sightseeing on a Tokyo-to-Osaka move day while failing
   expect(gradeItinerary(multi, result)).toContainEqual({ name: 'no_cross_region_round_trip', value: 0 });
 });
 
+it('accepts corridor overnight cities such as Kyoto on Tokyo-to-Osaka multi-city tool_args_ok while rejecting off-corridor cities', () => {
+  const multi = ItineraryEntrySchema.parse({ ...entry, id: 'l3-zh-multi-city', locale: 'zh', expected: { effect: 'itinerary', nights: 5 } });
+  const result = output();
+  result.next.requirements = { destination: '东京进大阪出', departureDate: '2026-12-09', returnDate: '2026-12-14', travelers: 2, tripType: 'couple' };
+  result.toolCalls = [
+    { name: 'mcp_rollingGo_searchHotels', args: { place: '东京', checkInParam: { checkInDate: '2026-12-09', stayNights: 2, adultCount: 2 } } },
+    { name: 'mcp_rollingGo_searchHotels', args: { place: '京都', checkInParam: { checkInDate: '2026-12-11', stayNights: 1, adultCount: 2 } } },
+    { name: 'mcp_rollingGo_searchHotels', args: { place: '大阪', checkInParam: { checkInDate: '2026-12-12', stayNights: 2, adultCount: 2 } } },
+  ];
+  expect(gradeItinerary(multi, result)).toContainEqual({ name: 'tool_args_ok', value: 1 });
+  result.toolCalls[1].args.place = '札幌';
+  expect(gradeItinerary(multi, result)).toContainEqual({ name: 'tool_args_ok', value: 0 });
+});
+
 it('requires the exact night total and a reference from the stay covering each night', () => {
   const result = output();
   result.next.lodging = [

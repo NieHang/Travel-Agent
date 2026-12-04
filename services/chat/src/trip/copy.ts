@@ -5,7 +5,7 @@ import { z } from 'zod';
 type StaysLineContext = {
   departureDate?: string | null;
   returnDate?: string | null;
-  days?: readonly { title: string; stayRef: string | null }[];
+  days?: readonly { title: string; body?: string; stayRef: string | null }[];
 };
 
 const en = {
