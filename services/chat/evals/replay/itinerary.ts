@@ -7,8 +7,8 @@ const PLACES: Record<string, string[]> = {
   osaka: ['Osaka', 'Osaka Japan', 'Osaka 大阪 日本', '大阪'],
   kyoto: ['Kyoto', 'Kyoto Japan', '京都', '京都 日本'],
   'kyoto-station': ['Kyoto Station', 'Kyoto Station Kyoto', 'Kyoto Station Kyoto Japan', '京都站', '京都站 京都', '京都駅 京都'],
-  'ueno-station': ['Ueno Station Tokyo', 'Ueno Station Tokyo Japan', '上野站 东京', '上野站 東京', '上野駅 東京'],
-  namba: ['Namba Osaka', 'Namba Osaka Japan', '难波 大阪', '难波 大阪 日本', '大阪 难波 日本', '難波 大阪 日本'],
+  'ueno-station': ['Ueno Station', 'Ueno Station Tokyo', 'Ueno Station Tokyo Japan', '上野站', '上野站 东京', '上野站 東京', '上野駅 東京'],
+  namba: ['Namba', 'Namba Osaka', 'Namba Osaka Japan', '难波', '难波 大阪', '难波 大阪 日本', '大阪 难波 日本', '難波 大阪 日本'],
   'osaka-castle': ['Osaka Castle Osaka', 'Osaka Castle Osaka Japan', '大阪城 大阪'],
 };
 const aliases = new Map(Object.entries(PLACES).flatMap(([place, names]) => names.map((name) => [aliasKey(name), place] as const)));

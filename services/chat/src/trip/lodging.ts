@@ -26,9 +26,9 @@ const CJK_ONLY = /[\p{Script=Han}]/u;
 const ASCII_LETTER = /[A-Za-z]/;
 
 const CITY_RULES: readonly { pattern: RegExp; en: string; zh: string }[] = [
-  { pattern: /\b(?:tokyo|ueno|asakusa|shinjuku|shibuya|ginza|shinagawa|ikebukuro|marunouchi|kanda|roppongi|akihabara|odaiba)\b|东京|東京|上野|浅草|淺草|新宿|涩谷|渋谷|银座|銀座|品川|池袋|丸之内|秋叶原/i, en: 'Tokyo', zh: '东京' },
+  { pattern: /\b(?:tokyo|ueno|asakusa|senso-ji|sensoji|shinjuku|shibuya|ginza|shinagawa|ikebukuro|marunouchi|kanda|roppongi|akihabara|odaiba|narita|haneda)\b|东京|東京|上野|浅草|淺草|新宿|涩谷|渋谷|银座|銀座|品川|池袋|丸之内|秋叶原|成田|羽田/i, en: 'Tokyo', zh: '东京' },
   { pattern: /\b(?:osaka|namba|umeda|shinsaibashi|dotonbori|tennoji|shin-osaka|shinosaka)\b|大阪|难波|難波|梅田|心斋桥|心斎橋|道顿堀|道頓堀|天王寺|新大阪/i, en: 'Osaka', zh: '大阪' },
-  { pattern: /\b(?:kyoto|gion|arashiyama|higashiyama|kawaramachi|karasuma)\b|京都|祇园|祇園|岚山|嵐山|东山|東山|河原町|乌丸|烏丸/i, en: 'Kyoto', zh: '京都' },
+  { pattern: /\b(?:kyoto|gion|arashiyama|higashiyama|fushimi|kiyomizu|kawaramachi|karasuma)\b|京都|祇园|祇園|岚山|嵐山|东山|東山|伏见|清水寺|河原町|乌丸|烏丸/i, en: 'Kyoto', zh: '京都' },
   { pattern: /\bnara\b|奈良/i, en: 'Nara', zh: '奈良' },
   { pattern: /\b(?:fukuoka|hakata|tenjin)\b|福冈|福岡|博多|天神/i, en: 'Fukuoka', zh: '福冈' },
   { pattern: /\b(?:sapporo|susukino|odori)\b|札幌|薄野/i, en: 'Sapporo', zh: '札幌' },
@@ -104,12 +104,14 @@ export function recordHotelSearch(plan: Lodging | null, args: unknown): Lodging 
       kept.push(old);
       continue;
     }
-    if (old.checkIn < checkIn) {
-      kept.push({ ...old, nights: daysBetween(old.checkIn, checkIn) });
-      continue;
-    }
     if (cityKey(old.city) === cityKey(city)) {
       inheritedRefs = [...new Set([...inheritedRefs, ...old.refs])];
+    }
+    if (old.checkIn < checkIn) {
+      kept.push({ ...old, nights: daysBetween(old.checkIn, checkIn) });
+    }
+    if (oldEnd > newEnd) {
+      kept.push({ ...old, checkIn: newEnd, nights: daysBetween(newEnd, oldEnd) });
     }
   }
   const stay = { city, checkIn, nights, refs: inheritedRefs };
@@ -177,16 +179,17 @@ export function lodgingNote(
         return coveringStay(plan, date) ? null : `${date} (Day ${i + 1})`;
       }).filter((v): v is string => v !== null)
     : [];
-  const tail = uncovered.length > 0
-    ? `Unsearched nights: ${uncovered.join(', ')}. Unless the traveler stated their own lodging for those nights, call searchHotels and show_results to cover them before writing the draft; otherwise leave them without a hotel.`
-    : "A same-base day trip returns to that night's city; never make cross-region round trips such as Tokyo ↔ Kyoto.";
+  const uncoveredNote = uncovered.length > 0
+    ? [`Unsearched nights: ${uncovered.join(', ')}. Unless the traveler stated their own lodging for those nights, call searchHotels and show_results to cover them before writing the draft; otherwise leave them without a hotel.`]
+    : [];
   return [
     `[Server note, not from the user] Stay plan from hotel searches: ${formatted.join('; ')}.`,
     "The app writes the stays line above the Overview and every day's hotel.",
     'Do not state nights per city or the number of hotel changes anywhere.',
     `Where each day ends: ${ends.join('; ')}.`,
     ...moves,
-    tail,
+    "A same-base day trip returns to that night's city; never make cross-region round trips such as Tokyo ↔ Kyoto.",
+    ...uncoveredNote,
   ].join(' ');
 }
 
@@ -196,7 +199,7 @@ export function summarizeStays(
   context?: {
     departureDate?: string | null;
     returnDate?: string | null;
-    days?: readonly { title: string; body?: string; stayRef: string | null }[];
+    days?: readonly { title: string; stayRef: string | null }[];
   },
 ): { segments: StaySegmentSummary[]; hotelChanges: number } {
   const departureDate = context?.departureDate;
@@ -207,10 +210,8 @@ export function summarizeStays(
   if (totalNights > 0 && departureDate) {
     for (let i = 0; i < totalNights; i++) {
       const stay = coveringStay(plan, dateAfter(departureDate, i));
-      const day = context?.days?.[i];
-      const inferred = !stay && day
-        ? CITY_RULES.find(r => r.pattern.test(day.title)) ?? (day.body ? CITY_RULES.find(r => r.pattern.test(day.body!)) : undefined)
-        : undefined;
+      const title = context?.days?.[i]?.title;
+      const inferred = !stay && title ? CITY_RULES.find(r => r.pattern.test(title)) : undefined;
       const city = stay ? normalizeStayCity(stay.city, locale) : inferred ? (locale === 'zh' ? inferred.zh : inferred.en) : null;
       const own = !stay;
       const prev = segments.at(-1);

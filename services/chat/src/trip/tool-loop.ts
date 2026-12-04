@@ -241,7 +241,7 @@ export async function* streamToolLoop(
       // show_results items cite a short id, not the provider's: models mis-copy long random ids
       // (call_01_t8cufVY… came back with a lowercase v and grounding dropped every hotel).
       const result = toResult(`t${++lastResultId}`, call.name, call.args, output);
-      if (options?.task === 'itinerary' && found && call.name.endsWith('searchHotels')) {
+      if (options?.task === 'itinerary' && found && !result.isError && call.name.endsWith('searchHotels')) {
         const nextPlan = recordHotelSearch(plan, call.args);
         if (nextPlan) {
           plan = nextPlan;

@@ -389,10 +389,20 @@ describe('itinerary lodging searches', () => {
     expect(events.filter(e => e.type === 'tool_call')).toHaveLength(1);
   });
 
-  it('leaves an itinerary without lodging when the search has no check-in', async () => {
+  it('leaves an itinerary without lodging when the search has no check-in or returns a tool error', async () => {
     const model = scripted([[callChunk('bad', provider.name, { place: 'Tokyo' })], [show('show')], textChunks('done')]);
     const events = await run(model);
     expect(events.map(e => e.type)).toEqual(['tool_call', 'tool_results', 'show_results', 'text']);
     expect(model.seen[2].some(m => m.text.includes('[Server note'))).toBe(false);
+
+    const failingProvider = tool(async () => ({ content: 'MCP down', isError: true }), {
+      name: 'mcp_rollingGo_searchHotels', description: 'Search hotels',
+      schema: z.object({ place: z.string(), checkInParam: z.object({ checkInDate: z.string(), stayNights: z.number() }) }),
+    });
+    const failedEvents: LoopEvent[] = [];
+    const failedModel = scripted([[search('Tokyo', '2026-12-01', 3)], [show('show')], textChunks('done')]);
+    for await (const event of streamToolLoop(failedModel, [failingProvider], [], [], signal,
+      MAX_TOOL_ROUNDS, new Set(), [], { task: 'itinerary', departureDate: '2026-12-01', returnDate: '2026-12-04' })) failedEvents.push(event);
+    expect(failedEvents.some(e => e.type === 'lodging')).toBe(false);
   });
 });

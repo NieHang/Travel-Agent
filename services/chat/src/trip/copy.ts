@@ -1,11 +1,11 @@
 import type { FormFieldName, TripType } from '@autix/contracts';
-import { summarizeStays, type Lodging } from './lodging.js';
+import { normalizeStayCity, summarizeStays, type Lodging } from './lodging.js';
 import { z } from 'zod';
 
 type StaysLineContext = {
   departureDate?: string | null;
   returnDate?: string | null;
-  days?: readonly { title: string; body?: string; stayRef: string | null }[];
+  days?: readonly { title: string; stayRef: string | null }[];
 };
 
 const en = {
@@ -55,7 +55,7 @@ const en = {
   nights: (from: number, to: number): string => (from === to ? `night ${from + 1}` : `nights ${from + 1}–${to + 1}`),
   chooseStay: (hotel: string, nights: string): string => `Stay at ${hotel} for ${nights}`,
   stayChosen: (hotel: string, nights: string): string => `Updated ${nights}: ${hotel}.`,
-  lookupHotels: (place: string): string => `Hotels in ${place}`,
+  lookupHotels: (place: string): string => `Hotels in ${/[A-Za-z]/.test(place) ? place : normalizeStayCity(place, 'en')}`,
 };
 export type Copy = typeof en;
 
@@ -101,7 +101,7 @@ const zh: Copy = {
   nights: (from: number, to: number): string => (from === to ? `第 ${from + 1} 晚` : `第 ${from + 1}–${to + 1} 晚`),
   chooseStay: (hotel: string, nights: string): string => `${nights}住${hotel}`,
   stayChosen: (hotel: string, nights: string): string => `已将${nights}改为${hotel}。`,
-  lookupHotels: (place: string): string => `${place}酒店`,
+  lookupHotels: (place: string): string => `${/[\p{Script=Han}]/u.test(place) ? place : normalizeStayCity(place, 'zh')}酒店`,
 };
 
 export function copy(locale: string): Copy {

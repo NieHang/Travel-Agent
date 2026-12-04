@@ -17,10 +17,11 @@ it('spells out the dates, day endings and corridor travel day in the server note
   );
 });
 
-it('lists unsearched dates explicitly without banning overnight stays in other cities', () => {
+it('lists unsearched dates explicitly while preserving the cross-region ban', () => {
   const note = lodgingNote([osaka], { departureDate: '2026-12-06', returnDate: '2026-12-10' });
   expect(note).toContain('Unsearched nights: 2026-12-06 (Day 1), 2026-12-07 (Day 2).');
   expect(note).toContain('Unless the traveler stated their own lodging for those nights, call searchHotels and show_results to cover them');
+  expect(note).toContain('never make cross-region round trips such as Tokyo ↔ Kyoto.');
   expect(note).not.toContain('only as day trips');
 });
 
@@ -42,10 +43,18 @@ it('replaces a stay when the base city changes on the same check-in date and mar
   expect(isSupersededHotelResult(updated, { place: 'Kyoto', checkInParam: { checkInDate: '2026-12-04', stayNights: 2 } })).toBe(true);
 });
 
-it('preserves grounded refs when a same-city retry shifts check-in earlier', () => {
+it('preserves grounded refs when a same-city retry shifts check-in, and preserves both ends when a middle night is carved out', () => {
   const initial = [{ city: 'Kyoto', checkIn: '2026-12-02', nights: 2, refs: ['h1'] }];
   const shifted = recordHotelSearch(initial, { place: 'Kyoto Station', checkInParam: { checkInDate: '2026-12-01', stayNights: 3 } })!;
   expect(shifted).toEqual([{ city: 'Kyoto', checkIn: '2026-12-01', nights: 3, refs: ['h1'] }]);
+
+  const fiveNights = [{ city: 'Tokyo', checkIn: '2026-12-01', nights: 5, refs: ['h1'] }];
+  const split = recordHotelSearch(fiveNights, { place: 'Hakone', checkInParam: { checkInDate: '2026-12-03', stayNights: 1 } })!;
+  expect(split).toEqual([
+    { city: 'Tokyo', checkIn: '2026-12-01', nights: 2, refs: ['h1'] },
+    { city: 'Hakone', checkIn: '2026-12-03', nights: 1, refs: [] },
+    { city: 'Tokyo', checkIn: '2026-12-04', nights: 2, refs: ['h1'] },
+  ]);
 });
 
 it('validates search dates against trip departure and return dates', () => {
@@ -93,7 +102,7 @@ it('summarizes partial own-stay nights and counts same-city hotel swaps accurate
     departureDate: '2026-12-01',
     returnDate: '2026-12-06',
     days: [
-      { title: 'Day 1 | Senso-ji · Nakamise (light)', body: '14:00 Narita Airport → hotel', stayRef: null },
+      { title: 'Day 1 | Senso-ji · Nakamise (light)', stayRef: null },
       { title: 'Day 2 | Meiji Jingu · Shibuya (standard)', stayRef: null },
       { title: 'Day 3 | Osaka Castle', stayRef: 'h1' },
       { title: 'Day 4 | Kyoto day trip', stayRef: 'h1' },
