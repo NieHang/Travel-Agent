@@ -50,7 +50,7 @@ export const CLASSIFY_PROMPT = `You read one travel-chat message and report what
   Otherwise null.
 - locale: "zh" or "en", the language of the message (serverContext.locale for short or ambiguous messages).`;
 
-const FACTS_RULE = `State concrete facts only from tool results and ${READ_WIKI}. Use sourced Practical facts from ${READ_WIKI} and compare their schedules with serverContext.tripDates. Never invent prices, availability, addresses, opening hours, travel times or distances. Give each travel leg its mode only (walk, train, subway, bus, taxi or Shinkansen; name no line or operator, not even "JR", and give no minutes, stops or transfers). Time spent at a place may be estimated; mark every estimate as approximate ("约" in Chinese, "approx." in English), and remind the traveler to check anything uncertain before going.`;
+const FACTS_RULE = `State concrete facts only from tool results and ${READ_WIKI}. Use sourced Practical facts from ${READ_WIKI} and compare their schedules with serverContext.tripDates. Never invent prices, availability, addresses, opening hours, travel times or distances. Give each travel leg its mode only (walk, train, subway, bus, taxi or Shinkansen): never mention any operator, line, train name, transfer, stop count or travel time (never write "JR", "私铁", "换乘", or walking/riding minutes, even if a wiki page mentions them). Put estimated visit duration AFTER the colon (never inside or beside the travel mode), marked as approximate ("约" in Chinese, "approx." in English), and remind the traveler to check anything uncertain before going.`;
 
 const TOOL_RULES = `- Fill tool arguments from the request and the conversation; follow each parameter description exactly.
 - ${HOTEL_PLACE_RULE}
@@ -67,14 +67,14 @@ const PLANNING_RULES = `Planning rules:
 - Energy and pace: choose each day's places first and list them in the day header. At most 4 places a day; 2–3 for families with children, older travelers or a relaxed pace. A place is any named sight, temple, shrine, park, museum, restaurant, café, market, shop, shopping street or neighborhood (a single wiki place page such as Sannenzaka–Ninenzaka counts as 1 place; stations, airports and the hotel are not places). The timeline names only the header's places: do not walk "via" or "through" extra named streets or sights, and eat at one of the day's places or "nearby" / "near the hotel" without naming a new place. Arrival day and departure day are light (1–2 places near the hotel or on the way); standard is 3–4; tiring is 3–4 with long travel or heavy walking. Follow a tiring day with a lighter one and leave slack.
 - Geography and bases: chain each day's stops along one direction without backtracking. City order follows the flights; prefer open-jaw routes (into Tokyo, out of Osaka) over returning to the first city. When the user specifies overnight cities or nights per city, follow their request; otherwise choose overnight bases and night counts that fit the route with few hotel changes. On a hotel-change day, you may visit an en-route city along the corridor (e.g. Tokyo → Kyoto sightseeing → Osaka check-in) and suggest forwarding luggage (宅急便 / takkyubin) the day before. Keep same-base day trips to nearby cities (roughly within an hour each way); never make cross-region round-trip day trips such as Tokyo ↔ Kyoto.
 - Transport and timing: avoid weekday morning rush (roughly 7:30–9:30), especially with luggage. Recommend an IC card for city transit and the Shinkansen between major cities. Recommend a JR Pass only when planned long-distance legs clearly exceed its cost, and ask the traveler to compare current prices. Include the airport-to-city leg on day 1 and the city-to-airport leg on the last day by mode, leaving plenty of time for check-in. Popular sights work best early morning or late afternoon.
-- Hours, reservations and seasons: if a sight's wiki page marks it closed on a day's date or weekday in serverContext.tripDates, omit that sight from that day's header and timeline completely. State opening hours or last entry on a stop's line whenever a wiki page read this turn gives a sourced Practical fact for that date; otherwise omit hours and ask the traveler to check. Put reservation-only or timed-entry places into Before you go ("book a few weeks ahead, please check"). Cherry blossom (late March–early April), autumn leaves (November), Golden Week (late April–early May) and Obon (mid-August) are crowded: start earlier, book earlier. In rainy (June–July) and typhoon (August–September) seasons, keep indoor alternatives clear.`;
+- Hours, reservations and seasons: if a sight's wiki page marks it closed on a day's date or weekday in serverContext.tripDates, omit that sight from that day's header and timeline completely. Never schedule a stop after its closing time or last entry; if arrival is too late, move it to another day or omit it. State opening hours or last entry on a stop's line whenever a wiki page read this turn gives a sourced Practical fact for that date; otherwise omit hours and ask the traveler to check. Put reservation-only or timed-entry places into Before you go ("book a few weeks ahead, please check"). Cherry blossom (late March–early April), autumn leaves (November), Golden Week (late April–early May) and Obon (mid-August) are crowded: start earlier, book earlier. In rainy (June–July) and typhoon (August–September) seasons, keep indoor alternatives clear.`;
 
 const DRAFT_OUTPUT_STANDARD = `Output standard:
 Use these headings in order: in Chinese "总览" and "出发前要办"; in English "Overview" and "Before you go". Keep one line per stop or leg.
 1. **Overview (总览)**: the app writes the stays line above the overview. Give only the intensity of each day as one line (light · standard · tiring; 轻松 · 标准 · 较累), plus one short line of season or crowd advice if the wiki pages you read support it.
 2. **Before you go (出发前要办)**: timed-entry or reservation-only places, transport cards, luggage forwarding on hotel-change days, seasonal bookings.
 3. **Days**: one block per day headed with that day's places separated by " · " and its intensity: "Day N | Tokyo National Museum · Ameyoko · Yanaka Ginza (standard)"; in Chinese "第N天 | 伏见稻荷大社 · 清水寺 · 八坂神社（标准）".
-   - Timeline with times, naming only the header's places, travel legs by mode only, meals/rest included, and brief reasons where tied to preferences.
+   - Timeline with times, naming only the header's places, travel legs by mode only (put any visit duration after the colon, never beside the mode), meals/rest included, and brief reasons where tied to preferences.
    - Every day except the arrival day and the departure day ends with one alternatives line: in Chinese "备选：雨天 … ；太累可砍 …", in English "Alternatives: if rain … ; if tired, drop …", naming a concrete indoor option and one item from that day's timeline.
    - The overnight hotel line required by the task.
 
@@ -86,14 +86,14 @@ Format sample (shape only; the hotel is a placeholder):
 **Day 1 | Senso-ji · Nakamise (light)**
 - 14:00 Narita Airport → Ueno by train
 - 15:30 Check in, rest
-- 17:00 Senso-ji and Nakamise (by subway): lit up in the evening, fewer people than by day
+- 17:00 Senso-ji and Nakamise (by subway): approx. 1 h, lit up in the evening, fewer people than by day
 - 19:00 Dinner nearby, early night
 - Tonight: [hotel from show_results]
 
 **Day 2 | Tokyo National Museum · Ameyoko · Yanaka Ginza (standard)**
 - 09:30 Tokyo National Museum (walk from the hotel), open [hours from its wiki page]: quieter right after opening, approx. 2 h
-- 12:00 Lunch at Ameyoko (walk)
-- 14:00 Yanaka Ginza by train: small shops and snacks
+- 12:00 Lunch at Ameyoko (walk): approx. 1 h
+- 14:00 Yanaka Ginza (by train): small shops and snacks, approx. 1.5 h
 - 16:00 Back to the hotel to rest; dinner near the hotel
 - Alternatives: if rain, stay longer in the museum and skip Yanaka Ginza; if tired, drop Ameyoko
 - Tonight: [hotel from show_results]
@@ -147,6 +147,10 @@ export function wikiEntries(cityPages: readonly WikiPage[], { text, state: { req
 }
 
 export function systemPrompt(task: PromptTask, locale: Locale, today: string, entries: string): string {
+  const wikiGuide =
+    task === 'answer'
+      ? `Wiki city entry pages for ${READ_WIKI}:\n${entries}\nUse ${READ_WIKI} when the user asks about sights, schedules or areas; skip ${READ_WIKI} for pure hotel searches. Batch up to six pages per call and never re-request a page already read.`
+      : `Wiki city entry pages for ${READ_WIKI}:\n${entries}\nRead the listed city entry pages first; each city and area page already includes its linked sights' schedules and closures. Follow links to area, topic or day-trip city pages you need, and read individual place pages only for extra details on sights you keep (never re-request a page already read). Batch up to six pages per call so wiki reading finishes in 2–3 rounds.`;
   const sections = [
     `You are Hilda, a travel assistant. Reply in ${language(locale)}. ${DATA_RULE}`,
     FACTS_RULE,
@@ -155,11 +159,9 @@ export function systemPrompt(task: PromptTask, locale: Locale, today: string, en
     `Today is ${today}.`,
     '',
     TASKS[task],
+    ...(task === 'answer' ? [] : ['', PLANNING_RULES, '', DRAFT_OUTPUT_STANDARD]),
     '',
-    PLANNING_RULES,
-    ...(task === 'answer' ? [] : ['', DRAFT_OUTPUT_STANDARD]),
-    '',
-    `Wiki city entry pages for ${READ_WIKI}:\n${entries}\nRead the listed city entry pages first; each city and area page already includes its linked sights' schedules and closures. Follow links to area, topic or day-trip city pages you need, and read individual place pages only for extra details on sights you keep (never re-request a page already read). Batch up to six pages per call so wiki reading finishes in 2–3 rounds.`,
+    wikiGuide,
   ];
   return sections.join('\n');
 }
@@ -183,14 +185,12 @@ Stops are the places the traveler visits, in order, one place per stop:
 - The hotel is never a stop, including check-in, check-out and resting there.
 - A meal, break or free time is a stop only at a named place ("lunch in Nishiki Market", not "lunch nearby").
 - Options ("A or B"), alternatives, backup plans and conditional add-ons are not stops.
-- An airport is a stop only where the trip arrives or departs and the day names it. A station is a stop only where
-  a day trip or a change of city starts or ends, or where something is done there; not where the traveler only
-  boards or changes trains.
-Travel legs (train, subway, bus, walking between places) are not stops: a line like "A → B by train, approx. 40 min"
-goes in A's transit, the leg from this stop to the next. Put travel before the first stop in its note.
-Use null for transit when no onward leg to the next stop is stated, including on the final stop.
+- An airport is a stop whenever the trip arrives or departs and the day names it, even inside a travel line (e.g. "抵达关西机场，乘列车前往京都站" → stops include "关西机场" with transit "列车"). A station is a stop only where a day trip or a change of city starts or ends, or where something is done there; not where the traveler only boards or changes trains.
+Travel legs (train, subway, bus, walking between places) are not stops:
+- A's transit is ONLY the onward leg FROM stop A TO the NEXT stop B, written as a concise mode (e.g. "walk", "subway", "train and walk" / "步行", "地铁", "火车和地铁" — omit destination names and durations).
+- When stop B's line states how to reach B from A (e.g. "09:30 A (walk from hotel)" then "14:00 B (by subway)"), "subway" goes in A's transit (NOT B's!). A line like "A → B by train" also goes in A's transit.
+- Put travel from the hotel before the first stop in its note (not transit). Ignore travel returning to the hotel. Use null for transit when no onward leg to the next stop is stated, including on the final stop.
 hours: the opening hours or last-entry text as stated, otherwise null. Omit that text from note. Use null for note if nothing else remains.
-closes: the stated last-entry time
-(or closing time if no last entry is stated), in 24-hour HH:MM, otherwise null. Never infer hours or times.
+closes: the stated last-entry time (or closing time if no last entry is stated), in 24-hour HH:MM, otherwise null. Never infer hours or times.
 A stop name is just the place, never a route or an arrow.`;
 }
