@@ -42,6 +42,9 @@
     "clarify_precision": {
       "maxDrop": 0.03
     },
+    "revise_exact": {
+      "maxDrop": 0.02
+    },
     "task_error": {
       "maxRise": 0
     }

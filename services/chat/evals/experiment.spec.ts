@@ -51,6 +51,32 @@ it('keeps a failed task as a zero-scored item with its error', async () => {
     { name: 'patch_field_destination', value: 0 }, { name: 'clarify_match', value: 0 },
     { name: 'task_error', value: 1 },
   ]);
+  expect(result.scores.some((score) => score.name === 'revise_exact')).toBe(false);
+});
+
+it('emits zero revise_exact for failed classify entries only when expected.revise is defined', async () => {
+  const llm = new FakeTripLlm();
+  vi.spyOn(llm, 'classify').mockRejectedValue(new Error('Failed to parse'));
+
+  const withTarget: ClassifyEntry = {
+    ...entry,
+    id: 'cls-zh-revise-01',
+    state: { stage: 'review', requirements: { destination: '杭州' }, preamble: '# 杭州行程' },
+    expected: { intent: 'revise', patch: {}, clarifyField: null, revise: { days: [2], hotel: false, hotelDays: [] } },
+  };
+  const failedTarget = await executeItem(withTarget, llm);
+  expect(failedTarget.scores).toContainEqual({ name: 'revise_exact', value: 0 });
+
+  const withNull: ClassifyEntry = {
+    ...withTarget,
+    id: 'cls-zh-revise-02',
+    expected: { intent: 'chat', patch: {}, clarifyField: null, revise: null },
+  };
+  const failedNull = await executeItem(withNull, llm);
+  expect(failedNull.scores).toContainEqual({ name: 'revise_exact', value: 0 });
+
+  const withoutRevise = await executeItem(entry, llm);
+  expect(withoutRevise.scores.some((score) => score.name === 'revise_exact')).toBe(false);
 });
 
 it('summarizes fake extraction as stop names and stays', async () => {
