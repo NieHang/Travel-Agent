@@ -5,7 +5,7 @@ import type { BaseCallbackHandler } from '@langchain/core/callbacks/base';
 import { WikiRead, type WikiPageRef } from '../knowledge/index.js';
 import { compactToolContent } from '../llm/mcp/compact.js';
 import type { LlmTask } from './llm.js';
-import { lodgingNote, recordHotelSearch, type Lodging } from './lodging.js';
+import { isSupersededHotelResult, lodgingNote, recordHotelSearch, validateHotelSearch, type Lodging } from './lodging.js';
 import {
   SHOW_RESULTS,
   SHOW_RESULTS_RULES,
@@ -26,7 +26,7 @@ export type LoopEvent =
   /** Every tool round is used up; the round that follows runs with tools disabled. */
   | { type: 'rounds_exhausted' }
   | { type: 'tool_results'; results: ToolResult[] }
-  | { type: 'lodging'; plan: Lodging; checkIn: string; callId: string }
+  | { type: 'lodging'; args: Record<string, unknown> }
   | { type: 'show_results'; input: ShowResultsInput; results: ToolResult[] }
   /**
    * A call to one of the draft-editing tools. The consumer validates it and may set `reply` before asking
@@ -83,14 +83,25 @@ const FINAL_ROUND_NOTE =
 /** The model sees the same schema as the traced tool that emits the grounding event. */
 export const showResultsTool = createShowResultsTool();
 
-function createShowResultsTool(results: ToolResult[] = [], onShow?: (input: ShowResultsInput) => void) {
+function createShowResultsTool(
+  results: ToolResult[] = [],
+  onShow?: (input: ShowResultsInput, active: ToolResult[]) => void,
+  getPlan?: () => Lodging | null,
+) {
   return tool(async (input) => {
-    onShow?.(input);
+    const plan = input.panel === 'hotels' ? (getPlan?.() ?? null) : null;
+    const superseded = new Set(
+      plan ? results.filter(r => r.tool.endsWith('searchHotels') && isSupersededHotelResult(plan, r.args)).map(r => r.callId) : [],
+    );
+    const active = superseded.size ? results.filter(r => !superseded.has(r.callId)) : results;
+    onShow?.(input, active);
     const dropped = input.items.flatMap((item, index) => {
-      if (groundResults({ panel: input.panel, items: [item] }, results).items.length) return [];
-      const reason = results.some((result) => result.callId === item.source)
-        ? `id/title not found in ${item.source}`
-        : `unknown source ${item.source}`;
+      if (groundResults({ panel: input.panel, items: [item] }, active).items.length) return [];
+      const reason = superseded.has(item.source)
+        ? `source ${item.source} was superseded by a newer stay search`
+        : results.some((result) => result.callId === item.source)
+          ? `id/title not found in ${item.source}`
+          : `unknown source ${item.source}`;
       return [`Item ${index + 1}: ${reason}.`];
     });
     return [`Shown ${input.items.length - dropped.length}/${input.items.length}.`, ...dropped].join(' ');
@@ -128,7 +139,7 @@ export async function* streamToolLoop(
   maxRounds = MAX_TOOL_ROUNDS,
   unrecorded: ReadonlySet<string> = new Set(),
   callbacks: BaseCallbackHandler[] = [],
-  options?: { task: LlmTask; departureDate?: string | null },
+  options?: { task: LlmTask; departureDate?: string | null; returnDate?: string | null },
 ): AsyncGenerator<LoopEvent> {
   const byName = new Map(tools.map((t) => [t.name, t]));
   const conversation = [...messages];
@@ -137,26 +148,20 @@ export async function* streamToolLoop(
   const shown: LoopEvent[] = [];
   let plan: Lodging | null = null;
   let noteSent = false;
-  let searchedLastRound = false;
-  const takeLodgingNote = () => {
-    if (!plan || noteSent) return null;
-    noteSent = true;
-    return lodgingNote(plan, options?.departureDate);
-  };
-  const showTool = createShowResultsTool(results, (input) => shown.push({ type: 'show_results', input, results: [...results] }));
+  const showTool = createShowResultsTool(
+    results,
+    (input, active) => shown.push({ type: 'show_results', input, results: [...active] }),
+    () => plan,
+  );
   for (let round = 0; round <= maxRounds; round++) {
     signal.throwIfAborted();
     const final = round === maxRounds;
     if (final) {
       yield { type: 'rounds_exhausted' };
-      conversation.push(new HumanMessage(FINAL_ROUND_NOTE));
+      const note = plan && !noteSent ? `\n${lodgingNote(plan, options)}` : '';
+      noteSent = true;
+      conversation.push(new HumanMessage(`${FINAL_ROUND_NOTE}${note}`));
     }
-    // Wait until searches stop so the model gets the combined plan, including any retries.
-    if (!searchedLastRound) {
-      const note = takeLodgingNote();
-      if (note) conversation.push(new HumanMessage(note));
-    }
-    searchedLastRound = false;
     let reply: AIMessageChunk | undefined;
     let wrote = false;
     for await (const chunk of await model.stream(conversation, { signal, runName: 'trip.respond', ...final ? { tool_choice: 'none' as const } : {} })) {
@@ -194,9 +199,8 @@ export async function* streamToolLoop(
         });
         yield* shown.splice(0);
         const content = typeof response === 'string' ? response : response.content;
-        // Always here, even after the earlier note: this is the last thing the model reads before it writes.
-        const note = plan ? lodgingNote(plan, options?.departureDate) : null;
-        noteSent = true;
+        const note = plan ? lodgingNote(plan, options) : null;
+        if (note) noteSent = true;
         conversation.push(
           new ToolMessage({
             tool_call_id: callId,
@@ -204,6 +208,13 @@ export async function* streamToolLoop(
           }),
         );
         continue;
+      }
+      if ((options?.task === 'itinerary' || options?.task === 'revise') && call.name.endsWith('searchHotels')) {
+        const dateError = validateHotelSearch(call.args, options);
+        if (dateError) {
+          conversation.push(new ToolMessage({ tool_call_id: callId, content: dateError }));
+          continue;
+        }
       }
       yield { type: 'tool_call', name: call.name, args: call.args };
       const found = byName.get(call.name);
@@ -230,12 +241,11 @@ export async function* streamToolLoop(
       // show_results items cite a short id, not the provider's: models mis-copy long random ids
       // (call_01_t8cufVY… came back with a lowercase v and grounding dropped every hotel).
       const result = toResult(`t${++lastResultId}`, call.name, call.args, output);
-      if (options?.task === 'itinerary' && found && call.name.endsWith('searchHotels')) {
-        searchedLastRound = true;
-        const search = recordHotelSearch(plan, call.args);
-        if (search) {
-          plan = search.plan;
-          yield { type: 'lodging', ...search, callId: result.callId };
+      if (options?.task === 'itinerary' && found && !result.isError && call.name.endsWith('searchHotels')) {
+        const nextPlan = recordHotelSearch(plan, call.args);
+        if (nextPlan) {
+          plan = nextPlan;
+          yield { type: 'lodging', args: call.args };
         }
       }
       results.push(result);

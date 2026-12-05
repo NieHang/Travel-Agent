@@ -3,7 +3,7 @@ import { Logger } from '@nestjs/common';
 import { tool, type StructuredToolInterface } from '@langchain/core/tools';
 import type { TraceVerification } from '@autix/contracts';
 import { z } from 'zod';
-import type { WikiPage } from './page.js';
+import { readerText, type WikiPage } from './page.js';
 
 export const READ_WIKI = 'read_wiki';
 export type WikiPageRef = TraceVerification['reading'][number];
@@ -25,7 +25,7 @@ export function readWikiTool(library: ReadonlyMap<string, WikiPage>, locale: 'zh
       if (page) {
         returned.add(id);
         reading.push({ id, title: locale === 'zh' ? page.names.zh : page.title });
-        return page.rendered;
+        return readerText(page, library);
       }
       logger.warn({ event: 'wiki_miss', id });
       const siblings = [...library.keys()].filter(key => posix.dirname(key) === posix.dirname(id));
@@ -35,6 +35,8 @@ export function readWikiTool(library: ReadonlyMap<string, WikiPage>, locale: 'zh
   }, {
     name: READ_WIKI,
     description: 'Read city entries and linked wiki pages by ID. Request the pages needed for this round together.',
-    schema: z.object({ pages: z.array(z.string()).min(1).max(6) }),
+    schema: z.object({
+      pages: z.array(z.string()).min(1).max(6).describe('Lowercase wiki page IDs from the entry list or [[...]] links, e.g. "kyoto" or "kyoto/kiyomizu-dera" (never display titles).'),
+    }),
   });
 }

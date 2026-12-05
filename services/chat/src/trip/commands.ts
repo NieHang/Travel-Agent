@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { RequirementsSchema, TripTypeSchema, type Command, type Requirements } from '@autix/contracts';
 import { ClarifySchema, REQUIRED, type Stage, type TripState } from './state.js';
+import { allowedStayRefs } from './lodging.js';
 import { nightsOf, segments, splice } from './itinerary.js';
 
 /** Structured output of llm.classify; strict mode needs every key present and nullable. */
@@ -140,6 +141,10 @@ export function assertAllowed(state: TripState, command: Command): void {
       if (state.preamble === null) deny('There is no draft to change');
       if (!segments(state).some((s) => s.nights.from === from && s.nights.to === to)) deny('Those nights have changed');
       if (!state.stays?.items.some((h) => h.ref === command.ref)) deny('That hotel is not an option');
+      for (let night = from; night <= to; night++) {
+        const allowed = allowedStayRefs(state.lodging, state.requirements.departureDate, night);
+        if (allowed !== null && !allowed.has(command.ref)) deny('That hotel is not an option for those nights');
+      }
       return;
     }
     default:

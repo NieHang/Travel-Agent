@@ -88,21 +88,23 @@ describe('streamToolLoop', () => {
     expect(events.at(-1)).toEqual({ type: 'text', delta: 'done' });
   });
 
-  it('reports only pages returned and gives the model raw wiki text and same-directory alternatives', async () => {
+  it('reports only pages returned, surfaces child sight schedules on city entries, and strips citation URLs', async () => {
     const model = scripted([
-      [callChunk('w1', READ_WIKI, { pages: ['kyoto', 'kyoto/missing', 'kyoto/kiyomizu-dera'] })],
+      [callChunk('w1', READ_WIKI, { pages: ['tokyo', 'kyoto/missing', 'kyoto/kiyomizu-dera'] })],
       textChunks('done'),
     ]);
     const events: LoopEvent[] = [];
     const reader = readWikiTool(loadLibrary(), 'zh');
     for await (const event of streamToolLoop(model, [reader], [], [], new AbortController().signal, 10, new Set([READ_WIKI]))) events.push(event);
     expect(events.map(event => event.type)).toEqual(['tool_call', 'wiki_read', 'text']);
-    expect(events[1]).toEqual({ type: 'wiki_read', pages: [{ id: 'kyoto', title: '京都' }, { id: 'kyoto/kiyomizu-dera', title: '清水寺' }] });
+    expect(events[1]).toEqual({ type: 'wiki_read', pages: [{ id: 'tokyo', title: '东京' }, { id: 'kyoto/kiyomizu-dera', title: '清水寺' }] });
     const response = model.seen[1].at(-1)?.text;
     expect(response).toContain('Unknown wiki page "kyoto/missing". Pages in this directory: kyoto/');
-    expect(response).toContain('https://www.kiyomizudera.or.jp/access.php');
+    expect(response).toContain('[[tokyo/tokyo-national-museum]] (Tokyo National Museum): Site normally closed on Mondays');
+    expect(response).toContain('2026 hours: Jan 1–Mar 26 06:00–18:00');
+    expect(response).not.toContain('https://www.kiyomizudera.or.jp/access.php');
     await expect(reader.invoke({ pages: [] })).rejects.toThrow();
-    await expect(reader.invoke({ pages: Array<string>(7).fill('kyoto') })).rejects.toThrow();
+    await expect(reader.invoke({ pages: Array<string>(7).fill('tokyo') })).rejects.toThrow();
   });
 
   it('sends a wiki page in full only once per conversation', async () => {
@@ -319,28 +321,26 @@ describe('itinerary lodging searches', () => {
   async function run(model: StreamingModel, task: 'itinerary' | 'revise' | 'answer' = 'itinerary') {
     const events: LoopEvent[] = [];
     for await (const event of streamToolLoop(model, [provider, rawTool('wiki notes')], [], [], signal,
-      MAX_TOOL_ROUNDS, new Set(['read_notes']), [], { task, departureDate: '2026-12-01' })) events.push(event);
+      MAX_TOOL_ROUNDS, new Set(['read_notes']), [], { task, departureDate: '2026-12-01', returnDate: '2026-12-04' })) events.push(event);
     return events;
   }
 
-  it('emits the short source for every check-in, including narrower retries, and puts the final plan on every show_results reply', async () => {
+  it('emits lodging events for every hotel search, including narrower retries, and puts the final plan on every show_results reply', async () => {
     const model = scripted([
       [search('Osaka', '2026-12-03', 1)], [search('Kyoto', '2026-12-01', 1)], [search('Kyoto Station', '2026-12-01', 2)],
       [show('show1')], [show('show2')], textChunks('draft'),
     ]);
     const events = (await run(model)).filter(event => event.type === 'lodging');
-    expect(events).toHaveLength(3);
-    expect(events).toMatchObject([
-      { checkIn: '2026-12-03', callId: 't1' }, { checkIn: '2026-12-01', callId: 't2' },
-      { checkIn: '2026-12-01', callId: 't3', plan: [
-        { city: 'Kyoto', checkIn: '2026-12-01', nights: 2 }, { city: 'Osaka', checkIn: '2026-12-03', nights: 1 },
-      ] },
+    expect(events).toEqual([
+      { type: 'lodging', args: { place: 'Osaka', checkInParam: { checkInDate: '2026-12-03', stayNights: 1 } } },
+      { type: 'lodging', args: { place: 'Kyoto', checkInParam: { checkInDate: '2026-12-01', stayNights: 1 } } },
+      { type: 'lodging', args: { place: 'Kyoto Station', checkInParam: { checkInDate: '2026-12-01', stayNights: 2 } } },
     ]);
     for (const messages of model.seen.slice(0, 4)) expect(messages.some(m => m.text.includes('[Server note'))).toBe(false);
     const firstShow = model.seen[4].at(-1);
     expect(firstShow).toBeInstanceOf(ToolMessage);
     expect(firstShow?.text).toContain('Shown 0/1');
-    expect(firstShow?.text).toContain('Day 3');
+    expect(firstShow?.text).toContain('Day 1, Day 2 end in Kyoto; Day 3 ends in Osaka');
     const noted = model.seen[5].filter(m => m.text.includes('[Server note'));
     expect(noted).toHaveLength(2);
     expect(noted[0]).toBe(firstShow);
@@ -348,19 +348,32 @@ describe('itinerary lodging searches', () => {
     expect(noted[1].text).toContain('Shown 0/1');
   });
 
-  it('adds the note as a human message after the first round without another hotel search', async () => {
+  it('waits until show_results to inject the server note so mid-loop wiki rounds do not lock an early search', async () => {
     const notes = [callChunk('read', 'read_notes', { names: ['notes'] })];
     const model = scripted([[search('Tokyo', '2026-12-01', 1)], notes, [show('show')], textChunks('draft')]);
     await run(model);
     expect(model.seen[1].some(m => m.text.includes('[Server note'))).toBe(false);
-    const note = model.seen[2].at(-1);
-    expect(note).toBeInstanceOf(HumanMessage);
-    expect(note?.text).toContain('Tokyo');
-    // The show_results reply repeats it, so the plan is the last thing read before the draft.
+    expect(model.seen[2].some(m => m.text.includes('[Server note'))).toBe(false);
     const noted = model.seen[3].filter(m => m.text.includes('[Server note'));
-    expect(noted).toHaveLength(2);
-    expect(noted[0]).toBe(note);
-    expect(noted[1]).toBeInstanceOf(ToolMessage);
+    expect(noted).toHaveLength(1);
+    expect(noted[0]).toBeInstanceOf(ToolMessage);
+  });
+
+  it('rejects out-of-bounds hotel search dates before emitting tool_call and drops superseded city sources in show_results', async () => {
+    const model = scripted([
+      [search('Tokyo', '2026-11-30', 2)],
+      [search('Kyoto', '2026-12-01', 3)],
+      [search('Osaka', '2026-12-01', 3)],
+      [show('show')],
+      textChunks('draft'),
+    ]);
+    const events = await run(model);
+    expect(events.filter(e => e.type === 'tool_call').map(e => e.args)).toEqual([
+      { place: 'Kyoto', checkInParam: { checkInDate: '2026-12-01', stayNights: 3 } },
+      { place: 'Osaka', checkInParam: { checkInDate: '2026-12-01', stayNights: 3 } },
+    ]);
+    expect(model.seen[1].at(-1)?.text).toContain('departureDate 2026-12-01');
+    expect(model.seen[4].at(-1)?.text).toContain('source t1 was superseded by a newer stay search');
   });
 
   it.each(['answer', 'revise'] as const)('keeps a %s hotel search out of the lodging plan', async task => {
@@ -370,10 +383,26 @@ describe('itinerary lodging searches', () => {
     expect(model.seen[2].some(m => m.text.includes('[Server note'))).toBe(false);
   });
 
-  it('leaves an itinerary without lodging when the search has no check-in', async () => {
+  it('allows ad-hoc hotel searches outside trip dates on answer turns', async () => {
+    const model = scripted([[search('Tokyo', '2026-12-20', 2)], textChunks('done')]);
+    const events = await run(model, 'answer');
+    expect(events.filter(e => e.type === 'tool_call')).toHaveLength(1);
+  });
+
+  it('leaves an itinerary without lodging when the search has no check-in or returns a tool error', async () => {
     const model = scripted([[callChunk('bad', provider.name, { place: 'Tokyo' })], [show('show')], textChunks('done')]);
     const events = await run(model);
     expect(events.map(e => e.type)).toEqual(['tool_call', 'tool_results', 'show_results', 'text']);
     expect(model.seen[2].some(m => m.text.includes('[Server note'))).toBe(false);
+
+    const failingProvider = tool(async () => ({ content: 'MCP down', isError: true }), {
+      name: 'mcp_rollingGo_searchHotels', description: 'Search hotels',
+      schema: z.object({ place: z.string(), checkInParam: z.object({ checkInDate: z.string(), stayNights: z.number() }) }),
+    });
+    const failedEvents: LoopEvent[] = [];
+    const failedModel = scripted([[search('Tokyo', '2026-12-01', 3)], [show('show')], textChunks('done')]);
+    for await (const event of streamToolLoop(failedModel, [failingProvider], [], [], signal,
+      MAX_TOOL_ROUNDS, new Set(), [], { task: 'itinerary', departureDate: '2026-12-01', returnDate: '2026-12-04' })) failedEvents.push(event);
+    expect(failedEvents.some(e => e.type === 'lodging')).toBe(false);
   });
 });

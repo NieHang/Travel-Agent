@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { loadLibrary, READ_WIKI } from '../../src/knowledge/index.js';
+import { loadLibrary, READ_WIKI, surfacedPlaceIds } from '../../src/knowledge/index.js';
 import type { Score } from '../schemas.js';
 import type { TurnOutput } from '../turn.js';
 
@@ -28,10 +28,15 @@ export function gradeWiki(out: Pick<TurnOutput, 'next' | 'effect' | 'toolCalls' 
   const cities = key([out.next.requirements.destination ?? '', ...out.next.days.map((day) => day.title)].join(' '));
   if (pages.some((page) => page.type === 'city' && page.keys.some((name) => cities.includes(name))))
     scores.push({ name: 'wiki_read', value: Number(read.length > 0) });
-  scores.push({ name: 'wiki_depth', value: read.filter((page) => page.type === 'place').length });
+  const stops = out.next.days.flatMap((day) => day.stops);
+  const stopKeys = new Set(stops.map((stop) => key(stop.name)));
+  const surfacedIds = new Set(read.flatMap((page) => surfacedPlaceIds(page, library)));
+  const coveredPlaces = pages.filter((page) =>
+    page.type === 'place' && (requested.includes(page.id) || (surfacedIds.has(page.id) && page.keys.some((k) => stopKeys.has(k)))),
+  );
+  scores.push({ name: 'wiki_depth', value: coveredPlaces.length });
   // A city name as a stop is an arrival, and topic pages are not places.
   const known = new Set(pages.filter((page) => page.type === 'place' || page.type === 'area').flatMap((page) => page.keys));
-  const stops = out.next.days.flatMap((day) => day.stops);
   if (stops.length) scores.push({ name: 'wiki_stop_share', value: stops.filter((stop) => known.has(key(stop.name))).length / stops.length });
   return scores;
 }

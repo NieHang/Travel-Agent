@@ -16,7 +16,7 @@ export function parsePage(id: string, text: string) {
   const header = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text);
   if (!header) throw new Error('Missing wiki frontmatter');
   const meta = frontmatter.parse(load(header[1]));
-  const body = text.slice(header[0].length).trim();
+  const body = text.slice(header[0].length).replaceAll('\r\n', '\n').trim();
   const links = [...body.matchAll(/\[\[([^\]\n]+)\]\]/g)].map(match => match[1]);
   const rendered = `# ${meta.title} (${meta.names.zh} / ${meta.names.ja})\n${body}`;
   return { ...meta, id, body, links, rendered };
@@ -29,3 +29,52 @@ export const pageNames = (page: WikiPage) => [page.title, page.names.zh, page.na
 
 /** Names compare by letters and digits only, so "Tofuku-ji" and "tofukuji" are one name. */
 export const nameKey = (value: string) => value.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+
+const ACCESS_LINE = /^(?:Rail access|Bus access|Access is by|From Kyoto Station):/i;
+const SCHEDULE_FACT = /\b(?:hours?|open|clos(?:ed|es|ing)|last (?:entry|admission)|application|book|reserva|holidays?|repairs?|Mondays?|Tuesdays?|Wednesdays?|Thursdays?|Fridays?|Saturdays?|Sundays?|24 hours)\b|\d{1,2}:\d{2}|\d{4}-\d{2}-\d{2}/i;
+
+function stripCitations(text: string): string {
+  return text
+    .split('\n')
+    .filter(line => !/^\[\^[\w-]+\]:\s/.test(line.trim()))
+    .map(line => line.replace(/\[\^[\w-]+\]/g, ''))
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+function scheduleFacts(page: WikiPage): string[] {
+  const lines = page.body.split('\n');
+  const start = lines.findIndex(line => line.trim() === '## Practical');
+  if (start < 0) return [];
+  const out: string[] = [];
+  for (const raw of lines.slice(start + 1)) {
+    const line = raw.trim();
+    if (/^#{1,6}\s/.test(line)) break;
+    if (!line.startsWith('- ')) continue;
+    const fact = line.slice(2).replace(/\[\^[\w-]+\]/g, '').trim();
+    if (!ACCESS_LINE.test(fact) && SCHEDULE_FACT.test(fact)) out.push(fact);
+  }
+  return out;
+}
+
+export function surfacedPlaceIds(root: WikiPage, library: ReadonlyMap<string, WikiPage>): string[] {
+  if (root.type !== 'city' && root.type !== 'area') return [];
+  const prefix = `${root.id.split('/')[0]}/`;
+  const seen = new Set<string>();
+  return root.links.filter(id => {
+    if (seen.has(id) || !id.startsWith(prefix)) return false;
+    seen.add(id);
+    return library.get(id)?.type === 'place';
+  });
+}
+
+export function readerText(page: WikiPage, library: ReadonlyMap<string, WikiPage>): string {
+  const base = `# ${page.title} (${page.names.zh} / ${page.names.ja})\n${stripCitations(page.body)}`;
+  const summaries = surfacedPlaceIds(page, library).flatMap(id => {
+    const place = library.get(id)!;
+    const facts = scheduleFacts(place);
+    return facts.length ? [`- [[${place.id}]] (${place.title}): ${facts.join(' ')}`] : [];
+  });
+  return summaries.length ? `${base}\n\n## Linked sights: schedules and closures\n${summaries.join('\n')}` : base;
+}

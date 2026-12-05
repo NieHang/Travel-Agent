@@ -23,6 +23,5 @@ COPY --from=build /app/services/chat/dist ./dist
 COPY services/chat/config/ ./config/
 COPY services/chat/workspace/ ./workspace/
 COPY services/chat/knowledge/wiki/ ./knowledge/wiki/
-COPY services/chat/skills/ ./skills/
 EXPOSE 4001
 CMD ["bun", "run", "dist/main.js"]

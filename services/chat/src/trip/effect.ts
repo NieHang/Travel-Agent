@@ -4,7 +4,7 @@ import type { ResultGroup, StatusPhase } from '@autix/contracts';
 import type { Effect, EditTarget } from './commands.js';
 import { copy } from './copy.js';
 import { STAY_LINE, type Draft, stripStaysLine, dayText, mergeStays, overviewLine, parseDraft, settledDraft, splice, type PlanDay } from './itinerary.js';
-import { assignLodging, type Lodging } from './lodging.js';
+import { allowedStayRefs, assignLodging, recordHotelSearch, syncLodgingRefs, type Lodging } from './lodging.js';
 import type { TripLlm } from './llm.js';
 import { groundResults } from './results.js';
 import type { TripState } from './state.js';
@@ -70,12 +70,11 @@ export async function* runEffect(
         next.toolResults = event.results.slice(-MAX_STORED_RESULTS);
         break;
       case 'show_results': {
-        const sources = drafting && event.input.panel === 'hotels' ? new Map<string, string>() : undefined;
+        const trackHotels = effect.type !== 'answer' && event.input.panel === 'hotels';
+        const sources = trackHotels ? new Map<string, string>() : undefined;
         const group = groundResults(event.input, event.results, sources);
         observe?.({ type: 'grounding', kept: group.items.length, dropped: event.input.items.length - group.items.length });
-        if (drafting && sources) drafting.mergeHotels(group, sources);
-        else if (effect.type !== 'answer' && group.panel === 'hotels')
-          next.stays = mergeStays(next.stays, group, new Set(next.days.flatMap((d) => d.stayRef ?? [])));
+        if (trackHotels && sources) mergeHotelGroup(next, group, sources, event.results);
         else if (group.items.length) next.results.push(group);
         break;
       }
@@ -91,7 +90,14 @@ export async function* runEffect(
     yield { type: 'status', phase: 'organizing' };
     Object.assign(next, await drafting.finish(text));
     const c = copy(next.locale);
-    const summary = [next.lodging && c.staysLine(next.lodging), overviewLine(next.preamble)].filter(Boolean).join('\n\n');
+    const summary = [
+      next.lodging && c.staysLine(next.lodging, {
+        departureDate: next.requirements.departureDate,
+        returnDate: next.requirements.returnDate,
+        days: next.days,
+      }),
+      overviewLine(next.preamble),
+    ].filter(Boolean).join('\n\n');
     return c.draftReady(summary);
   }
   if (effect.type === 'answer') return text || null;
@@ -126,8 +132,24 @@ function extraction<T>(cache: Map<string, Extraction<T>>, key: string, start: ()
   return entry;
 }
 
+function mergeHotelGroup(
+  state: TripState,
+  group: ResultGroup,
+  sources: ReadonlyMap<string, string>,
+  results: readonly { callId: string; args: unknown }[],
+) {
+  const added = new Map<string, string>();
+  const merged = mergeStays(
+    state.stays,
+    group,
+    new Set(state.days.flatMap((d) => d.stayRef ?? [])),
+    (cardRef, stayRef) => added.set(cardRef, stayRef),
+  );
+  state.stays = merged;
+  state.lodging = syncLodgingRefs(state.lodging, merged, added, sources, results);
+}
+
 class Drafting {
-  private readonly checkInBySource = new Map<string, string>();
   private readonly briefs = new Map<string, Extraction<Brief>>();
   private readonly stops = new Map<string, Extraction<PlanDay['stops']>>();
   private lines = '';
@@ -139,30 +161,8 @@ class Drafting {
 
   constructor(private readonly llm: TripLlm, private readonly state: TripState, private readonly signal: AbortSignal) {}
 
-  recordSearch({ plan, checkIn, callId }: Extract<LoopEvent, { type: 'lodging' }>) {
-    this.checkInBySource.set(callId, checkIn);
-    const previous = this.state.lodging;
-    this.state.lodging = plan.map(stay => ({
-      ...stay, refs: previous?.find(s => s.checkIn === stay.checkIn)?.refs ?? [],
-    }));
-  }
-
-  mergeHotels(group: ResultGroup, sources: Map<string, string>) {
-    const { lodging, stays, days } = this.state;
-    const refs = new Map(lodging?.map(stay => [stay.checkIn, new Set(stay.refs)]));
-    const merged = mergeStays(stays, group, new Set(days.flatMap(d => d.stayRef ?? [])), (cardRef, stayRef) => {
-      const source = sources.get(cardRef);
-      const date = source && this.checkInBySource.get(source);
-      if (date) refs.get(date)?.add(stayRef);
-    });
-    this.state.stays = merged;
-    if (lodging) {
-      // mergeStays can evict older cards at its size limit.
-      const kept = new Set(merged.items.map(item => item.ref));
-      this.state.lodging = lodging.map(stay => ({
-        ...stay, refs: [...refs.get(stay.checkIn)!].filter(ref => kept.has(ref)),
-      }));
-    }
+  recordSearch({ args }: Extract<LoopEvent, { type: 'lodging' }>) {
+    this.state.lodging = recordHotelSearch(this.state.lodging, args) ?? this.state.lodging;
   }
 
   private assignDays(days: Draft['days']): Draft['days'] {
@@ -256,6 +256,13 @@ class Edits {
     if (!stay) return `Hotel ${hotelId} is not among the hotels you showed. Show it with show_results first.`;
     const outside = days.filter((d) => !this.target.nights.includes(d - 1));
     if (outside.length) return `The nights after day ${outside.join(', ')} are not part of this edit. Only change the nights after day ${listed(this.target.nights)}.`;
+    const mismatched = days.filter((d) => {
+      const allowed = allowedStayRefs(this.state.lodging, this.state.requirements.departureDate, d - 1);
+      return allowed !== null && !allowed.has(stay.ref);
+    });
+    if (mismatched.length) {
+      return `Hotel ${hotelId} does not cover the nights after day ${mismatched.join(', ')}. Match each hotel to the nights of the city search it came from.`;
+    }
     for (const d of days) this.nights.set(d - 1, stay.ref);
     return 'ok';
   }

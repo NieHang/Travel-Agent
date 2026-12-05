@@ -25,8 +25,7 @@ export async function run(args: string[]): Promise<void> {
   const { llm } = loadLangChainConfig();
   const sha = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim();
   const dirty = Boolean(execFileSync('git', ['status', '--porcelain'], { encoding: 'utf8' }).trim());
-  const skills = suite === 'itinerary' ? (await import('../src/skills/registry.js')).loadSkills() : [];
-  const prompt = suite === 'classify' ? CLASSIFY_PROMPT : suite === 'itinerary' ? await (await import('./itinerary-runner.js')).itineraryPromptHashInput(skills) : extractStopsPrompt('en');
+  const prompt = suite === 'classify' ? CLASSIFY_PROMPT : suite === 'itinerary' ? await (await import('./itinerary-runner.js')).itineraryPromptHashInput() : extractStopsPrompt('en');
   const itinerary = suite === 'itinerary' ? await (await import('./itinerary-runner.js')).itineraryContext(values['google-details'], values['defer-geography']) : null;
   const metadata = {
     model: llm.model, temperature: llm.temperature, thinking: llm.thinking ?? null, maxTokens: llm.maxTokens ?? null,
@@ -56,7 +55,7 @@ export async function run(args: string[]): Promise<void> {
           const item = entries.get(input)!;
           const callbacks = [new CallbackHandler()];
           const replay = itinerary ? await itinerary.replay(item.id, callbacks) : undefined;
-          const output = await executeItem(item, new ModelTripLlm(replay?.mcp, skills, { callbacks, today: item.today }), replay?.grade);
+          const output = await executeItem(item, new ModelTripLlm(replay?.mcp, { callbacks, today: item.today }), replay?.grade);
           if (replay) output.scores.push({ name: 'replay_miss', value: replay.mcp.misses.length });
           completed.set(input, output);
           if (output.error?.startsWith('402 ')) providerError = new Error('Model provider has insufficient balance; restore it before retrying evals');

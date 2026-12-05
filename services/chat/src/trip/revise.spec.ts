@@ -30,11 +30,10 @@ const call = (id: string, name: string, args: unknown) =>
 const hotel = (hotelId: number, name: string, price: string) => ({
   hotelId, name, lowestPrice: price, hotelAmenities: [], tags: [], imageUrl: null,
 });
-// The draft's search found a cheaper hotel (Kyoto Budget Inn) that the draft did not show.
 const draftSearch = {
   callId: 't1',
   tool: 'searchHotels',
-  args: { cityName: 'Kyoto' },
+  args: { place: 'Kyoto', checkInParam: { checkInDate: '2026-11-22', stayNights: 3 } },
   content: JSON.stringify({ hotels: [hotel(1549991, 'hotel MONday Kyoto Marutamachi', '1093.33 CNY'), hotel(777, 'Kyoto Budget Inn', '420 CNY')] }),
   isError: false,
 };
@@ -58,6 +57,8 @@ describe('revise: a cheaper hotel from an earlier turn', () => {
       [new AIMessageChunk({ content: 'You now stay at Kyoto Budget Inn.' })],
     ];
     const state = drafted();
+    state.requirements = { destination: 'Kyoto', departureDate: '2026-11-22', returnDate: '2026-11-25' };
+    state.lodging = [{ city: 'Kyoto', checkIn: '2026-11-22', nights: 3, refs: ['h1'] }];
     const events = runEffect(new ModelTripLlm(), { type: 'revise', target: { days: [], nights: [0, 1, 2] } }, { text: 'Can we stay somewhere cheaper?', state, history: [] }, new AbortController().signal);
     for (let step = await events.next(); !step.done; step = await events.next());
 
@@ -65,6 +66,7 @@ describe('revise: a cheaper hotel from an earlier turn', () => {
     expect(useStayReply.content).toBe('ok');
     const inn = state.stays?.items.find((h) => h.id === '777');
     expect(inn?.price).toEqual({ amount: 420, currency: 'CNY' });
+    expect(state.lodging?.[0]?.refs).toContain(inn?.ref);
     expect(state.days.map((d) => d.stayRef)).toEqual([inn?.ref, inn?.ref, inn?.ref, null]);
   });
 });

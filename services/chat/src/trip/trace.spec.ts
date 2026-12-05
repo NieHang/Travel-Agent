@@ -95,6 +95,8 @@ describe('lookupSubject', () => {
   it('localizes hotel lookups and derives the checkout date across year boundaries', () => {
     expect(lookupSubject('mcp_rollingGo_searchHotels', args, 'zh')).toBe('大阪酒店 · 12/31–01/02');
     expect(lookupSubject('mcp_rollingGo_searchHotels', { ...args, place: 'Osaka' }, 'en')).toBe('Hotels in Osaka · 12/31–01/02');
+    expect(lookupSubject('mcp_rollingGo_searchHotels', args, 'en')).toBe('Hotels in Osaka · 12/31–01/02');
+    expect(lookupSubject('mcp_rollingGo_searchHotels', { ...args, place: 'Ueno Station' }, 'en')).toBe('Hotels in Ueno Station · 12/31–01/02');
   });
 
   it('uses useful generic arguments and returns null when none are available', () => {

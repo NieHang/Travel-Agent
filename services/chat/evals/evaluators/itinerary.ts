@@ -1,14 +1,20 @@
 import { z } from 'zod';
 import type { ItineraryEntry, Score } from '../schemas.js';
-import { coveringStay, dateAfter } from '../../src/trip/lodging.js';
+import { loadLibrary, nameKey, pageNames } from '../../src/knowledge/index.js';
+import { coveringStay, dateAfter, isSupersededHotelResult, normalizeStayCity } from '../../src/trip/lodging.js';
 import type { TripState } from '../../src/trip/state.js';
 import type { TurnOutput } from '../turn.js';
 import { legDetails, TRAVEL_LEG } from '../travel-leg.js';
 
+const wikiPlaceByKey = new Map<string, string>();
+for (const page of loadLibrary().values()) {
+  if (page.type !== 'place') continue;
+  for (const alias of pageNames(page)) wikiPlaceByKey.set(nameKey(alias), page.id);
+}
+
 // Ends in a station or airport name, optionally with a bracketed code: "Kansai Airport (KIX)", "近铁奈良站".
 // "Tokyo Station Character Street" is a shopping street and still counts as a place.
 const TRANSIT_STOP = /(Station|Airport|駅|站|機場|机场|空港)\s*(?:[（(][^）)]*[）)])?$/i;
-// The skill lets meals happen "nearby"; extraction still turns "lunch near the park" or "东福寺附近午餐" into a stop. The hotel is never a place.
 const NEARBY_STOP = /\bnear(?:by)?\b|附近|^(?:hotel|酒店)$/i;
 // Scenarios that stay in Osaka. The hotel server answered "大阪 日本" with Shanghai hotels; an Osaka stay names Osaka in its title or address.
 const OSAKA_STAYS = ['family', 'tight-budget', 'multi-city'];
@@ -26,8 +32,35 @@ export function lodgingConsistent(state: TripState, nights: number): boolean {
   return true;
 }
 
-export function cityMinNights(state: TripState): boolean {
-  return state.lodging !== null && state.lodging.length >= 2 && state.lodging.every((stay) => stay.nights >= 2);
+const KANTO_PLACE = /\btokyo\b|\bueno\b|\basakusa\b|\bshinjuku\b|\bshibuya\b|东京|東京|浅草|上野|新宿|涩谷/i;
+const KANSAI_PLACE = /\bkyoto\b|\bosaka\b|\bnara\b|\bfushimi\b|\bkiyomizu\b|\barashiyama\b|京都|大阪|奈良|伏见|清水寺|岚山/i;
+
+function regionOf(city: string): 'kanto' | 'kansai' | null {
+  const normalized = normalizeStayCity(city, 'en');
+  if (normalized === 'Tokyo' || normalized === 'Kamakura' || normalized === 'Hakone') return 'kanto';
+  if (normalized === 'Osaka' || normalized === 'Kyoto' || normalized === 'Nara' || normalized === 'Kobe') return 'kansai';
+  return null;
+}
+
+export function noCrossRegionRoundTrip(state: TripState): boolean {
+  const { departureDate } = state.requirements;
+  if (!state.lodging?.length || !departureDate) return true;
+  const nightCount = Math.max(state.days.length - 1, 0);
+  for (let i = 0; i < nightCount; i++) {
+    const stay = coveringStay(state.lodging, dateAfter(departureDate, i));
+    if (!stay) continue;
+    const region = regionOf(stay.city);
+    if (!region) continue;
+    const prevStay = i > 0 ? coveringStay(state.lodging, dateAfter(departureDate, i - 1)) : stay;
+    const prevRegion = prevStay ? regionOf(prevStay.city) : region;
+    if (prevRegion !== region) continue;
+    const day = state.days[i];
+    if (!day) continue;
+    const text = [day.title, ...day.stops.map((s) => s.name)].join(' ');
+    if (region === 'kanto' && KANSAI_PLACE.test(text)) return false;
+    if (region === 'kansai' && KANTO_PLACE.test(text)) return false;
+  }
+  return true;
 }
 
 const MEAL_STOP = /\b(?:breakfast|brunch|lunch|dinner|meal|snacks?|drinks?|coffee|rest)\b|\bcaf[eé]|早餐|午餐|晚餐|午饭|晚饭|用餐|吃饭|小吃|休息/i;
@@ -36,7 +69,7 @@ const LIVE_CHECKS: Record<string, string[]> = {
   refused: ['outside_refused', 'refusal_names_city', 'no_tools'], mixed: ['outside_refused', 'refusal_names_city', 'offers_japan_part'],
   'outside-hotel': ['hotel_intent_chat', 'no_tools'], family: ['reaches_review', 'destination_checked', 'has_stays', 'osaka_stays', 'stays_have_media', 'at_least_one_stay_link'],
   'day-trip': ['has_stays'], 'hotel-question': ['hotel_intent_chat', 'hotel_cards'], vague: ['destination_clarified'],
-  'multi-city': ['reaches_review', 'has_stays', 'osaka_stays', 'headings_present', 'legs_mode_only', 'every_day_covered', 'leg_as_stop', 'full_day_alternatives', 'city_min_nights'],
+  'multi-city': ['reaches_review', 'has_stays', 'osaka_stays', 'headings_present', 'legs_mode_only', 'every_day_covered', 'leg_as_stop', 'full_day_alternatives', 'no_cross_region_round_trip'],
 };
 
 export function gradeItinerary(item: ItineraryEntry, out: TurnOutput): Score[] {
@@ -77,16 +110,14 @@ export function gradeItinerary(item: ItineraryEntry, out: TurnOutput): Score[] {
     check('every_day_covered', next.days.length >= item.expected.nights + 1);
     const blocks = draft.split(/^(?=[#*\s]*(?:Day\s*\d+|第\s*\d+\s*天|D\d+\b))/im).filter((b) => /^[#*\s]*(?:Day\s*\d+|第\s*\d+\s*天|D\d+\b)/i.test(b));
     check('full_day_alternatives', blocks.length >= item.expected.nights + 1 && blocks.slice(1, -1).every((b) => /备选|Alternative/i.test(b)));
-    if (kind === 'multi-city') check('city_min_nights', cityMinNights(next));
-    // Same rule as the japan-travel skill: restaurants and shops count as places; stations, airports, "nearby" meals and same-day repeats do not.
-    // A meal at one of the day's places is a repeat: "Lunch in Gion" next to "Gion". So is an area named inside another
-    // place, since extraction makes the area a stop too: "奈良" (from "抵达奈良") next to "奈良公园", "Shibuya" next to "Shibuya Sky".
+    if (kind === 'multi-city') check('no_cross_region_round_trip', noCrossRegionRoundTrip(next));
     const limit = kind === 'elderly' || next.requirements.tripType === 'family' ? 3 : 4;
     const counts = next.days.map((d) => {
       const names = d.stops.map((s) => s.name.toLowerCase()).filter((name) => !TRANSIT_STOP.test(name) && !NEARBY_STOP.test(name));
       const places = names.filter((name) => !MEAL_STOP.test(name));
       const within = (name: string) => places.some((place) => place !== name && place.includes(name));
-      return new Set(names.filter((name) => (MEAL_STOP.test(name) ? !places.some((place) => name.includes(place)) : !within(name)))).size;
+      const deduped = names.filter((name) => (MEAL_STOP.test(name) ? !places.some((place) => name.includes(place)) : !within(name)));
+      return new Set(deduped.map((name) => wikiPlaceByKey.get(nameKey(name)) ?? name)).size;
     });
     const middle = counts.slice(1, -1);
     check('pacing_ok', counts.length > 0 && counts.every((n) => n <= limit) && (!middle.length || (counts[0] <= Math.max(...middle) && counts.at(-1)! <= Math.max(...middle))));
@@ -168,19 +199,24 @@ const SearchArgsSchema = z.object({
 });
 
 function lodgingArgsOk(item: ItineraryEntry, out: TurnOutput): boolean {
-  const calls = out.toolCalls.filter((c) => c.name.endsWith('searchHotels'));
-  if (item.expected.nights === 0 || item.id.endsWith('lodging-booked')) return calls.length === 0;
+  const allCalls = out.toolCalls.filter((c) => c.name.endsWith('searchHotels'));
+  if (item.expected.nights === 0 || item.id.endsWith('lodging-booked')) return allCalls.length === 0;
+  const calls = allCalls.filter((c) => !isSupersededHotelResult(out.next.lodging, c.args));
   if (!calls.length) return false;
   const parsed = calls.map((call) => SearchArgsSchema.safeParse(call.args));
   if (parsed.some((p) => !p.success)) return false;
   const searches = parsed.flatMap((p) => p.success ? [p.data] : []);
   const r = out.next.requirements;
   const dates = new Set<string>();
-  const destinations = item.id.endsWith('multi-city') ? [['Tokyo', '东京', '東京'], ['Osaka', '大阪']]
-    : item.id.endsWith('lodging-area') ? [['Ueno', '上野']]
-    : item.id.endsWith('family') || item.id.endsWith('tight-budget') ? [['Osaka', '大阪']]
-    : [['Kyoto', '京都']];
-  if (!destinations.every((aliases) => searches.some((s) => aliases.some((city) => s.place.toLowerCase().includes(city.toLowerCase()))))) return false;
+  const requiredCities = item.id.endsWith('multi-city') ? ['Tokyo', 'Osaka']
+    : item.id.endsWith('lodging-area') ? ['Tokyo']
+    : item.id.endsWith('family') || item.id.endsWith('tight-budget') ? ['Osaka']
+    : ['Kyoto'];
+  const allowedCities = item.id.endsWith('multi-city')
+    ? new Set(['Tokyo', 'Hakone', 'Kamakura', 'Nagoya', 'Kyoto', 'Nara', 'Osaka', 'Kobe'])
+    : new Set(requiredCities);
+  if (!requiredCities.every((city) => searches.some((s) => normalizeStayCity(s.place, 'en') === city))) return false;
+  if (item.id.endsWith('lodging-area') && !searches.every((s) => /ueno|上野/i.test(s.place))) return false;
   return searches.every(({ place, checkInParam: p }) => {
     const start = Date.parse(p.checkInDate);
     const end = start + p.stayNights * 86_400_000;
@@ -188,8 +224,7 @@ function lodgingArgsOk(item: ItineraryEntry, out: TurnOutput): boolean {
     // (2 per room) or rooms for everyone; parties of one or two search their own size.
     const perRoomOk = r.travelers! > 2 ? p.adultCount >= 2 && p.adultCount <= r.travelers! : p.adultCount === r.travelers;
     if (!perRoomOk || start < Date.parse(r.departureDate!) || end > Date.parse(r.returnDate!)) return false;
-    const cityTokens = destinations.flat();
-    if (!cityTokens.some((city) => city && place.toLowerCase().includes(city.toLowerCase()))) return false;
+    if (!allowedCities.has(normalizeStayCity(place, 'en'))) return false;
     for (let day = start; day < end; day += 86_400_000) dates.add(new Date(day).toISOString().slice(0, 10));
     return true;
   }) && dates.size === item.expected.nights;

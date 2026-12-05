@@ -128,7 +128,7 @@ function TabBody({ tab, data, draft, markPlayed, busy, onCommand, conversationId
       if (onCommand && data.stayPlan.some((segment) => segment.options.length))
         return (
           <div className="flex flex-col gap-8">
-            {data.stayPlan.map((segment) => (
+            {data.stayPlan.filter((segment) => segment.options.length > 0).map((segment) => (
               <StayChoice key={`${segment.nights.from}-${segment.nights.to}`} segment={segment} busy={busy} onCommand={onCommand} />
             ))}
           </div>

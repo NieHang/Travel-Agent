@@ -85,7 +85,7 @@
     "live_checks_pass": { "maxDrop": 0.09 },
     "hotel_intent_chat": { "maxDrop": 0.02 },
     "hotel_cards": { "maxDrop": 0.02 },
-    "city_min_nights": { "maxDrop": 0.71 },
+    "no_cross_region_round_trip": { "maxDrop": 0.02 },
     "no_tools": { "maxDrop": 0.02 },
     "outside_refused": { "maxDrop": 0.02 },
     "refusal_names_city": { "maxDrop": 0.02 },

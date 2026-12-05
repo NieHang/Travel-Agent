@@ -7,7 +7,7 @@ import {
   type ResultItem,
   type TripView,
 } from '@autix/contracts';
-import { LodgingSchema } from './lodging.js';
+import { allowedStayRefs, LodgingSchema } from './lodging.js';
 import { ToolResultSchema } from './results.js';
 import { PlanDaySchema, dayHeading, parseDraft, renderPlan, segments, type PlanDay } from './itinerary.js';
 
@@ -157,11 +157,14 @@ function tripView(s: TripState, placeImage: PlaceImage): TripView {
       stay: stays.find((h) => h.ref === d.stayRef) ?? null,
     })),
     hotels: stays.length ? stays : fromResults('hotels'),
-    stayPlan: s.preamble === null ? [] : segments(s).map((seg) => ({
-      nights: seg.nights,
-      stay: stays.find((h) => h.ref === seg.stayRef) ?? null,
-      options: stays,
-    })),
+    stayPlan: s.preamble === null ? [] : segments(s).map((seg) => {
+      const allowed = allowedStayRefs(s.lodging, r.departureDate, seg.nights.from);
+      return {
+        nights: seg.nights,
+        stay: stays.find((h) => h.ref === seg.stayRef) ?? null,
+        options: allowed === null ? stays : stays.filter((h) => allowed.has(h.ref)),
+      };
+    }),
     routes: fromResults('routes'),
     hotspots: fromResults('hotspots'),
   };

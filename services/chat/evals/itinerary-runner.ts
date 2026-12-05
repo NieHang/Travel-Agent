@@ -2,7 +2,6 @@ import { readFile, readdir } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import type { BaseCallbackHandler } from '@langchain/core/callbacks/base';
-import type { Skill } from '../src/skills/registry.js';
 import type { TurnOutput } from './turn.js';
 import { GoogleCoordinates, gradeGeography, readGeocache } from './geocoding.js';
 import { readCassette } from './replay/cassette.js';
@@ -29,8 +28,10 @@ export async function itineraryContext(rawBudget: string | undefined, defer = fa
   };
 }
 
-export async function itineraryPromptHashInput(skills: Skill[]): Promise<string> {
-  // Include all turn prompts and loaded skill bodies, rather than only extraction's prompt.
-  const llm = await readFile(new URL('../src/trip/llm.ts', import.meta.url), 'utf8');
-  return JSON.stringify({ llm, skills });
+export async function itineraryPromptHashInput(): Promise<string> {
+  const [llm, prompts] = await Promise.all([
+    readFile(new URL('../src/trip/llm.ts', import.meta.url), 'utf8'),
+    readFile(new URL('../src/trip/prompts.ts', import.meta.url), 'utf8'),
+  ]);
+  return JSON.stringify({ llm, prompts });
 }

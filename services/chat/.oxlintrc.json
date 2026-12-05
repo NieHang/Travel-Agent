@@ -52,7 +52,7 @@
       }
     },
     {
-      "files": ["src/trip/state.ts", "src/trip/commands.ts", "src/trip/view.ts", "src/trip/copy.ts", "src/trip/itinerary.ts", "src/trip/lodging.ts", "src/knowledge/dates.ts", "src/knowledge/check.ts", "src/knowledge/page.ts"],
+      "files": ["src/trip/state.ts", "src/trip/commands.ts", "src/trip/view.ts", "src/trip/copy.ts", "src/trip/itinerary.ts", "src/trip/lodging.ts", "src/trip/prompts.ts", "src/knowledge/dates.ts", "src/knowledge/check.ts", "src/knowledge/page.ts"],
       "rules": {
         "no-restricted-imports": [
           "error",

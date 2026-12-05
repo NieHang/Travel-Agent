@@ -41,8 +41,9 @@ it('scores no read when the model called other tools only, or asked only for mis
   expect(gradeWiki(output({ toolCalls: [read('kyoto/gion')] }))).toContainEqual({ name: 'wiki_read', value: 0 });
 });
 
-it('counts a place page once however often it is read', () => {
+it('counts a place page once however often it is read, and credits visited places surfaced on a read entry page', () => {
   expect(gradeWiki(output({ toolCalls: [read('osaka/kaiyukan'), read('osaka/kaiyukan', 'osaka')] }))).toContainEqual({ name: 'wiki_depth', value: 1 });
+  expect(gradeWiki(output({ toolCalls: [read('kyoto/higashiyama')] }))).toContainEqual({ name: 'wiki_depth', value: 1 });
 });
 
 it('leaves wiki_read out for a city without a wiki page and wiki_stop_share out without stops', () => {
