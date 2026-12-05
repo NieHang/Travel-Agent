@@ -4,7 +4,7 @@ import type { TripLlm } from '../src/trip/llm.js';
 import { initialState } from '../src/trip/state.js';
 import { gradeClassify } from './evaluators/classify.js';
 import { gradeExtractDays } from './evaluators/extract-days.js';
-import { parseDraft } from '../src/trip/itinerary.js';
+import { parseDraft, stripStaysLine } from '../src/trip/itinerary.js';
 import { failedItineraryScores, gradeItinerary } from './evaluators/itinerary.js';
 import { gradeWiki } from './evaluators/wiki.js';
 import { turn, type TurnOutput } from './turn.js';
@@ -46,13 +46,18 @@ async function runItem(item: Entry, llm: TripLlm, signal: AbortSignal, geography
     const output = await llm.classify({ text: item.text, state, history }, signal);
     return { id: item.id, category: item.category, output, scores: gradeClassify(output, item.expected) };
   }
-  // The app's own path: the hotel per day comes from parsing, the stops from one call per day.
   const draft = parseDraft(item.draft, item.stays);
-  const days = await Promise.all(draft.days.map(async (day) => ({ ...day, stops: await llm.extractStops(day, item.locale, signal) })));
+  const [days, brief] = await Promise.all([
+    Promise.all(draft.days.map(async (day) => ({ ...day, stops: await llm.extractStops(day, item.locale, signal) }))),
+    llm.extractBrief(stripStaysLine(draft.preamble), item.locale, signal),
+  ]);
   return {
     id: item.id, category: item.category,
-    output: days.map((day) => ({ stops: day.stops.map((stop) => stop.name), stayRef: day.stayRef })),
-    scores: gradeExtractDays(days, item.expected),
+    output: {
+      days: days.map((day) => ({ stops: day.stops.map(({ name, hours, closes, transit }) => ({ name, hours, closes, transit })), stayRef: day.stayRef })),
+      brief,
+    },
+    scores: gradeExtractDays(days, item.expected, brief),
   };
 }
 
@@ -68,7 +73,13 @@ function failedScores(item: Entry): Score[] {
       { name: 'clarify_match', value: 0 },
       ...(item.expected.revise !== undefined ? [{ name: 'revise_exact', value: 0 }] : []),
     ];
-  return ['day_count_exact', 'stop_f1', 'stay_ref_acc'].map((name) => ({ name, value: 0 }));
+  const fields = (['hours', 'closes', 'transit'] as const).filter((field) =>
+    item.expected.days.some((day) => day.stops.some((stop) => typeof stop !== 'string' && stop[field] !== undefined)),
+  );
+  return [
+    ...['day_count_exact', 'stop_f1', 'stay_ref_acc', ...fields.map((field) => `${field}_acc`)].map((name) => ({ name, value: 0 })),
+    ...(item.expected.brief ? [{ name: 'brief_tip_match', value: 0 }, { name: 'brief_todos_ok', value: 0 }] : []),
+  ];
 }
 
 export function runName(suite: Suite, sha: string, dirty: boolean, tag: string | undefined, trial: number): string {

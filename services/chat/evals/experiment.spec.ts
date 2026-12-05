@@ -79,20 +79,75 @@ it('emits zero revise_exact for failed classify entries only when expected.revis
   expect(withoutRevise.scores.some((score) => score.name === 'revise_exact')).toBe(false);
 });
 
-it('summarizes fake extraction as stop names and stays', async () => {
+it('persists structured stops, stays and brief from fake extraction', async () => {
   const extraction: ExtractDaysEntry = {
     id: 'ext-zh-01', category: 'single_city', locale: 'zh', today: '2026-10-30',
     draft: '## 杭州行程草稿\n\n**第 1 天 | 杭州市区漫步**', stays: null,
     expected: { days: [{ stops: ['杭州市区漫步'], stayRef: null }] },
   };
   const result = await executeItem(extraction, new FakeTripLlm());
-  expect(result.output).toEqual([{ stops: ['杭州市区漫步'], stayRef: null }]);
+  expect(result.output).toEqual({
+    days: [{ stops: [{ name: '杭州市区漫步', hours: null, closes: null, transit: null }], stayRef: null }],
+    brief: { tip: null, todos: [] },
+  });
   expect(result.scores).toContainEqual({ name: 'stop_f1', value: 1 });
 });
 
 it('names clean and dirty tagged trials', () => {
   expect(runName('classify', 'abc1234', false, undefined, 1)).toBe('classify@abc1234#1');
   expect(runName('extract-days', 'abc1234', true, 'test', 3)).toBe('extract-days@abc1234-dirty-test#3');
+});
+
+const extraction: ExtractDaysEntry = {
+  id: 'ext-en-fields', category: 'fields', locale: 'en', today: '2026-10-30', stays: null,
+  draft: '# Plan\nTip: Travel early\n**Stays**: Ignore this stay\n\n## Day 1 | Park\nVisit Park',
+  expected: {
+    days: [{ stops: [{ name: 'Park', hours: '9:00-17:00', closes: '17:00', transit: 'walk' }], stayRef: null }],
+    brief: { hasTip: true, minTodos: 1, maxTodos: 1, requiredKinds: ['tickets'] },
+  },
+};
+
+it('extracts stops and a stay-stripped brief concurrently and grades structured output', async () => {
+  const llm = new FakeTripLlm();
+  const stops = [{ name: 'Park', note: null, time: null, hours: '09:00-17:00', closes: '17:00', transit: 'walk' }];
+  const brief = { tip: 'Travel early', todos: [{ kind: 'tickets' as const, title: 'Book Park', note: null }] };
+  const resolvers: ((value: typeof stops) => void)[] = [];
+  vi.spyOn(llm, 'extractStops').mockImplementation(() => new Promise((resolve) => { resolvers.push(resolve); }));
+  const extractBrief = vi.spyOn(llm, 'extractBrief').mockImplementation(async () => {
+    resolvers[0](stops);
+    return brief;
+  });
+  const result = await executeItem(extraction, llm);
+  expect(extractBrief).toHaveBeenCalledWith('# Plan\nTip: Travel early', 'en', expect.any(AbortSignal));
+  expect(result.output).toEqual({ days: [{ stops: [{ name: 'Park', hours: '09:00-17:00', closes: '17:00', transit: 'walk' }], stayRef: null }], brief });
+  for (const name of ['hours_acc', 'closes_acc', 'transit_acc', 'brief_tip_match', 'brief_todos_ok']) {
+    expect(result.scores).toContainEqual({ name, value: 1 });
+  }
+});
+
+it.each(['extractStops', 'extractBrief'] as const)('zero-scores all requested accuracy metrics when %s fails', async (method) => {
+  const llm = new FakeTripLlm();
+  vi.spyOn(llm, method).mockRejectedValue(new Error('Extraction failed'));
+  const result = await executeItem(extraction, llm);
+  expect(result.output).toBeNull();
+  expect(result.error).toBe('Extraction failed');
+  expect(result.scores.slice(0, 8)).toEqual([
+    { name: 'day_count_exact', value: 0 }, { name: 'stop_f1', value: 0 }, { name: 'stay_ref_acc', value: 0 },
+    { name: 'hours_acc', value: 0 }, { name: 'closes_acc', value: 0 }, { name: 'transit_acc', value: 0 },
+    { name: 'brief_tip_match', value: 0 }, { name: 'brief_todos_ok', value: 0 },
+  ]);
+  expect(result.scores.some((score) => score.name === 'leg_as_stop')).toBe(false);
+});
+
+it('omits unrequested failed metrics while counting explicit null expectations', async () => {
+  const llm = new FakeTripLlm();
+  vi.spyOn(llm, 'extractStops').mockRejectedValue(new Error('Extraction failed'));
+  const result = await executeItem({ ...extraction, expected: { days: [{ stops: ['Legacy', { name: 'Park', hours: null }], stayRef: null }] } }, llm);
+  expect(result.scores.slice(0, 5)).toEqual([
+    { name: 'day_count_exact', value: 0 }, { name: 'stop_f1', value: 0 }, { name: 'stay_ref_acc', value: 0 },
+    { name: 'hours_acc', value: 0 }, { name: 'task_error', value: 1 },
+  ]);
+  expect(result.scores.some((score) => ['closes_acc', 'transit_acc', 'brief_tip_match', 'brief_todos_ok'].includes(score.name))).toBe(false);
 });
 
 it('keeps failed L3 assertions in the live accuracy denominator', async () => {

@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { z } from 'zod';
-import { RequirementsSchema, ResultGroupSchema } from '@autix/contracts';
+import { RequirementsSchema, ResultGroupSchema, TodoSchema } from '@autix/contracts';
 import { ClassifiedSchema } from '../src/trip/commands.js';
 import { ClarifySchema, STAGES, TripStateSchema } from '../src/trip/state.js';
 import { PlaceSchema } from '../src/trip/commands.js';
@@ -46,9 +46,39 @@ export const ClassifyEntrySchema = z.object({
 }).strict();
 export type ClassifyEntry = z.infer<typeof ClassifyEntrySchema>;
 
+const ExpectedStopSchema = z.object({
+  name: z.string().min(1),
+  hours: z.string().nullable().optional(),
+  closes: z.string().nullable().optional(),
+  transit: z.string().nullable().optional(),
+}).strict();
+
+const ExpectedBriefSchema = z.object({
+  hasTip: z.boolean(),
+  minTodos: z.number().int().nonnegative(),
+  maxTodos: z.number().int().nonnegative(),
+  requiredKinds: z.array(TodoSchema.shape.kind).optional(),
+}).strict();
+
+const ExtractDaysOutputSchema = z.object({
+  days: z.array(z.object({
+    stops: z.array(z.object({
+      name: z.string(), hours: z.string().nullable(), closes: z.string().nullable(), transit: z.string().nullable(),
+    }).strict()),
+    stayRef: z.string().nullable(),
+  }).strict()),
+  brief: z.object({ tip: z.string().nullable(), todos: z.array(TodoSchema) }).strict(),
+}).strict();
+
 export const ExtractDaysEntrySchema = z.object({
   ...common, draft: z.string().min(1), stays: ResultGroupSchema.nullable(),
-  expected: z.object({ days: z.array(z.object({ stops: z.array(z.string()), stayRef: z.string().nullable() }).strict()) }).strict(),
+  expected: z.object({
+    days: z.array(z.object({
+      stops: z.array(z.union([z.string().min(1), ExpectedStopSchema])),
+      stayRef: z.string().nullable(),
+    }).strict()),
+    brief: ExpectedBriefSchema.optional(),
+  }).strict(),
 }).strict();
 export type ExtractDaysEntry = z.infer<typeof ExtractDaysEntrySchema>;
 export const ItineraryEntrySchema = z.object({
@@ -89,7 +119,7 @@ const result = {
 const item = { id: z.string(), category: z.string(), scores: z.array(ScoreSchema), error: z.string().optional(), traceId: z.string().optional() };
 export const ResultSchema = z.discriminatedUnion('suite', [
   z.object({ ...result, suite: z.literal('classify'), items: z.array(z.object({ ...item, output: ClassifiedSchema.nullable() })) }),
-  z.object({ ...result, suite: z.literal('extract-days'), items: z.array(z.object({ ...item, output: ExtractDaysEntrySchema.shape.expected.shape.days.nullable() })) }),
+  z.object({ ...result, suite: z.literal('extract-days'), items: z.array(z.object({ ...item, output: ExtractDaysOutputSchema.nullable() })) }),
   z.object({ ...result, suite: z.literal('itinerary'), items: z.array(z.object({ ...item, output: TurnOutputSchema.nullable() })) }),
 ]);
 export type RunResult = z.infer<typeof ResultSchema>;

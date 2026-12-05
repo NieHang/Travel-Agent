@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { extractStopsPrompt, extractBriefPrompt } from '../src/trip/prompts.js';
 import type { Score } from './schemas.js';
 
 const mocks = vi.hoisted(() => ({
@@ -89,4 +91,33 @@ it('stops issuing model requests and refuses a baseline after insufficient balan
     expect(runExperiment).toHaveBeenCalledTimes(1);
     expect(mocks.writeFile).not.toHaveBeenCalled();
   } finally { classify.mockRestore(); }
+});
+
+it('persists structured extraction output and hashes both extraction prompts', async () => {
+  vi.clearAllMocks();
+  const item = { status: 'ACTIVE', input: {
+    id: 'ext-en-01', category: 'fields', today: '2026-10-30', locale: 'en',
+    draft: '## Day 1 | Park', stays: null,
+  }, expectedOutput: { days: [{ stops: [{ name: 'Park', hours: null, closes: null, transit: null }], stayRef: null }],
+    brief: { hasTip: false, minTodos: 0, maxTodos: 0 } } };
+  const runExperiment = vi.fn(async (params: {
+    task: (item: { input: unknown }) => Promise<unknown>;
+    evaluators: ((item: { input: unknown }) => Promise<Score[]>)[];
+  }) => {
+    const output = await params.task(item);
+    return { itemResults: [{ item, output, evaluations: await params.evaluators[0](item) }] };
+  });
+  mocks.get.mockResolvedValue({ items: [item], runExperiment });
+  const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+  const table = vi.spyOn(console, 'table').mockImplementation(() => {});
+  try {
+    await run(['extract-days', '--trials', '1']);
+    const [, content] = mocks.writeFile.mock.calls[0] as [URL, string];
+    const result = ResultSchema.parse(JSON.parse(content));
+    expect(result.items[0].output).toEqual({ days: [{ stops: [{ name: 'Park', hours: null, closes: null, transit: null }], stayRef: null }], brief: { tip: null, todos: [] } });
+    expect(result.items[0].scores).toContainEqual({ name: 'brief_todos_ok', value: 1 });
+    expect(result.metadata.promptHash).toBe(createHash('sha256')
+      .update(JSON.stringify({ stops: extractStopsPrompt('en'), brief: extractBriefPrompt('en') })).digest('hex').slice(0, 8));
+    expect(result.metadata.promptHash).not.toBe(createHash('sha256').update(extractStopsPrompt('en')).digest('hex').slice(0, 8));
+  } finally { log.mockRestore(); table.mockRestore(); }
 });

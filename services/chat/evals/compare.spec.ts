@@ -12,7 +12,7 @@ import type { RunResult } from './schemas.js';
 
 const run = (name: string, scores: { name: string; value: number }[], id = 'one'): RunResult => ({
   suite: 'extract-days', runName: name, metadata: {}, scores: [],
-  items: [{ id, category: 'single_city', output: [], scores }],
+  items: [{ id, category: 'single_city', output: { days: [], brief: { tip: null, todos: [] } }, scores }],
 });
 
 it('averages trials per item before metrics and reports category means, regressions and flakes', () => {
@@ -64,8 +64,8 @@ it('sizes gates at 3 standard deviations of A/A noise and never lists cost or sp
   const trial = (name: string, flaky: number, recall: number): RunResult => ({
     suite: 'extract-days', runName: name, metadata: {}, scores: [{ name: 'clarify_recall', value: recall }],
     items: [
-      { id: 'one', category: 'single_city', output: [], scores: [{ name: 'stop_f1', value: 1 }, { name: 'day_count_exact', value: 1 }] },
-      { id: 'two', category: 'single_city', output: [], scores: [{ name: 'stop_f1', value: flaky }, { name: 'day_count_exact', value: 1 }, { name: 'latency_ms', value: flaky * 100 }] },
+      { id: 'one', category: 'single_city', output: { days: [], brief: { tip: null, todos: [] } }, scores: [{ name: 'stop_f1', value: 1 }, { name: 'day_count_exact', value: 1 }] },
+      { id: 'two', category: 'single_city', output: { days: [], brief: { tip: null, todos: [] } }, scores: [{ name: 'stop_f1', value: flaky }, { name: 'day_count_exact', value: 1 }, { name: 'latency_ms', value: flaky * 100 }] },
     ],
   });
   const a = [trial('a#1', 1, 0), trial('a#2', 0, 1)];
@@ -98,7 +98,10 @@ it('reads prefix-matched results from disk and compares a fake-LLM extraction en
     await expect(readRuns(folder, 'broken')).rejects.toThrow();
     await expect(readRuns(folder, 'missing')).rejects.toThrow('No result files');
     expect(JSON.parse(await readFile(join(folder, 'extract-days@abc1234_1.json'), 'utf8')).items[0].output)
-      .toEqual([{ stops: ['杭州市区漫步'], stayRef: null }]);
+      .toEqual({
+        days: [{ stops: [{ name: '杭州市区漫步', hours: null, closes: null, transit: null }], stayRef: null }],
+        brief: { tip: null, todos: [] },
+      });
   } finally {
     await rm(folder, { recursive: true, force: true });
   }
@@ -127,4 +130,22 @@ it('the compare CLI exits 1 and names a regression, and exits 0 for identical ru
   } finally {
     await Promise.all(paths.map((path) => rm(path, { force: true })));
   }
+});
+
+it.each(['hours_acc', 'closes_acc', 'transit_acc', 'brief_tip_match', 'brief_todos_ok'])('reports %s regression, flakiness and threshold violations', (metric) => {
+  const base = [run('b#1', [{ name: metric, value: 1 }]), run('b#2', [{ name: metric, value: 1 }])];
+  const candidate = [run('c#1', [{ name: metric, value: 1 }]), run('c#2', [{ name: metric, value: 0 }])];
+  const report = compareRuns(base, candidate, { [metric]: { maxDrop: 0.02 } });
+  expect(report.regressed).toEqual(['one']);
+  expect(report.flaky).toEqual([{ run: 'candidate', id: 'one', metric, values: [1, 0] }]);
+  expect(report.violations).toEqual([`${metric} dropped by 0.5000 (max 0.02)`]);
+  expect(compareRuns(base, base, {}).regressed).toEqual([]);
+});
+
+it('ships initial gates for all structured extraction metrics', async () => {
+  const thresholds = JSON.parse(await readFile(new URL('./thresholds.json', import.meta.url), 'utf8'));
+  expect(thresholds['extract-days']).toMatchObject({
+    hours_acc: { maxDrop: 0.02 }, closes_acc: { maxDrop: 0.02 }, transit_acc: { maxDrop: 0.02 },
+    brief_tip_match: { maxDrop: 0.02 }, brief_todos_ok: { maxDrop: 0.02 },
+  });
 });

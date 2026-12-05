@@ -105,6 +105,11 @@
     "stay_ref_acc": {
       "maxDrop": 0.02
     },
+    "hours_acc": { "maxDrop": 0.02 },
+    "closes_acc": { "maxDrop": 0.02 },
+    "transit_acc": { "maxDrop": 0.02 },
+    "brief_tip_match": { "maxDrop": 0.02 },
+    "brief_todos_ok": { "maxDrop": 0.02 },
     "leg_as_stop": {
       "maxRise": 0.02
     },
