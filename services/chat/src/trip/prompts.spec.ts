@@ -12,6 +12,8 @@ describe('unified prompts contract', () => {
     expect(prompt.indexOf('read the listed city wiki entry pages with read_wiki first'))
       .toBeLessThan(prompt.indexOf('After the route and overnight cities are decided'));
     expect(prompt).toContain(HOTEL_PLACE_RULE);
+    expect(systemPrompt('answer', 'en', '2026-12-01', entries)).not.toContain('Planning rules:');
+    expect(systemPrompt('revise', 'en', '2026-12-01', entries)).toContain('Planning rules:');
   });
 
   it('removes rigid minimum-night bans, non-existent check-out arguments, and duplicate facts rules', () => {

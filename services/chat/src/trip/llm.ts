@@ -169,6 +169,11 @@ export class ModelTripLlm implements TripLlm {
     const output = await createChatModel({ operation: 'trip.extract_stops', callbacks: this.options.callbacks })
       .withStructuredOutput(StopsSchema, { name: 'day_stops', method: 'functionCalling', strict: true })
       .invoke([new SystemMessage(extractStopsPrompt(locale)), new HumanMessage(dayText(day))], { signal, runName: 'trip.extract_stops' });
-    return StopsSchema.parse(output).stops.slice(0, 20);
+    const stops = StopsSchema.parse(output).stops.slice(0, 20);
+    return stops.map((stop, i) => ({
+      ...stop,
+      // Final stop has no onward leg to a next stop on this day.
+      transit: i === stops.length - 1 ? null : (stop.transit?.trim() || null),
+    }));
   }
 }

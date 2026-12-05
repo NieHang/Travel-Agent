@@ -251,6 +251,18 @@ describe('extractStops', () => {
     expect(sent[0].text).toContain('A station is a stop only where');
     expect(sent[0].text).toContain('make each place its own stop');
   });
+
+  it('clears transit on the final stop and trims blank transit strings in code', async () => {
+    model.classify.mockReset().mockResolvedValue({
+      stops: [
+        { name: 'Museum', note: null, time: '09:30', hours: null, closes: null, transit: '  subway  ' },
+        { name: 'Market', note: null, time: '12:00', hours: null, closes: null, transit: '   ' },
+        { name: 'Shrine', note: null, time: '15:00', hours: null, closes: null, transit: 'by subway' },
+      ],
+    });
+    const stops = await new ModelTripLlm().extractStops({ title: 'Day 1', body: '' }, 'en', signal());
+    expect(stops.map((s) => s.transit)).toEqual(['subway', null, null]);
+  });
 });
 
 describe('revise', () => {
