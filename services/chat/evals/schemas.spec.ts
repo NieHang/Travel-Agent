@@ -1,4 +1,4 @@
-import { ClassifyEntrySchema, ExtractDaysEntrySchema, ItineraryEntrySchema, readDataset } from './schemas.js';
+import { ClassifyEntrySchema, ExtractDaysEntrySchema, ItineraryEntrySchema, ResultSchema, readDataset } from './schemas.js';
 
 const entry = {
   id: 'cls-en-01', category: 'partial', locale: 'en', today: '2026-10-30',
@@ -121,4 +121,57 @@ it('validates the checked-in datasets', async () => {
   expect((await readDataset('classify')).length).toBeGreaterThan(0);
   expect((await readDataset('extract-days')).length).toBeGreaterThan(0);
   expect((await readDataset('itinerary')).length).toBeGreaterThan(0);
+});
+
+const extraction = {
+  id: 'ext-01', category: 'fields', locale: 'en', today: '2026-10-30', draft: 'Day 1', stays: null,
+};
+
+it('accepts mixed legacy and structured expected stops with optional nullable fields and a brief', () => {
+  const expected = {
+    days: [{ stops: ['Park', { name: 'Temple' }, { name: 'Gate', hours: null, closes: '17:00', transit: 'walk' }], stayRef: null }],
+    brief: { hasTip: true, minTodos: 0, maxTodos: 3, requiredKinds: ['reserve', 'tickets', 'on_arrival', 'reminder', 'optional'] },
+  };
+  expect(ExtractDaysEntrySchema.parse({ ...extraction, expected }).expected).toEqual(expected);
+});
+
+it.each([
+  '', { name: '' }, { name: 'Park', hours: 9 }, { name: 'Park', closes: false },
+  { name: 'Park', transit: [] }, { name: 'Park', extra: true },
+])('rejects invalid expected stops: %j', (stop) => {
+  expect(ExtractDaysEntrySchema.safeParse({ ...extraction, expected: { days: [{ stops: [stop], stayRef: null }] } }).success).toBe(false);
+});
+
+it.each([
+  { hasTip: 'yes', minTodos: 0, maxTodos: 1 },
+  { hasTip: true, minTodos: -1, maxTodos: 1 },
+  { hasTip: true, minTodos: 0.5, maxTodos: 1 },
+  { hasTip: true, minTodos: 0, maxTodos: -1 },
+  { hasTip: true, minTodos: 0, maxTodos: 1.5 },
+  { hasTip: true, minTodos: 0 },
+  { hasTip: true, minTodos: 0, maxTodos: 1, requiredKinds: ['invented'] },
+  { hasTip: true, minTodos: 0, maxTodos: 1, extra: true },
+])('rejects invalid brief expectations: %j', (brief) => {
+  expect(ExtractDaysEntrySchema.safeParse({ ...extraction, expected: { days: [], brief } }).success).toBe(false);
+});
+
+it('validates a single strict structured result shape with contract todos', () => {
+  const output = { days: [{ stops: [{ name: 'Park', hours: null, closes: '17:00', transit: 'walk' }], stayRef: null }],
+    brief: { tip: null, todos: [{ kind: 'tickets', title: 'Book tickets', note: null }] } };
+  const result = (value: unknown) => ({ suite: 'extract-days', runName: 'test', metadata: {}, scores: [], items: [{ id: 'one', category: 'fields', scores: [], output: value }] });
+  expect(ResultSchema.parse(result(output)).items[0].output).toEqual(output);
+  expect(ResultSchema.safeParse(result(null)).success).toBe(true);
+  for (const invalid of [
+    output.days, { days: output.days }, { ...output, extra: true },
+    { ...output, days: [{ stops: ['Park'], stayRef: null }] },
+    { ...output, days: [{ stops: [{ name: 'Park' }], stayRef: null }] },
+    { ...output, days: [{ stops: [{ ...output.days[0].stops[0], extra: true }], stayRef: null }] },
+    { ...output, days: [{ ...output.days[0], extra: true }] },
+    { ...output, brief: { ...output.brief, extra: true } },
+    { ...output, brief: { tip: 3, todos: [] } },
+    { ...output, brief: { tip: null, todos: [{ kind: 'invented', title: 'Book', note: null }] } },
+    { ...output, brief: { tip: null, todos: [{ kind: 'tickets', title: '', note: null }] } },
+  ]) expect(ResultSchema.safeParse(result(invalid)).success).toBe(false);
+  expect(ExtractDaysEntrySchema.safeParse({ ...extraction, expected: { days: [], extra: true } }).success).toBe(false);
+  expect(ExtractDaysEntrySchema.safeParse({ ...extraction, expected: { days: [{ stops: [], stayRef: null, extra: true }] } }).success).toBe(false);
 });

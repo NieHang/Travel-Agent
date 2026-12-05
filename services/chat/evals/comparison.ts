@@ -28,7 +28,7 @@ export function compareRuns(base: RunResult[], candidate: RunResult[], gates: Ga
       metricMeans([...next.values()].filter((item) => item.category === category).flatMap((item) => item.scores)),
     ).map((row) => ({ category, ...row })),
   );
-  const regressionMetrics = suite === 'classify' ? ['patch_exact', 'clarify_match', 'revise_exact'] : suite === 'itinerary' ? ['live_checks_pass', 'every_night_linked', 'tool_args_ok'] : ['stop_f1'];
+  const regressionMetrics = suite === 'classify' ? ['patch_exact', 'clarify_match', 'revise_exact'] : suite === 'itinerary' ? ['live_checks_pass', 'every_night_linked', 'tool_args_ok'] : ['stop_f1', 'hours_acc', 'closes_acc', 'transit_acc', 'brief_tip_match', 'brief_todos_ok'];
   const regressed = [...baseline].filter(([id, item]) => {
     const after = next.get(id)!;
     const dropped = regressionMetrics.some((metric) => {
