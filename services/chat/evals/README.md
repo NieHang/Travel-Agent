@@ -66,7 +66,7 @@ public repo holds no recorded hotel data:
 
 | Path | What it is | On a fresh clone |
 |---|---|---|
-| `evals/cassettes/l3/` | Recorded hotel tools for the 20 L3 scenarios | `bun run eval:record-itinerary` (live model and hotel server, no Google), then curate as in P3 below |
+| `evals/cassettes/l3/` | Recorded hotel tools for the 22 L3 scenarios | `bun run eval:record-itinerary` (live model and hotel server, no Google), then curate as in P3 below |
 | `evals/cassettes/p1/` | The P1 Kyoto hotel recording | `bun run eval:replay-check --record` |
 | `evals/geocache.json` | Geocoding cache: Google place IDs, Wikidata and Nominatim results | Create it as `{"attribution":"© OpenStreetMap contributors","entries":{}}`; `eval itinerary` reads it at start. `eval:geography --fill` refills it and spends Google requests |
 | `evals/geocode-labels.json` | Labeled geocoder results from the 2026-10-30 accuracy check | Cannot be regenerated; the labels were made by hand |
@@ -134,7 +134,7 @@ stays, so hotel input and locale do not change the prompt version.
 JSONL is the source of truth. Sync upserts entries by stable id and archives
 removed items. The labels were reviewed on 2026-10-30 against the rules below, by
 Claude rather than a person; spot-check an item before trusting a regression on
-it. Classify has 144 entries (72 zh / 72 en). Extract-days has 22: two
+it. Classify has 160 entries (80 zh / 80 en, including 16 review-stage revise and route-change cases). Extract-days has 22: two
 hand-written, and 20 real drafts (local copies in `evals/drafts/`). Each entry
 carries the hotels its draft used (`stays`), so the suite needs no MCP results.
 
@@ -175,9 +175,10 @@ Extract-days stops are the places visited, one place per stop:
 
 Compare averages trials per item, then items per metric, and reports category
 means, regressions and trial variation. An item regresses when its averaged
-`patch_exact` or `clarify_match` (classify) or `stop_f1` (extract-days) drops by
+`patch_exact`, `clarify_match` or `revise_exact` (classify) or `stop_f1` (extract-days) drops by
 0.5 or more, or when a candidate trial gets the intent wrong where every base
-trial got it right. Run-level clarification scores are
+trial got it right. `revise_exact` checks structured `revise` targets and scope
+on revise turns. Run-level clarification scores are
 averaged across trials and measure clarification presence; `clarify_match` checks
 the field. A ratio with no positives is 1. Stop F1 treats normalized stop names
 as sets within each day, aligns days by position, and gives missing days 0.
@@ -211,8 +212,8 @@ pass does not add the later itinerary recording command.
 
 ## P3: whole-turn itineraries
 
-`datasets/itinerary.jsonl` has 20 scenarios. The 16 original live-check cases
-(eight per language, including Japan refusals) keep their exact messages. Four
+`datasets/itinerary.jsonl` has 22 scenarios. The 16 original live-check cases
+(eight per language, including Japan refusals) keep their exact messages. Six
 additional cases cover the remaining requirements. Labels and `must` criteria
 are authored fixtures, not human-calibrated judge scores.
 
@@ -224,6 +225,8 @@ are authored fixtures, not human-calibrated judge scores.
 | Multi-city | `l3-zh-multi-city`, `l3-en-multi-city` (Tokyo–Osaka) |
 | Specified lodging area | `l3-en-lodging-area` (Ueno Station) |
 | Lodging already booked | `l3-zh-lodging-booked` (Kyoto Station area) |
+| Partial own stay | `l3-zh-partial-own-stay` (Kyoto 2 nights booked + Osaka 2 nights searched) |
+| Explicit city-nights split | `l3-en-city-nights-split` (Tokyo 2 / Kyoto 1 / Osaka 2) |
 | Pure hotel question | `l3-zh-hotel-question`, `l3-en-hotel-question` (Kyoto Station) |
 
 `turn.ts` is shared with `scripts/test-trip-live.ts`. It runs classification,
@@ -235,7 +238,7 @@ trace ID so later geography scores attach to the same execution.
 Record MCP cassettes before syncing and running:
 
 ```sh
-bun run eval:record-itinerary                   # all 20, live model + MCP, no Google
+bun run eval:record-itinerary                   # all 22, live model + MCP, no Google
 bun run eval:record-itinerary l3-en-elderly      # replace one scenario's cassette
 bun run eval:sync itinerary
 bun run eval itinerary --trials 3 --tag base-a --concurrency 4 --defer-geography
@@ -246,7 +249,8 @@ Recording also saves local preview turns in gitignored `results/prepared/`.
 P1's exact argument normalization, fallback and miss reporting are unchanged.
 L3 uses the scenario-scoped `itinerary-hybrid-v2` profile: hotel searches omit
 free-text `originQuery` from the lookup key and canonicalize an explicit list
-of same-place aliases. An alias is listed only if it returns the same hotels
+of same-place aliases (including corridor cities Hakone, Kamakura, Nagoya, Kobe
+and Nara). An alias is listed only if it returns the same hotels
 live; v2 dropped "大阪 日本" and "大阪市 日本", which return Shanghai hotels while
 "大阪" returns Osaka ones. City, station, neighborhood and attraction searches
 remain distinct. Dates, nights, travelers, place type, price/tags, radius,
@@ -289,8 +293,8 @@ score over those 54 checks; failed tasks remain
 in its denominator. `live_checks_pass` is per original scenario, while
 `code_checks_pass` additionally includes the other applicable code checks.
 
-For multi-city scenarios, `no_cross_region_round_trip` checks that no non-move day sleeps in Kanto while visiting Kansai (e.g. a Tokyo ↔ Kyoto round-trip day trip) or vice versa, while permitting corridor sightseeing on move days.
-The `lodging_consistent` score checks the total nights and each nightly hotel ref against its covering stay on trips that request accommodation.
+For multi-city scenarios (including explicit multi-city splits), `no_cross_region_round_trip` checks that no non-move day sleeps in Kanto while visiting Kansai (e.g. a Tokyo ↔ Kyoto round-trip day trip) or vice versa, while permitting corridor sightseeing on move days.
+The `lodging_consistent`, `every_night_linked` and `tool_args_ok` scores check the searched night dates, `null` own-stay nights, explicit city-night `splits`, and each nightly hotel ref against its covering stay on trips that request accommodation.
 
 Additional checks require every overnight day to link a grounded stay, no
 lodging search for day trips/already-booked lodging, and matching lodging search
@@ -363,8 +367,9 @@ Google place ID and cached Wikidata/Nominatim candidates. It stores no Google
 name, address or coordinates. Keys include locale, stop name and hotel region
 (rounded to 0.1°) to distinguish identically named places across cities.
 Google searches use an 80 km box around the night's provider hotel. Nightless
-Nara cases use the declared Nara base; the already-booked fixture uses Kyoto
-Station. These fixed bases and hotel coordinates are not Google data.
+Nara cases use the declared Nara base; the already-booked fixture and the
+unsearched Kyoto nights of `l3-zh-partial-own-stay` use Kyoto Station. These
+fixed bases and hotel coordinates are not Google data.
 
 Each day is hotel → stops → hotel, using straight-line distances.
 `day_km_max` is the longest day's kilometers; `route_detour` is the largest ratio
@@ -1236,15 +1241,16 @@ bun run eval:judge-pack itinerary@507790f-dirty-osakastays2-a_1    # run name pl
 bun run eval:judge-import itinerary@507790f-dirty-osakastays2-a_1  # needs Langfuse running
 ```
 
-- **What is judged.** One trial per run: the 10 itinerary and 4 answer items.
+- **What is judged.** One trial per run: the 12 itinerary and 4 answer items.
   The 6 refusal and clarification items are fixed server copy and are skipped.
 - **Criteria** (`judge/rubric.ts`). Plans get `fits_party`, `realistic_days`,
   `hotel_fit`, `no_unsupported_claims`, `useful_content` and
   `language_quality`. Answers get `answers_question`, `no_unsupported_claims`
   and `language_quality`. Every item also gets its own `must` lines.
 - **Verdicts.** Each criterion is `pass`, `fail` or `na`, with a one-sentence
-  reason. The sheet shows only what the model saw and wrote (request, tool
-  calls, shown hotels, days, draft), and length earns no credit. Each hotel
+  reason. The sheet shows only what the model saw and wrote (request, lodging
+  summary, tool calls, shown hotels, days, and server-rendered draft when
+  present), and length earns no credit. Each hotel
   line adds the searched distance and tags from the raw tool result, since
   cards carry no room types and can leave out or misquote a distance. The
   model-written card summary is left out. A hotel fact must match its
@@ -1353,8 +1359,9 @@ judge on, in `results/judge/spot-checks.json`:
 - **Code check vs judge.** A judged candidate trial's items where a code check
   failed but the judge passed a criterion covering the same ground:
   `pacing_ok` against `realistic_days` and `fits_party`, `invented_hotel`
-  against `no_unsupported_claims`, and `osaka_stays` or `budget_ok` against
-  `hotel_fit`. Either the judge missed the problem or the check is too
+  against `no_unsupported_claims`, `osaka_stays`, `budget_ok` or
+  `lodging_consistent` against `hotel_fit`, and `no_cross_region_round_trip`
+  against `realistic_days`. Either the judge missed the problem or the check is too
   strict. The other way round is not queued, because the judge is meant to
   look deeper than the checks.
 - **Pairwise orders disagree.** After a pairwise import, the items where the
@@ -1430,9 +1437,9 @@ only on request errors.
   tools and the real `show_results` tool. A callback already registered on an
   MCP tool is not forwarded twice. `show_results` validates through the tool
   schema once, emits the grounding event, and still replies `shown`.
-- Generations use `trip.classify`, `trip.locate`, `trip.respond` and
-  `trip.extract_days` as run names. Every response round keeps its name,
-  including the final text-only round.
+- Generations use `trip.classify`, `trip.locate`, `trip.respond`,
+  `trip.extract_brief` and `trip.extract_stops` as run names. Every response
+  round keeps its name, including the final text-only round.
 - This deployment is Langfuse v4 in `events_only` mode. Read observations via
   `/api/public/v2/observations`, or
   `client.api.observations.getMany({ traceId, fields: 'core,basic,metadata,io' })`.

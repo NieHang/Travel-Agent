@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import type { LocalizedText, ResultItem } from '@autix/contracts';
+import { copy } from '../../src/trip/copy.js';
+import { renderPlan } from '../../src/trip/itinerary.js';
 import type { ItineraryEntry } from '../schemas.js';
 import type { TurnOutput } from '../turn.js';
 import { criteriaFor } from './rubric.js';
@@ -39,12 +41,17 @@ export function renderOutput(out: TurnOutput): string[] {
     if (!hotel) return describeCard(h);
     return [describeCard(h), ...hotel.distanceInMeters == null ? [] : [`searched distance ${hotel.distanceInMeters} m`], ...hotel.tags.length ? [`tags: ${hotel.tags.join(', ')}`] : []].join('; ');
   };
+  const lodging = out.next.lodging?.length
+    ? [`Lodging: ${copy(out.next.locale).staysLine(out.next.lodging, { departureDate: out.next.requirements.departureDate, returnDate: out.next.requirements.returnDate, days: out.next.days })}`]
+    : [];
+  const draft = renderPlan(out.next, out.next.locale) ?? out.draft;
   return [
     `Requirements: ${JSON.stringify(out.next.requirements)}`,
+    ...lodging,
     `Tool calls: ${out.toolCalls.map((c) => `${c.name} ${JSON.stringify(c.args)}`).join('; ') || 'none'}`,
     'Shown results:', ...shown.length ? shown.map(describe) : ['(none)'],
     'Days:', ...out.next.days.length ? out.next.days.map((d) => `- ${d.title}${d.stayRef ? ` (stay ${d.stayRef})` : ''}: ${d.stops.map((s) => s.name).join(', ')}`) : ['(none)'],
-    'Draft:', '````', out.draft, '````',
+    'Draft:', '````', draft, '````',
   ];
 }
 
