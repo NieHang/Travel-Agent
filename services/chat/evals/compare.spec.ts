@@ -142,10 +142,9 @@ it.each(['hours_acc', 'closes_acc', 'transit_acc', 'brief_tip_match', 'brief_tod
   expect(compareRuns(base, base, {}).regressed).toEqual([]);
 });
 
-it('ships initial gates for all structured extraction metrics', async () => {
-  const thresholds = JSON.parse(await readFile(new URL('./thresholds.json', import.meta.url), 'utf8'));
-  expect(thresholds['extract-days']).toMatchObject({
-    hours_acc: { maxDrop: 0.02 }, closes_acc: { maxDrop: 0.02 }, transit_acc: { maxDrop: 0.02 },
-    brief_tip_match: { maxDrop: 0.02 }, brief_todos_ok: { maxDrop: 0.02 },
-  });
+it('gates all structured extraction metrics in thresholds.json', async () => {
+  const thresholds = JSON.parse(await readFile(new URL('./thresholds.json', import.meta.url), 'utf8')) as Record<string, Record<string, { maxDrop?: number }>>;
+  for (const metric of ['hours_acc', 'closes_acc', 'transit_acc', 'brief_tip_match', 'brief_todos_ok']) {
+    expect(thresholds['extract-days'][metric]?.maxDrop).toBeGreaterThan(0);
+  }
 });

@@ -110,7 +110,7 @@ baseline" sentences below are history. The result files are local only (see
 |---|---|---|---|
 | `classify` | `classify@496d2e5-dirty-base-a` | `-base-b` | 2026-12-04; 160 items (incl. 16 review-stage), prompt hash `dcd61081` |
 | `itinerary` | `itinerary@496d2e5-dirty-base2-a` | `-base2-b` | 2026-12-04; 22 scenarios, cassette hash `c31050281d0a`, prompt hash `f69b3dd3` |
-| `extract-days` | none | | Still not rebuilt (P2 follow-up). Run an A/A pair before the next extraction change. |
+| `extract-days` | `extract-days@4b2e7c6-dirty-base-a` | `-base-b` | 2026-12-05; 16 items (12 real new-arch drafts + 4 edge cases), prompt hash `74d12e4c` |
 
 From `services/chat` (sync and eval use Langfuse; eval also calls the live model):
 
@@ -134,8 +134,7 @@ stays, so hotel input and locale do not change the prompt version.
 JSONL is the source of truth. Sync upserts entries by stable id and archives
 removed items. The labels were reviewed on 2026-10-30 against the rules below, by
 Claude rather than a person; spot-check an item before trusting a regression on
-it. Classify has 160 entries (80 zh / 80 en, including 16 review-stage revise and route-change cases). Extract-days has 22: two
-hand-written, and 20 real drafts (local copies in `evals/drafts/`). Each entry
+it. Classify has 160 entries (80 zh / 80 en, including 16 review-stage revise and route-change cases). Extract-days has 16 entries (8 zh / 8 en): 12 audited new-architecture drafts plus 4 edge-case drafts testing `hours`, `closes`, `transit`, `stayRef`, and `extractBrief` (`tip` and `todos`). Each entry
 carries the hotels its draft used (`stays`), so the suite needs no MCP results.
 
 Classify labels:
@@ -1269,6 +1268,25 @@ Existing looser gates stay unchanged.
 **Google.** 47 Text Search Essentials (IDs Only, `places.id`) requests for 47
 uncached stops (0 retries), and 72 Place Details Essentials (`location` only)
 requests.
+
+### Extract-days structured fields and brief baseline (2026-12-05)
+
+Replaced the 22 obsolete 2026-10-30 drafts in `datasets/extract-days.jsonl` with
+16 hand-audited entries (8 zh / 8 en: 12 real route-first drafts plus 4 edge
+cases), upgraded `evaluators/extract-days.ts` and `experiment.ts` to grade
+`hours_acc`, `closes_acc`, `transit_acc`, `brief_tip_match`, and `brief_todos_ok`
+(mirroring `Drafting.finish` by running `extractStops` and `extractBrief` in
+parallel), and fixed `hasInventedHotel` false positives on self-booked and
+departure placeholders (`已自行预订`, `无（返程）`, `None (departure)`).
+
+**Extract-days (`extract-days@4b2e7c6-dirty-base-a` / `-base-b`, prompt hash `74d12e4c`).**
+All 96 item-trials completed with `task_error=0`: `day_count_exact` 1.0000 /
+1.0000, `stop_f1` 0.9580 / 0.9555, `stay_ref_acc` 1.0000 / 1.0000, `leg_as_stop`
+0 / 0, `hours_acc` 0.9620 / 0.9586, `closes_acc` 0.9698 / 0.9664, `transit_acc`
+0.7136 / 0.6928, `brief_tip_match` 1.0000 / 1.0000, `brief_todos_ok` 1.0000 /
+1.0000. `transit_acc` surfaced real extraction variance on incoming vs onward
+legs and final-stop `transit: null`; its gate is calibrated to 0.07 via
+`eval:noise`, while all other `extract-days` quality gates stay at 0.02.
 
 ## P4: subjective quality, judged by Claude
 
