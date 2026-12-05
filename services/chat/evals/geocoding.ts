@@ -43,9 +43,9 @@ export function geographyDays(out: TurnOutput, cassette: Cassette, scenarioId = 
     const ref = day.stayRef ?? out.next.days.slice(0, index).findLast((d) => d.stayRef)?.stayRef;
     const stay = out.next.stays?.items.find((h) => h.ref === ref);
     const found = hotels.find((h) => h.id === stay?.id || h.name === stay?.title.original);
-    // Fixed non-Google bases for the two cases intentionally having no hotel result.
+    // Fixed non-Google bases for cases with intentional no-hotel or own-stay nights.
     const noHotelBase = scenarioId.endsWith('day-trip') ? { lat: 34.6851, lon: 135.8048 }
-      : scenarioId.endsWith('lodging-booked') ? { lat: 34.9858, lon: 135.7588 } : undefined;
+      : scenarioId.endsWith('lodging-booked') || scenarioId.endsWith('partial-own-stay') ? { lat: 34.9858, lon: 135.7588 } : undefined;
     const anchor = found?.point ?? noHotelBase;
     if (!anchor) return { anchor: null, targets: [] };
     return { anchor, targets: day.stops.map((stop) => ({ name: stop.name, locale: out.next.locale, anchor })) };

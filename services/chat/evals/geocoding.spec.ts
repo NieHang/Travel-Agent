@@ -1,4 +1,4 @@
-import { GoogleCoordinates, fillGeocache, gradeGeography, type Geocache } from './geocoding.js';
+import { GoogleCoordinates, fillGeocache, geographyDays, gradeGeography, type Geocache } from './geocoding.js';
 import { FakeTripLlm } from '../src/trip/fake-llm.js';
 import { initialState } from '../src/trip/state.js';
 import { turn } from './turn.js';
@@ -148,4 +148,35 @@ it('fills with IDs-only search, caches existence results, and never persists ext
   expect(vi.mocked(writeFile).mock.calls.at(-1)?.[1]).toContain('google-place');
   await fillGeocache(cache, [{ name: 'Kyoto Tower', locale: 'en', anchor: { lat: 35, lon: 135 } }], 0);
   expect(fetch).toHaveBeenCalledTimes(3);
+});
+
+it('anchors own-stay Kyoto nights at Kyoto Station and Osaka nights at the Osaka hotel for partial-own-stay', async () => {
+  const out = await turn(new FakeTripLlm(), initialState(0, 'zh'), 'Hello');
+  out.effect = 'itinerary';
+  out.next.stays = {
+    panel: 'hotels',
+    items: [{
+      ref: 'h1', id: 'osaka-1', title: { original: '大阪难波酒店', translation: null },
+      address: null, price: null, rating: null, url: null, image: null, details: [], amenities: [], summary: null,
+    }],
+  };
+  const stop = (name: string) => ({ name, note: null, time: null, hours: null, closes: null, transit: null });
+  out.next.days = [
+    { title: '第 1 天', body: '', stayRef: null, stops: [stop('清水寺')] },
+    { title: '第 2 天', body: '', stayRef: null, stops: [stop('伏见稻荷大社')] },
+    { title: '第 3 天', body: '', stayRef: 'h1', stops: [stop('大阪城')] },
+    { title: '第 4 天', body: '', stayRef: 'h1', stops: [stop('道顿堀')] },
+    { title: '第 5 天', body: '', stayRef: null, stops: [stop('关西机场')] },
+  ];
+  const osakaPoint = { lat: 34.6687, lon: 135.5013 };
+  const kyotoStation = { lat: 34.9858, lon: 135.7588 };
+  const cassette = {
+    tools: [],
+    calls: [{
+      tool: 'mcp_rollingGo_searchHotels', args: {},
+      result: { content: JSON.stringify({ hotels: [{ hotelId: 'osaka-1', name: '大阪难波酒店', latitude: osakaPoint.lat, longitude: osakaPoint.lon }] }), isError: false },
+    }],
+  };
+  const days = geographyDays(out, cassette, 'l3-zh-partial-own-stay');
+  expect(days.map((d) => d.anchor)).toEqual([kyotoStation, kyotoStation, osakaPoint, osakaPoint, osakaPoint]);
 });
