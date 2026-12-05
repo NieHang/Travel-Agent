@@ -66,6 +66,7 @@ function failedScores(item: Entry): Score[] {
       { name: 'patch_exact', value: 0 },
       ...Object.keys(item.expected.patch).map((key) => ({ name: `patch_field_${key}`, value: 0 })),
       { name: 'clarify_match', value: 0 },
+      ...(item.expected.revise !== undefined ? [{ name: 'revise_exact', value: 0 }] : []),
     ];
   return ['day_count_exact', 'stop_f1', 'stay_ref_acc'].map((name) => ({ name, value: 0 }));
 }

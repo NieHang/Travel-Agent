@@ -12,6 +12,7 @@ export function gradeClassify(actual: Classified, expected: ClassifyEntry['expec
     })),
     { name: 'patch_hallucination', value: nullFields.length ? nullFields.filter((key) => actual.patch[key] !== null).length / nullFields.length : 0 },
     { name: 'clarify_match', value: Number((actual.clarify?.field ?? null) === expected.clarifyField) },
+    ...(expected.revise !== undefined ? [{ name: 'revise_exact', value: Number(sameRevise(actual.revise, expected.revise)) }] : []),
   ];
 }
 
@@ -19,8 +20,21 @@ export function gradeClassify(actual: Classified, expected: ClassifyEntry['expec
 function sameValue(key: keyof Classified['patch'], actual: unknown, expected: unknown): boolean {
   if (key !== 'destination' && key !== 'preferences') return actual === expected;
   if (typeof actual !== 'string' || typeof expected !== 'string') return actual === expected;
-  const [a, b] = [actual, expected].map((text) => text.normalize('NFKC').replace(/\s/gu, '').toLowerCase());
+  const [a, b] = [actual, expected].map((text) => text.normalize('NFKC').replace(/[\s\p{P}\p{S}]/gu, '').toLowerCase());
   return a.includes(b) || b.includes(a);
+}
+
+function sameRevise(actual: Classified['revise'], expected: Classified['revise']): boolean {
+  if (actual === null || expected === null) return actual === expected;
+  return actual.hotel === expected.hotel
+    && sameIntSet(actual.days, expected.days)
+    && sameIntSet(actual.hotelDays, expected.hotelDays);
+}
+
+function sameIntSet(actual: readonly number[], expected: readonly number[]): boolean {
+  const a = [...new Set(actual)].sort((x, y) => x - y);
+  const b = [...new Set(expected)].sort((x, y) => x - y);
+  return a.length === b.length && a.every((value, i) => value === b[i]);
 }
 
 export function gradeClarify(items: { expected: ClassifyEntry['expected']['clarifyField']; actual: ClassifyEntry['expected']['clarifyField'] }[]): Score[] {

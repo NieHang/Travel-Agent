@@ -51,3 +51,17 @@ it('leaves P1 exact and does not remove fields from non-search tool arguments', 
   expect(replay.misses).toHaveLength(1);
   expect(itineraryReplayKey('mcp_other_tool', { originQuery: 'A' })).not.toEqual(itineraryReplayKey('mcp_other_tool', { originQuery: 'B' }));
 });
+
+it.each([
+  ['Hakone', ['Hakone Japan', '箱根', '箱根 日本']],
+  ['Kamakura', ['Kamakura Japan', '镰仓', '镰仓 日本', '鎌倉', '鎌倉 日本']],
+  ['Nagoya', ['Nagoya Japan', '名古屋', '名古屋 日本']],
+  ['Kobe', ['Kobe Japan', '神户', '神户 日本', '神戸', '神戸 日本']],
+  ['Nara', ['Nara Japan', '奈良', '奈良 日本']],
+])('canonicalizes corridor city aliases for %s while keeping cities distinct', (canonical, variants) => {
+  const baseKey = itineraryReplayKey('mcp_rollingGo_searchHotels', { ...args, place: canonical });
+  for (const variant of variants) {
+    expect(itineraryReplayKey('mcp_rollingGo_searchHotels', { ...args, place: variant })).toEqual(baseKey);
+  }
+  expect(baseKey).not.toEqual(itineraryReplayKey('mcp_rollingGo_searchHotels', { ...args, place: 'Kyoto' }));
+});

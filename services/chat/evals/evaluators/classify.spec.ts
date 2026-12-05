@@ -42,6 +42,52 @@ it('matches free-text destination and preferences by containment, other fields e
     ]);
 });
 
+it('ignores punctuation and symbols when comparing destination and preferences', () => {
+  const route = { ...actual.patch, destination: '东京2晚，大阪3晚', preferences: '慢节奏 / 美食' };
+  expect(gradeClassify({ ...actual, patch: route }, {
+    intent: 'plan',
+    patch: { destination: '东京2晚、大阪3晚', preferences: '慢节奏、美食' },
+    clarifyField: null,
+  })).toEqual([
+    { name: 'intent_acc', value: 1 }, { name: 'patch_exact', value: 1 },
+    { name: 'patch_field_destination', value: 1 }, { name: 'patch_field_preferences', value: 1 },
+    { name: 'patch_hallucination', value: 0 }, { name: 'clarify_match', value: 1 },
+  ]);
+});
+
+it('grades revise_exact when expected.revise is provided and omits it when absent', () => {
+  const emptyPatch = { ...actual.patch, destination: null };
+  const reviseActual: Classified = {
+    intent: 'revise', locale: 'en', clarify: null, patch: emptyPatch,
+    revise: { days: [5, 2, 2], hotel: true, hotelDays: [4, 3, 4] },
+  };
+  expect(gradeClassify(reviseActual, {
+    intent: 'revise', patch: {}, clarifyField: null,
+    revise: { days: [2, 5], hotel: true, hotelDays: [3, 4] },
+  })).toContainEqual({ name: 'revise_exact', value: 1 });
+
+  expect(gradeClassify({ ...reviseActual, revise: { days: [2, 5], hotel: false, hotelDays: [3, 4] } }, {
+    intent: 'revise', patch: {}, clarifyField: null,
+    revise: { days: [2, 5], hotel: true, hotelDays: [3, 4] },
+  })).toContainEqual({ name: 'revise_exact', value: 0 });
+
+  expect(gradeClassify({ ...actual, patch: emptyPatch, revise: null }, {
+    intent: 'chat', patch: {}, clarifyField: null, revise: null,
+  })).toContainEqual({ name: 'revise_exact', value: 1 });
+
+  expect(gradeClassify(reviseActual, {
+    intent: 'plan', patch: {}, clarifyField: null, revise: null,
+  })).toContainEqual({ name: 'revise_exact', value: 0 });
+
+  expect(gradeClassify({ ...actual, patch: emptyPatch, revise: null }, {
+    intent: 'revise', patch: {}, clarifyField: null,
+    revise: { days: [2], hotel: false, hotelDays: [] },
+  })).toContainEqual({ name: 'revise_exact', value: 0 });
+
+  expect(gradeClassify(actual, { intent: 'plan', patch: { destination: 'Kyoto' }, clarifyField: null })
+    .some((score) => score.name === 'revise_exact')).toBe(false);
+});
+
 it('computes clarification presence recall and precision, ignoring true negatives', () => {
   expect(gradeClarify([
     { expected: 'destination', actual: 'destination' }, { expected: 'dates', actual: null },

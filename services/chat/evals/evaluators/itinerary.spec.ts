@@ -246,3 +246,115 @@ it.each([
   result.draft = `Day 1\n今晚：${choice}`;
   expect(gradeItinerary(entry, result)).toContainEqual({ name: 'invented_hotel', value: 0 });
 });
+
+it('grades partial own-stay nights by requiring null stays on own nights and grounded searches only on searched nights', () => {
+  const partial = ItineraryEntrySchema.parse({
+    id: 'l3-zh-partial-own-stay', today: '2026-10-30', locale: 'zh', text: '京都前两晚已订，搜大阪后两晚', history: [],
+    expected: { effect: 'itinerary', nights: 4, lodging: { searchedNights: [2, 3], requiredCities: ['Osaka'], allowedCities: ['Osaka'] } },
+    must: ['Search only Osaka nights 3 and 4'],
+  });
+  const result = output();
+  result.next.locale = 'zh';
+  result.next.requirements = { destination: '京都、大阪', departureDate: '2026-12-01', returnDate: '2026-12-05', travelers: 2, tripType: 'couple' };
+  result.next.stays = groundResults(
+    { panel: 'hotels', items: [{ source: 'c1', id: '1', title: { original: '难波酒店', translation: null }, address: { original: '大阪市难波', translation: null }, price: null, rating: null, url: null, image: 'https://example.com/osaka.jpg', details: [], amenities: [], summary: null }] },
+    [{ callId: 'c1', tool: 'searchHotels', args: {}, content: '难波酒店 1 大阪市难波 https://example.com/osaka.jpg', isError: false }],
+  );
+  result.next.lodging = [{ city: '大阪', checkIn: '2026-12-03', nights: 2, refs: ['r1'] }];
+  result.next.days = [
+    { title: '第 1 天 | 清水寺', body: '', stayRef: null, stops: [] },
+    { title: '第 2 天 | 伏见稻荷', body: '', stayRef: null, stops: [] },
+    { title: '第 3 天 | 大阪城', body: '', stayRef: 'r1', stops: [] },
+    { title: '第 4 天 | 道顿堀', body: '', stayRef: 'r1', stops: [] },
+    { title: '第 5 天 | 返程', body: '', stayRef: null, stops: [] },
+  ];
+  result.toolCalls = [{ name: 'mcp_rollingGo_searchHotels', args: { place: '大阪', checkInParam: { checkInDate: '2026-12-03', stayNights: 2, adultCount: 2 } } }];
+  const passScores = gradeItinerary(partial, result);
+  expect(passScores).toContainEqual({ name: 'lodging_consistent', value: 1 });
+  expect(passScores).toContainEqual({ name: 'every_night_linked', value: 1 });
+  expect(passScores).toContainEqual({ name: 'tool_args_ok', value: 1 });
+  expect(passScores).toContainEqual({ name: 'osaka_stays', value: 1 });
+  expect(passScores.map((s) => s.name)).not.toContain('no_cross_region_round_trip');
+  expect(failedItineraryScores(partial).map((s) => s.name)).toContain('osaka_stays');
+  expect(failedItineraryScores(partial).map((s) => s.name)).not.toContain('no_cross_region_round_trip');
+
+  result.next.days[0].stayRef = 'r1';
+  const linkedOwn = gradeItinerary(partial, result);
+  expect(linkedOwn).toContainEqual({ name: 'lodging_consistent', value: 0 });
+  expect(linkedOwn).toContainEqual({ name: 'every_night_linked', value: 0 });
+  result.next.days[0].stayRef = null;
+
+  result.toolCalls = [{ name: 'mcp_rollingGo_searchHotels', args: { place: '大阪', checkInParam: { checkInDate: '2026-12-01', stayNights: 4, adultCount: 2 } } }];
+  expect(gradeItinerary(partial, result)).toContainEqual({ name: 'tool_args_ok', value: 0 });
+});
+
+it('enforces explicit multi-city night splits, city constraints, and cross-region checks', () => {
+  const splitEntry = ItineraryEntrySchema.parse({
+    id: 'l3-en-city-nights-split', today: '2026-10-30', locale: 'en', text: 'Tokyo 2n, Kyoto 1n, Osaka 2n', history: [],
+    expected: {
+      effect: 'itinerary', nights: 5,
+      lodging: {
+        searchedNights: [0, 1, 2, 3, 4],
+        splits: [{ city: 'Tokyo', nights: 2 }, { city: 'Kyoto', nights: 1 }, { city: 'Osaka', nights: 2 }],
+        requiredCities: ['Tokyo', 'Kyoto', 'Osaka'],
+        allowedCities: ['Tokyo', 'Kyoto', 'Osaka'],
+      },
+    },
+    must: ['Follow requested split'],
+  });
+  const result = output();
+  result.next.requirements = { destination: 'Japan', departureDate: '2026-12-01', returnDate: '2026-12-06', travelers: 2, tripType: 'couple' };
+  result.next.stays = groundResults(
+    {
+      panel: 'hotels',
+      items: [
+        { source: 'c1', id: '1', title: { original: 'Tokyo Inn', translation: null }, address: { original: 'Shinjuku, Tokyo', translation: null }, price: null, rating: null, url: null, image: 'https://example.com/t.jpg', details: [], amenities: [], summary: null },
+        { source: 'c2', id: '2', title: { original: 'Kyoto Ryokan', translation: null }, address: { original: 'Shimogyo, Kyoto', translation: null }, price: null, rating: null, url: null, image: 'https://example.com/k.jpg', details: [], amenities: [], summary: null },
+        { source: 'c3', id: '3', title: { original: 'Osaka Hotel', translation: null }, address: { original: 'Namba, Osaka', translation: null }, price: null, rating: null, url: null, image: 'https://example.com/o.jpg', details: [], amenities: [], summary: null },
+      ],
+    },
+    [
+      { callId: 'c1', tool: 'searchHotels', args: {}, content: 'Tokyo Inn 1 Shinjuku, Tokyo https://example.com/t.jpg', isError: false },
+      { callId: 'c2', tool: 'searchHotels', args: {}, content: 'Kyoto Ryokan 2 Shimogyo, Kyoto https://example.com/k.jpg', isError: false },
+      { callId: 'c3', tool: 'searchHotels', args: {}, content: 'Osaka Hotel 3 Namba, Osaka https://example.com/o.jpg', isError: false },
+    ],
+  );
+  result.next.lodging = [
+    { city: 'Tokyo', checkIn: '2026-12-01', nights: 2, refs: ['r1'] },
+    { city: 'Kyoto', checkIn: '2026-12-03', nights: 1, refs: ['r2'] },
+    { city: 'Osaka', checkIn: '2026-12-04', nights: 2, refs: ['r3'] },
+  ];
+  result.next.days = [
+    { title: 'Day 1 | Senso-ji', body: '', stayRef: 'r1', stops: [] },
+    { title: 'Day 2 | Meiji Jingu', body: '', stayRef: 'r1', stops: [] },
+    { title: 'Day 3 | Kiyomizu-dera', body: '', stayRef: 'r2', stops: [] },
+    { title: 'Day 4 | Osaka Castle', body: '', stayRef: 'r3', stops: [] },
+    { title: 'Day 5 | Dotonbori', body: '', stayRef: 'r3', stops: [] },
+    { title: 'Day 6 | Departure', body: '', stayRef: null, stops: [] },
+  ];
+  result.toolCalls = [
+    { name: 'mcp_rollingGo_searchHotels', args: { place: 'Tokyo', checkInParam: { checkInDate: '2026-12-01', stayNights: 2, adultCount: 2 } } },
+    { name: 'mcp_rollingGo_searchHotels', args: { place: 'Kyoto', checkInParam: { checkInDate: '2026-12-03', stayNights: 1, adultCount: 2 } } },
+    { name: 'mcp_rollingGo_searchHotels', args: { place: 'Osaka', checkInParam: { checkInDate: '2026-12-04', stayNights: 2, adultCount: 2 } } },
+  ];
+  const passScores = gradeItinerary(splitEntry, result);
+  expect(passScores).toContainEqual({ name: 'lodging_consistent', value: 1 });
+  expect(passScores).toContainEqual({ name: 'every_night_linked', value: 1 });
+  expect(passScores).toContainEqual({ name: 'tool_args_ok', value: 1 });
+  expect(passScores).toContainEqual({ name: 'osaka_stays', value: 1 });
+  expect(passScores).toContainEqual({ name: 'no_cross_region_round_trip', value: 1 });
+  const failedNames = failedItineraryScores(splitEntry).map((s) => s.name);
+  expect(failedNames).toContain('no_cross_region_round_trip');
+  expect(failedNames).toContain('osaka_stays');
+
+  result.next.lodging = [
+    { city: 'Tokyo', checkIn: '2026-12-01', nights: 1, refs: ['r1'] },
+    { city: 'Kyoto', checkIn: '2026-12-02', nights: 2, refs: ['r2'] },
+    { city: 'Osaka', checkIn: '2026-12-04', nights: 2, refs: ['r3'] },
+  ];
+  result.next.days[1].stayRef = 'r2';
+  expect(gradeItinerary(splitEntry, result)).toContainEqual({ name: 'lodging_consistent', value: 0 });
+
+  result.toolCalls[1].args.place = 'Nara';
+  expect(gradeItinerary(splitEntry, result)).toContainEqual({ name: 'tool_args_ok', value: 0 });
+});

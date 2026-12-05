@@ -97,6 +97,33 @@ it('puts the request, the tool calls, the grounded hotel facts, the draft and th
   expect(sheet).toContain('- must_2: Mentions a rest stop');
 });
 
+it('shows the server-rendered Lodging line and renderPlan draft when preamble and lodging are present', () => {
+  const text = (original: string) => ({ original, translation: null });
+  const hotel = { ref: 'h1', id: null, title: text('Hotel A'), address: null, price: { amount: 900, currency: 'CNY' }, rating: 4, url: null, image: null, details: [], amenities: [], summary: null };
+  const out = {
+    next: {
+      ...initialState(0, 'en'),
+      requirements: { destination: 'Kyoto and Osaka', departureDate: '2026-12-01', returnDate: '2026-12-03', travelers: 2 },
+      preamble: '# Kyoto & Osaka\n\nOverview: Two nights.',
+      lodging: [{ city: 'Osaka', checkIn: '2026-12-02', nights: 1, refs: ['h1'] }],
+      stays: { panel: 'hotels', items: [hotel] },
+      days: [
+        { title: 'Day 1 | Kyoto', body: '- 10:00 Kiyomizu-dera', stayRef: null, stops: [] },
+        { title: 'Day 2 | Osaka', body: '- 10:00 Osaka Castle', stayRef: 'h1', stops: [] },
+        { title: 'Day 3 | Departure', body: '- 10:00 KIX', stayRef: null, stops: [] },
+      ],
+    },
+    draft: 'Raw model draft without hotel lines',
+    toolCalls: [],
+    toolResults: [],
+  } as unknown as TurnOutput;
+  const sheet = renderItem(entry, out);
+  expect(sheet).toContain('Requirements: {"destination":"Kyoto and Osaka","departureDate":"2026-12-01","returnDate":"2026-12-03","travelers":2}\nLodging: **Stays**: Kyoto (own stay) 1 night → Osaka 1 night | 0 hotel changes\nTool calls:');
+  expect(sheet).toContain('**Stays**: Kyoto (own stay) 1 night → Osaka 1 night | 0 hotel changes');
+  expect(sheet).toContain('- Tonight: Hotel A (from 900 CNY per night)');
+  expect(sheet).not.toContain('Raw model draft without hotel lines');
+});
+
 it('finds the searched hotel of an English card by its nameEn', () => {
   const text = (original: string) => ({ original, translation: null });
   const hotel = { ref: 'h1', id: null, title: text('Hotel Hankyu RESPIRE OSAKA'), address: null, price: null, rating: null, url: null, image: null, details: [], amenities: [], summary: null };
@@ -132,6 +159,22 @@ it('queues judged items where a failed code check meets a passing judge criterio
   expect(spots[0]).toMatchObject({ kind: 'checklist', source: 'r_1', judge: ['realistic_days pass: judge_realistic_days why', 'fits_party fail: judge_fits_party why'] });
   expect(spots[0].text).toContain('````\nA\n````');
   expect(spots[0].text).not.toContain('Criteria:');
+});
+
+it('flags spot-check disagreements for lodging_consistent vs hotel_fit and no_cross_region_round_trip vs realistic_days', () => {
+  const entries = new Map(['a', 'b'].map((id) => [id, { ...entry, id }]));
+  const run = {
+    runName: 'r#1',
+    items: [
+      { id: 'a', output: draft('A'), scores: scored({ lodging_consistent: 0, judge_hotel_fit: 1, judge_checklist: 1 }) },
+      { id: 'b', output: draft('B'), scores: scored({ no_cross_region_round_trip: 0, judge_realistic_days: 1, judge_checklist: 1 }) },
+    ],
+  };
+  const spots = checklistSpots([run], entries, new Set(), first);
+  expect(spots.map((s) => [s.id, s.why])).toEqual([
+    ['a', 'lodging_consistent failed, judge passed hotel_fit'],
+    ['b', 'no_cross_region_round_trip failed, judge passed realistic_days'],
+  ]);
 });
 
 it('queues pairwise items whose orders picked differently, with both picks and the outcome', () => {

@@ -1,4 +1,4 @@
-import { ClassifyEntrySchema, ExtractDaysEntrySchema, readDataset } from './schemas.js';
+import { ClassifyEntrySchema, ExtractDaysEntrySchema, ItineraryEntrySchema, readDataset } from './schemas.js';
 
 const entry = {
   id: 'cls-en-01', category: 'partial', locale: 'en', today: '2026-10-30',
@@ -14,6 +14,101 @@ it('keeps sparse expected patches and validates contract value formats', () => {
   expect(ClassifyEntrySchema.safeParse({ ...entry, today: '2026-02-30' }).success).toBe(false);
 });
 
+it('accepts review-stage draft state and expected revise targets, and rejects invalid revise shapes', () => {
+  const reviewEntry = {
+    ...entry,
+    id: 'cls-en-rev-01',
+    category: 'revise',
+    state: {
+      stage: 'review',
+      requirements: {
+        destination: 'Kyoto',
+        tripType: 'couple',
+        departureDate: '2026-12-01',
+        returnDate: '2026-12-03',
+        travelers: 2,
+      },
+      preamble: '# Kyoto 3-Day Plan',
+      days: [{
+        title: 'Day 1 | Higashiyama',
+        body: '- 09:00 Kiyomizu-dera',
+        stops: [{ name: 'Kiyomizu-dera', note: null, time: '09:00' }],
+        stayRef: 'h1',
+      }],
+      lodging: [{ city: 'Kyoto', checkIn: '2026-12-01', nights: 2, refs: ['h1'] }],
+      stays: { panel: 'hotels', items: [] },
+    },
+    text: 'Swap Day 2 and pick a quieter hotel for night 1',
+    expected: {
+      intent: 'revise',
+      patch: {},
+      clarifyField: null,
+      revise: { days: [2], hotel: true, hotelDays: [1] },
+    },
+  };
+
+  const parsedTarget = ClassifyEntrySchema.parse(reviewEntry);
+  expect(parsedTarget.state.preamble).toBe('# Kyoto 3-Day Plan');
+  expect(parsedTarget.state.days).toHaveLength(1);
+  expect(parsedTarget.state.lodging).toEqual([{ city: 'Kyoto', checkIn: '2026-12-01', nights: 2, refs: ['h1'] }]);
+  expect(parsedTarget.state.stays).toEqual({ panel: 'hotels', items: [] });
+  expect(parsedTarget.expected.revise).toEqual({ days: [2], hotel: true, hotelDays: [1] });
+
+  const parsedNull = ClassifyEntrySchema.parse({
+    ...reviewEntry,
+    expected: { intent: 'chat', patch: {}, clarifyField: null, revise: null },
+  });
+  expect(parsedNull.expected.revise).toBeNull();
+
+  const parsedLegacy = ClassifyEntrySchema.parse(entry);
+  expect(parsedLegacy.state).toEqual({ stage: 'idle', requirements: {} });
+  expect(parsedLegacy.expected.revise).toBeUndefined();
+
+  for (const revise of [
+    { days: [2] },
+    { days: [1.5], hotel: false, hotelDays: [] },
+    { days: [], hotel: 'yes', hotelDays: [] },
+    { days: [], hotel: false, hotelDays: [], extra: true },
+  ]) {
+    expect(ClassifyEntrySchema.safeParse({ ...reviewEntry, expected: { ...reviewEntry.expected, revise } }).success).toBe(false);
+  }
+  expect(ClassifyEntrySchema.safeParse({ ...reviewEntry, state: { ...reviewEntry.state, extra: true } }).success).toBe(false);
+});
+
+it('accepts declarative expected lodging rules on itinerary entries and rejects invalid shapes', () => {
+  const itinerary = {
+    id: 'l3-en-lodging-01',
+    today: '2026-10-30',
+    locale: 'en',
+    text: 'Tokyo 2 nights then Kyoto 3 nights, staying with family on night 1',
+    history: [],
+    expected: {
+      effect: 'itinerary',
+      nights: 5,
+      lodging: {
+        searchedNights: [1, 2, 3, 4],
+        splits: [{ city: 'Tokyo', nights: 2 }, { city: 'Kyoto', nights: 3 }],
+        requiredCities: ['Tokyo', 'Kyoto'],
+        allowedCities: ['Tokyo', 'Kyoto', 'Osaka'],
+      },
+    },
+    must: ['Split stays between Tokyo and Kyoto'],
+  };
+
+  expect(ItineraryEntrySchema.parse(itinerary).expected.lodging).toEqual(itinerary.expected.lodging);
+
+  for (const lodging of [
+    { searchedNights: [-1] },
+    { searchedNights: [1.5] },
+    { splits: [{ city: 'Tokyo', nights: -1 }] },
+    { splits: [{ city: 'Tokyo', nights: 0 }] },
+    { splits: [{ city: 'Tokyo', nights: 2, extra: true }] },
+    { unknownKey: true },
+  ]) {
+    expect(ItineraryEntrySchema.safeParse({ ...itinerary, expected: { ...itinerary.expected, lodging } }).success).toBe(false);
+  }
+});
+
 it('accepts actual ResultGroup stays and rejects malformed stay input', () => {
   const stays = { panel: 'hotels', items: [] };
   const extraction = { id: 'ext-en-01', category: 'single_city', locale: 'en', today: '2026-10-30', draft: 'Day 1: Park', stays, expected: { days: [{ stops: ['Park'], stayRef: null }] } };
@@ -25,4 +120,5 @@ it('accepts actual ResultGroup stays and rejects malformed stay input', () => {
 it('validates the checked-in datasets', async () => {
   expect((await readDataset('classify')).length).toBeGreaterThan(0);
   expect((await readDataset('extract-days')).length).toBeGreaterThan(0);
+  expect((await readDataset('itinerary')).length).toBeGreaterThan(0);
 });

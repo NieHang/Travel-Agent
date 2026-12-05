@@ -14,9 +14,18 @@ const common = {
   today: z.string().date(), note: z.string().optional(),
 };
 
+const tripStateShape = TripStateSchema.options[0].shape;
+
 export const ClassifyEntrySchema = z.object({
   ...common,
-  state: z.object({ stage: z.enum(STAGES), requirements: RequirementsSchema }).strict(),
+  state: z.object({
+    stage: z.enum(STAGES),
+    requirements: RequirementsSchema,
+    preamble: tripStateShape.preamble.optional(),
+    days: tripStateShape.days.optional(),
+    lodging: tripStateShape.lodging.optional(),
+    stays: tripStateShape.stays.optional(),
+  }).strict(),
   history: z.array(z.object({ role: z.enum(['user', 'assistant']), text: z.string() }).strict()),
   text: z.string().min(1),
   expected: z.object({
@@ -32,6 +41,7 @@ export const ClassifyEntrySchema = z.object({
       budgetCurrency: RequirementsSchema.shape.budgetCurrency.unwrap().nullable(),
     }).partial().strict(),
     clarifyField: ClarifySchema.shape.field.nullable(),
+    revise: ClassifiedSchema.shape.revise.optional(),
   }).strict(),
 }).strict();
 export type ClassifyEntry = z.infer<typeof ClassifyEntrySchema>;
@@ -47,6 +57,12 @@ export const ItineraryEntrySchema = z.object({
   expected: z.object({
     effect: z.enum(['itinerary', 'answer']).nullable(), nights: z.number().int().nonnegative(),
     budget: z.object({ amount: z.number().positive(), currency: z.string().length(3) }).strict().optional(),
+    lodging: z.object({
+      searchedNights: z.array(z.number().int().nonnegative()).optional(),
+      splits: z.array(z.object({ city: z.string().min(1), nights: z.number().int().positive() }).strict()).optional(),
+      requiredCities: z.array(z.string().min(1)).optional(),
+      allowedCities: z.array(z.string().min(1)).optional(),
+    }).strict().optional(),
   }).strict(), must: z.array(z.string()).min(1),
 }).strict();
 export type ItineraryEntry = z.infer<typeof ItineraryEntrySchema>;

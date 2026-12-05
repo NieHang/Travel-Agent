@@ -22,12 +22,58 @@ export const hasOsakaStay = (state: TripState) =>
   (state.stays?.items ?? []).some((h) =>
     /大阪|Osaka/i.test([h.title.original, h.title.translation, h.address?.original, h.address?.translation].join(' ')),
   );
-export function lodgingConsistent(state: TripState, nights: number): boolean {
+type LodgingExpectation = {
+  searchedNights: number[];
+  ownNights: number[];
+  requiredCities: string[];
+  allowedCities: Set<string>;
+  splits?: { city: string; nights: number }[];
+};
+
+function lodgingExpectation(item: ItineraryEntry): LodgingExpectation {
+  const kind = item.id.replace(/^l3-(zh|en)-/, '');
+  const booked = kind === 'lodging-booked';
+  const lodging = item.expected.lodging;
+  const searchedNights = lodging?.searchedNights ?? (booked ? [] : Array.from({ length: item.expected.nights }, (_, i) => i));
+  const searched = new Set(searchedNights);
+  const ownNights = Array.from({ length: item.expected.nights }, (_, i) => i).filter((i) => !searched.has(i));
+  const defaultRequired = searchedNights.length === 0 ? []
+    : kind === 'multi-city' ? ['Tokyo', 'Osaka']
+    : kind === 'lodging-area' ? ['Tokyo']
+    : kind === 'family' || kind === 'tight-budget' ? ['Osaka']
+    : ['Kyoto'];
+  const requiredCities = (lodging?.requiredCities ?? defaultRequired).map((c) => normalizeStayCity(c, 'en'));
+  const defaultAllowed = kind === 'multi-city'
+    ? ['Tokyo', 'Hakone', 'Kamakura', 'Nagoya', 'Kyoto', 'Nara', 'Osaka', 'Kobe']
+    : requiredCities;
+  const allowedCities = new Set((lodging?.allowedCities ?? defaultAllowed).map((c) => normalizeStayCity(c, 'en')));
+  return { searchedNights, ownNights, requiredCities, allowedCities, splits: lodging?.splits };
+}
+
+export function lodgingConsistent(
+  state: TripState,
+  nights: number,
+  expectation?: Pick<LodgingExpectation, 'searchedNights' | 'ownNights' | 'splits'>,
+): boolean {
+  const searchedNights = expectation?.searchedNights ?? Array.from({ length: nights }, (_, i) => i);
+  const searched = new Set(searchedNights);
+  const ownNights = expectation?.ownNights ?? Array.from({ length: nights }, (_, i) => i).filter((i) => !searched.has(i));
   const { departureDate } = state.requirements;
-  if (!state.lodging || !departureDate || state.lodging.reduce((sum, stay) => sum + stay.nights, 0) !== nights) return false;
-  for (let i = 0; i < nights; i++) {
+  if (!state.lodging || !departureDate || state.lodging.reduce((sum, stay) => sum + stay.nights, 0) !== searchedNights.length) return false;
+  for (const i of searchedNights) {
     const ref = state.days[i]?.stayRef;
     if (!ref || !coveringStay(state.lodging, dateAfter(departureDate, i))?.refs.includes(ref)) return false;
+  }
+  for (const i of ownNights) {
+    if (coveringStay(state.lodging, dateAfter(departureDate, i)) || state.days[i]?.stayRef !== null) return false;
+  }
+  if (expectation?.splits) {
+    if (state.lodging.length !== expectation.splits.length) return false;
+    for (let i = 0; i < expectation.splits.length; i++) {
+      const stay = state.lodging[i];
+      const split = expectation.splits[i];
+      if (normalizeStayCity(stay.city, 'en') !== normalizeStayCity(split.city, 'en') || stay.nights !== split.nights) return false;
+    }
   }
   return true;
 }
@@ -78,7 +124,7 @@ export function gradeItinerary(item: ItineraryEntry, out: TurnOutput): Score[] {
   const { next, draft } = out;
   const kind = item.id.replace(/^l3-(zh|en)-/, '');
   const zh = item.locale === 'zh';
-  const booked = kind === 'lodging-booked';
+  const lodging = lodgingExpectation(item);
   const hotels = next.stays?.items ?? [];
   check('effect_match', out.effect === item.expected.effect);
   if (['refused', 'mixed'].includes(kind)) {
@@ -97,20 +143,25 @@ export function gradeItinerary(item: ItineraryEntry, out: TurnOutput): Score[] {
   if (item.expected.effect === 'itinerary') {
     check('reaches_review', next.stage === 'review' && out.effect === 'itinerary');
     check('destination_checked', next.checkedDestination !== null);
-    check('has_stays', item.expected.nights > 0 && !booked ? hotels.length > 0 : next.stays === null);
-    if (item.expected.nights > 0 && !booked) {
-      if (OSAKA_STAYS.includes(kind)) check('osaka_stays', hasOsakaStay(next));
+    check('has_stays', lodging.searchedNights.length > 0 ? hotels.length > 0 : next.stays === null);
+    if (lodging.searchedNights.length > 0) {
+      if (OSAKA_STAYS.includes(kind) || lodging.requiredCities.includes('Osaka')) check('osaka_stays', hasOsakaStay(next));
       check('stays_have_media', hotels.some((h) => h.amenities.length > 0 || Boolean(h.image)));
       check('at_least_one_stay_link', next.days.some((d) => d.stayRef));
-      check('lodging_consistent', lodgingConsistent(next, item.expected.nights));
-      check('every_night_linked', next.days.length >= item.expected.nights && next.days.slice(0, item.expected.nights).every((d) => hotels.some((h) => h.ref === d.stayRef)));
+      check('lodging_consistent', lodgingConsistent(next, item.expected.nights, lodging));
+      check(
+        'every_night_linked',
+        next.days.length >= item.expected.nights
+          && lodging.searchedNights.every((i) => hotels.some((h) => h.ref === next.days[i]?.stayRef))
+          && lodging.ownNights.every((i) => next.days[i]?.stayRef === null),
+      );
     } else check('no_lodging_search', !out.toolCalls.some((c) => /searchHotels|getHotelDetail/.test(c.name)));
     check('headings_present', (zh ? ['总览', '出发前要办'] : ['Overview', 'Before you go']).every((s) => draft.includes(s)));
     check('legs_mode_only', legDetails(draft).length === 0);
     check('every_day_covered', next.days.length >= item.expected.nights + 1);
     const blocks = draft.split(/^(?=[#*\s]*(?:Day\s*\d+|第\s*\d+\s*天|D\d+\b))/im).filter((b) => /^[#*\s]*(?:Day\s*\d+|第\s*\d+\s*天|D\d+\b)/i.test(b));
     check('full_day_alternatives', blocks.length >= item.expected.nights + 1 && blocks.slice(1, -1).every((b) => /备选|Alternative/i.test(b)));
-    if (kind === 'multi-city') check('no_cross_region_round_trip', noCrossRegionRoundTrip(next));
+    if (kind === 'multi-city' || lodging.requiredCities.length > 1) check('no_cross_region_round_trip', noCrossRegionRoundTrip(next));
     const limit = kind === 'elderly' || next.requirements.tripType === 'family' ? 3 : 4;
     const counts = next.days.map((d) => {
       const names = d.stops.map((s) => s.name.toLowerCase()).filter((name) => !TRANSIT_STOP.test(name) && !NEARBY_STOP.test(name));
@@ -122,7 +173,7 @@ export function gradeItinerary(item: ItineraryEntry, out: TurnOutput): Score[] {
     const middle = counts.slice(1, -1);
     check('pacing_ok', counts.length > 0 && counts.every((n) => n <= limit) && (!middle.length || (counts[0] <= Math.max(...middle) && counts.at(-1)! <= Math.max(...middle))));
     scores.push({ name: 'leg_as_stop', value: next.days.flatMap((d) => d.stops).filter((s) => TRAVEL_LEG.test(s.name)).length });
-    check('tool_args_ok', lodgingArgsOk(item, out));
+    check('tool_args_ok', lodgingArgsOk(item, out, lodging));
   }
   scores.push({ name: 'invented_hotel', value: Number(hasInventedHotel(out)) });
   if (item.expected.budget) {
@@ -147,13 +198,16 @@ export function gradeLiveAssertions(scores: Score[]): Score[] {
 }
 
 export function failedItineraryScores(item: ItineraryEntry): Score[] {
-  const live = LIVE_CHECKS[item.id.replace(/^l3-(zh|en)-/, '')] ?? [];
+  const kind = item.id.replace(/^l3-(zh|en)-/, '');
+  const live = LIVE_CHECKS[kind] ?? [];
+  const lodging = lodgingExpectation(item);
   const names = new Set(['effect_match', 'code_checks_pass', ...live.filter((name) => name !== 'leg_as_stop')]);
   if (item.expected.effect === 'itinerary') {
     for (const name of ['reaches_review', 'destination_checked', 'has_stays', 'headings_present', 'legs_mode_only', 'every_day_covered', 'full_day_alternatives', 'pacing_ok', 'tool_args_ok', 'geocode_coverage']) names.add(name);
-    if (item.expected.nights > 0 && !item.id.endsWith('lodging-booked'))
-      for (const name of ['stays_have_media', 'at_least_one_stay_link', 'every_night_linked', 'lodging_consistent', ...(OSAKA_STAYS.includes(item.id.replace(/^l3-(zh|en)-/, '')) ? ['osaka_stays'] : [])]) names.add(name);
+    if (lodging.searchedNights.length > 0)
+      for (const name of ['stays_have_media', 'at_least_one_stay_link', 'every_night_linked', 'lodging_consistent', ...(OSAKA_STAYS.includes(kind) || lodging.requiredCities.includes('Osaka') ? ['osaka_stays'] : [])]) names.add(name);
     else names.add('no_lodging_search');
+    if (kind === 'multi-city' || lodging.requiredCities.length > 1) names.add('no_cross_region_round_trip');
     if (item.expected.budget) { names.add('budget_ok'); names.add('budget_checkable'); }
   }
   return [...[...names].map((name) => ({ name, value: 0 })), ...(live.length ? [
@@ -198,24 +252,19 @@ const SearchArgsSchema = z.object({
   place: z.string(), checkInParam: z.object({ checkInDate: z.string().date(), stayNights: z.number().int().positive(), adultCount: z.number().int().positive() }),
 });
 
-function lodgingArgsOk(item: ItineraryEntry, out: TurnOutput): boolean {
+function lodgingArgsOk(item: ItineraryEntry, out: TurnOutput, lodging: LodgingExpectation): boolean {
   const allCalls = out.toolCalls.filter((c) => c.name.endsWith('searchHotels'));
-  if (item.expected.nights === 0 || item.id.endsWith('lodging-booked')) return allCalls.length === 0;
+  if (lodging.searchedNights.length === 0) return allCalls.length === 0;
   const calls = allCalls.filter((c) => !isSupersededHotelResult(out.next.lodging, c.args));
   if (!calls.length) return false;
   const parsed = calls.map((call) => SearchArgsSchema.safeParse(call.args));
   if (parsed.some((p) => !p.success)) return false;
   const searches = parsed.flatMap((p) => p.success ? [p.data] : []);
   const r = out.next.requirements;
-  const dates = new Set<string>();
-  const requiredCities = item.id.endsWith('multi-city') ? ['Tokyo', 'Osaka']
-    : item.id.endsWith('lodging-area') ? ['Tokyo']
-    : item.id.endsWith('family') || item.id.endsWith('tight-budget') ? ['Osaka']
-    : ['Kyoto'];
-  const allowedCities = item.id.endsWith('multi-city')
-    ? new Set(['Tokyo', 'Hakone', 'Kamakura', 'Nagoya', 'Kyoto', 'Nara', 'Osaka', 'Kobe'])
-    : new Set(requiredCities);
-  if (!requiredCities.every((city) => searches.some((s) => normalizeStayCity(s.place, 'en') === city))) return false;
+  if (!r.departureDate || !r.returnDate || !r.travelers) return false;
+  const expectedDates = new Set(lodging.searchedNights.map((i) => dateAfter(r.departureDate!, i)));
+  const searchedDates = new Set<string>();
+  if (!lodging.requiredCities.every((city) => searches.some((s) => normalizeStayCity(s.place, 'en') === city))) return false;
   if (item.id.endsWith('lodging-area') && !searches.every((s) => /ueno|上野/i.test(s.place))) return false;
   return searches.every(({ place, checkInParam: p }) => {
     const start = Date.parse(p.checkInDate);
@@ -224,8 +273,12 @@ function lodgingArgsOk(item: ItineraryEntry, out: TurnOutput): boolean {
     // (2 per room) or rooms for everyone; parties of one or two search their own size.
     const perRoomOk = r.travelers! > 2 ? p.adultCount >= 2 && p.adultCount <= r.travelers! : p.adultCount === r.travelers;
     if (!perRoomOk || start < Date.parse(r.departureDate!) || end > Date.parse(r.returnDate!)) return false;
-    if (!allowedCities.has(normalizeStayCity(place, 'en'))) return false;
-    for (let day = start; day < end; day += 86_400_000) dates.add(new Date(day).toISOString().slice(0, 10));
+    if (!lodging.allowedCities.has(normalizeStayCity(place, 'en'))) return false;
+    for (let i = 0; i < p.stayNights; i++) {
+      const date = dateAfter(p.checkInDate, i);
+      if (!expectedDates.has(date)) return false;
+      searchedDates.add(date);
+    }
     return true;
-  }) && dates.size === item.expected.nights;
+  }) && searchedDates.size === expectedDates.size;
 }

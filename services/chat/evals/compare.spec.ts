@@ -51,6 +51,15 @@ it('lists a classify item that stopped asking as regressed', () => {
   expect(compareRuns([asked('b#1', 1), asked('b#2', 1)], [asked('c#1', 1), asked('c#2', 0)], {}).regressed).toEqual(['one']);
 });
 
+it('lists a classify item whose revise_exact drops by at least 0.5 as regressed', () => {
+  const revised = (name: string, value: number): RunResult => ({
+    suite: 'classify', runName: name, metadata: {}, scores: [],
+    items: [{ id: 'rev-01', category: 'revise_day', output: null, scores: [{ name: 'patch_exact', value: 1 }, { name: 'clarify_match', value: 1 }, { name: 'revise_exact', value }] }],
+  });
+  expect(compareRuns([revised('b#1', 1), revised('b#2', 1)], [revised('c#1', 1), revised('c#2', 0)], {}).regressed).toEqual(['rev-01']);
+  expect(compareRuns([revised('b#1', 1), revised('b#2', 1)], [revised('c#1', 1), revised('c#2', 1)], {}).regressed).toEqual([]);
+});
+
 it('sizes gates at 3 standard deviations of A/A noise and never lists cost or speed as flaky', () => {
   const trial = (name: string, flaky: number, recall: number): RunResult => ({
     suite: 'extract-days', runName: name, metadata: {}, scores: [{ name: 'clarify_recall', value: recall }],

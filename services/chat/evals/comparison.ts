@@ -28,8 +28,7 @@ export function compareRuns(base: RunResult[], candidate: RunResult[], gates: Ga
       metricMeans([...next.values()].filter((item) => item.category === category).flatMap((item) => item.scores)),
     ).map((row) => ({ category, ...row })),
   );
-  // clarify_match too: a request for suggestions that stops asking keeps patch_exact at 1.
-  const regressionMetrics = suite === 'classify' ? ['patch_exact', 'clarify_match'] : suite === 'itinerary' ? ['live_checks_pass', 'every_night_linked', 'tool_args_ok'] : ['stop_f1'];
+  const regressionMetrics = suite === 'classify' ? ['patch_exact', 'clarify_match', 'revise_exact'] : suite === 'itinerary' ? ['live_checks_pass', 'every_night_linked', 'tool_args_ok'] : ['stop_f1'];
   const regressed = [...baseline].filter(([id, item]) => {
     const after = next.get(id)!;
     const dropped = regressionMetrics.some((metric) => {
