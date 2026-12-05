@@ -108,9 +108,9 @@ baseline" sentences below are history. The result files are local only (see
 
 | Suite | Baseline | A/A partner | Notes |
 |---|---|---|---|
-| `classify` | `classify@22b1f56-base-a` | `-base-b` | 2026-11-20 |
-| `itinerary` | `itinerary@71e5e2f-base-a` | `-base-b` | 2026-11-21; cassette hash `d64eac6ef287`, prompt hash `abc68fba` |
-| `extract-days` | none | | Not rebuilt on 2026-11-20. Run an A/A pair before the next extraction change. |
+| `classify` | `classify@496d2e5-dirty-base-a` | `-base-b` | 2026-12-04; 160 items (incl. 16 review-stage), prompt hash `dcd61081` |
+| `itinerary` | `itinerary@496d2e5-dirty-base2-a` | `-base2-b` | 2026-12-04; 22 scenarios, cassette hash `c31050281d0a`, prompt hash `f69b3dd3` |
+| `extract-days` | none | | Still not rebuilt (P2 follow-up). Run an A/A pair before the next extraction change. |
 
 From `services/chat` (sync and eval use Langfuse; eval also calls the live model):
 
@@ -1227,6 +1227,48 @@ stops, no retries, and 68 Place Details Essentials requests (`location` only).
 Not done: `extract-days` still has no baseline, and there is no run of the
 pre-wiki code on the new cassettes, so these numbers do not show whether the
 wiki moved the older metrics.
+
+### Route-first lodging and revise baseline rebuild (2026-12-04)
+
+Rebuilt both `classify` (160 items, including 16 review-stage revise and
+route-change items) and `itinerary` (22 scenarios, adding
+`l3-zh-partial-own-stay` and `l3-en-city-nights-split`, plus corridor replay
+aliases and server-rendered P4 judge sheets) on `deepseek-flash` (temperature 0,
+thinking disabled). Local Langfuse ran on `http://localhost:3000` (with
+`NO_PROXY=localhost,127.0.0.1` to bypass the host HTTP proxy).
+
+**Classify (`classify@496d2e5-dirty-base-a` / `-base-b`, prompt hash `dcd61081`).**
+All 960 item-trials completed with `task_error=0`: `intent_acc` 0.9729 / 0.9688,
+`patch_exact` 0.9792 / 0.9667, `clarify_match` 0.9833 / 0.9875, `revise_exact`
+1.0000 / 1.0000. On `cls-zh-plan-route-01`, 2 of 6 trials dropped the night
+counts from `patch.destination` (`"东京、大阪"`). Widened three gates from
+`eval:noise`: `patch_field_destination` (0.04), `patch_field_returnDate` (0.04),
+and `patch_field_preferences` (0.33); `revise_exact` stays at 0.02.
+
+**Itinerary (`itinerary@496d2e5-dirty-base2-a` / `-base2-b`, cassette hash `c31050281d0a`, prompt hash `f69b3dd3`).**
+Recorded all 22 L3 cassettes live (21/22 passed every code check on recording),
+ran a discovery A/A pair (`base-a` / `base-b`), refreshed observed structured
+argument variants (`placeType`, `size`, and valid multi-city splits) via live
+RollingGo MCP, and froze `base2-a` / `base2-b`. All 132 scenario-trials finished
+with `task_error=0`, `lodging_consistent=1`, `every_night_linked=1`,
+`osaka_stays=1`, `no_cross_region_round_trip=1`, `tool_args_ok=1`,
+`budget_ok=1`, `wiki_read=1`, `wiki_miss=0`, `rounds_exhausted=0`,
+`live_assertion_accuracy` 0.9877 / 0.9938, `pacing_ok` 0.9722 / 0.9444,
+`legs_mode_only` 0.6667 / 0.7500, `wiki_depth` 7.81 / 7.89, `wiki_stop_share`
+0.837 / 0.839, `replay_miss` 0.0303 / 0.0152, and `invented_hotel` 0.0303 /
+0.0606 (false positives from `- 今晚：京都站附近酒店（已自行预订）` and
+`- 今晚：无（返程）`). Geography: `day_km_max` 64.08 / 57.30 km, `route_detour`
+1.0268 / 1.0507, `hotel_far` 30.70 / 27.49 km, `geocode_conflict` 0.50 / 0.56,
+`geocode_coverage` 1.00 / 1.00, `geography_day_coverage` 1.00 / 1.00.
+
+**Gates.** Widened five itinerary gates from `eval:noise` so the A/A pair passes
+with zero violations: `legs_mode_only` (0.28), `invented_hotel` (0.09),
+`code_checks_pass` (0.16), `wiki_depth` (0.59), and `replay_miss` (0.08).
+Existing looser gates stay unchanged.
+
+**Google.** 47 Text Search Essentials (IDs Only, `places.id`) requests for 47
+uncached stops (0 retries), and 72 Place Details Essentials (`location` only)
+requests.
 
 ## P4: subjective quality, judged by Claude
 
