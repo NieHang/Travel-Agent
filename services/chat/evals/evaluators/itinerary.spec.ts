@@ -233,6 +233,19 @@ it('flags an explicit per-night hotel absent from the structured hotel catalog a
 });
 
 it.each([
+  { choice: '京都站附近酒店（已自行预订）', invented: 0 },
+  { choice: '京都站附近酒店（自行预订）', invented: 0 },
+  { choice: '京都站附近酒店（自订）', invented: 0 },
+  { choice: '无（返程）', invented: 0 },
+  { choice: 'None (departure)', invented: 0 },
+  { choice: '无印良品酒店', invented: 1 },
+])('grades self-booked and departure lodging placeholders: $choice', ({ choice, invented }) => {
+  const result = output();
+  result.draft = `Day 1\n今晚：${choice}`;
+  expect(gradeItinerary(entry, result)).toContainEqual({ name: 'invented_hotel', value: invented });
+});
+
+it.each([
   '京都站附近已订酒店（按你的安排，不另推荐）',
   '住宿已订（京都站附近，无需另订）',
   '已订京都站附近酒店（无需另订）',

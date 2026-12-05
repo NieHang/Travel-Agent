@@ -236,7 +236,8 @@ function hasInventedHotel(out: TurnOutput): boolean {
     const choice = night[1];
     const generic = choice.replace(/\([^)]*\)/g, '').trim();
     if (/^(?:(?:Tokyo|Osaka|Kyoto|Nara|东京|東京|大阪|京都|奈良)\s*)?(?:hotel|ryokan|酒店|旅馆|旅館)$/i.test(generic)
-      || /no (?:hotel|overnight)|unavailable|already booked|已(?:经)?(?:预)?订|住宿待定|暂不指定酒店|实时(?:酒店)?数据.*(?:暂|未|不可用|没有)|(?:酒店|住宿).*(?:暂无|暂未|未返回|未查到|未搜到|没有查到|不可用|无法推荐)|(?:未搜到|未取到|没有找到|没有可推荐).*(?:酒店|住宿|房源)/i.test(choice)) return false;
+      || /^(?:无(?:住宿)?|无需住宿|不需要住宿|不住宿|none|n\/a)$/i.test(generic)
+      || /no (?:hotel|overnight)|unavailable|already booked|已(?:经|自行)?(?:预)?订|自(?:行)?(?:预)?订|住宿待定|暂不指定酒店|实时(?:酒店)?数据.*(?:暂|未|不可用|没有)|(?:酒店|住宿).*(?:暂无|暂未|未返回|未查到|未搜到|没有查到|不可用|无法推荐)|(?:未搜到|未取到|没有找到|没有可推荐).*(?:酒店|住宿|房源)/i.test(choice)) return false;
     const linked = hotels.find((h) => h.ref === out.next.days[dayIndex]?.stayRef);
     const candidates = linked ? [linked.title.original, ...linked.title.translation ? [linked.title.translation] : [], ...names] : names;
     // A bilingual name is one choice; separate alternatives must each be grounded.
