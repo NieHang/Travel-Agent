@@ -165,7 +165,7 @@ function DayPicker({ data, count, day, onDay }: { data: TripView; count: number;
         const [key] = keys
         if (key !== undefined) onDay(Number(key))
       }}
-      className="grid w-full auto-cols-[minmax(56px,1fr)] grid-flow-col gap-2 overflow-x-auto lg:gap-2.5"
+      className="grid w-full auto-cols-[minmax(56px,1fr)] grid-flow-col gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden lg:gap-2.5"
     >
       {dayDates(data, count).map((date, i) => (
         <ToggleButton
