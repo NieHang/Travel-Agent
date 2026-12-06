@@ -177,6 +177,14 @@ it('flags spot-check disagreements for lodging_consistent vs hotel_fit and no_cr
   ]);
 });
 
+it('flags a closed stop the judge accepted as realistic and supported', () => {
+  const run = { runName: 'r#1', items: [{ id: entry.id, output: draft('A'), scores: scored({
+    no_closed_stops: 0, judge_realistic_days: 1, judge_no_unsupported_claims: 1, judge_checklist: 1,
+  }) }] };
+  const spots = checklistSpots([run], new Map([[entry.id, entry]]), new Set(), first);
+  expect(spots.map(s => s.why)).toEqual(['no_closed_stops failed, judge passed realistic_days, no_unsupported_claims']);
+});
+
 it('queues pairwise items whose orders picked differently, with both picks and the outcome', () => {
   const items = ['x', 'y'].map((id) => ({ entry: { ...entry, id }, base: draft(`${id} base`), candidate: draft(`${id} cand`), aIsBase: true }));
   const outcomes = [

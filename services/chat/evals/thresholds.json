@@ -60,6 +60,7 @@
     "legs_mode_only": { "maxDrop": 0.28 },
     "every_day_covered": { "maxDrop": 0.02 },
     "full_day_alternatives": { "maxDrop": 0.19 },
+    "no_closed_stops": { "maxDrop": 0.02 },
     "pacing_ok": { "maxDrop": 0.32 },
     "leg_as_stop": { "maxRise": 0.18 },
     "tool_args_ok": { "maxDrop": 0.11 },

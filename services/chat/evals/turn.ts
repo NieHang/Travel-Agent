@@ -2,6 +2,7 @@ import type { BaseMessage } from '@langchain/core/messages';
 import type { z } from 'zod';
 import { reduce, uncheckedDestination } from '../src/trip/commands.js';
 import type { TripLlm } from '../src/trip/llm.js';
+import { renderPlan } from '../src/trip/itinerary.js';
 import { runEffect } from '../src/trip/effect.js';
 import type { ToolResult } from '../src/trip/results.js';
 import type { TripState } from '../src/trip/state.js';
@@ -18,6 +19,7 @@ export async function turn(
   const destination = uncheckedDestination(state, command, classified);
   const place = destination ? { destination, ...(await llm.locate(destination, signal)) } : undefined;
   const { state: next, effect } = reduce(state, command, classified, place);
+  let repaired = false;
   let draft = '';
   let reply: string | null = null;
   const calls: string[] = [];
@@ -26,6 +28,7 @@ export async function turn(
   let roundsExhausted = false;
   if (effect) {
     const events = runEffect(llm, effect, { text, state: next, history }, signal, (e) => {
+      if (e.type === 'closure_repair') repaired = true;
       if (e.type === 'text') draft += e.delta;
       if (e.type === 'discard_text') draft = '';
       if (e.type === 'wiki_read') options.onRead?.(e.pages.map(page => page.id));
@@ -43,6 +46,7 @@ export async function turn(
       }
     }
   }
+  if (repaired) draft = renderPlan(next, next.locale) ?? draft;
   return { classified, place, next, effect: effect?.type ?? null, draft, reply, calls, toolCalls, toolResults, roundsExhausted };
 }
 

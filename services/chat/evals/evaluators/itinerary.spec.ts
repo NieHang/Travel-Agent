@@ -71,6 +71,24 @@ it.each([
   expect(gradeItinerary(entry, result)).toContainEqual({ name: 'pacing_ok', value: expected });
 });
 
+it.each([
+  ['Osaka Castle Main Tower', '2026-12-27', 1],
+  ['Osaka Castle Park', '2026-12-29', 1],
+  ['Osaka Castle Main Tower', '2026-12-29', 0],
+  ['东京国立博物馆', '2026-11-16', 0],
+  ['东京国立博物馆', '2026-11-23', 1],
+  ['东京国立博物馆', '2026-11-24', 0],
+] as const)('grades %s on %s', (name, date, value) => {
+  const result = output();
+  result.next.requirements.departureDate = date;
+  result.next.days[0].stops[0].name = name;
+  expect(gradeItinerary(entry, result)).toContainEqual({ name: 'no_closed_stops', value });
+});
+
+it('scores closure compliance as failed when an itinerary fails to run', () => {
+  expect(failedItineraryScores(entry)).toContainEqual({ name: 'no_closed_stops', value: 0 });
+});
+
 function withHotel(result: TurnOutput): TurnOutput {
   result.next.stays = groundResults({ panel: 'hotels', items: [{ source: 'c1', id: '1', title: { original: 'Real Hotel', translation: null }, address: { original: 'Namba, Osaka', translation: null }, price: null, rating: null, url: null, image: 'https://example.com/h.jpg', details: [], amenities: [], summary: null }] }, [{ callId: 'c1', tool: 'searchHotels', args: {}, content: 'Real Hotel 1 Namba, Osaka https://example.com/h.jpg', isError: false }]);
   result.next.lodging = [{ city: 'Osaka', checkIn: '2026-12-01', nights: 2, refs: ['r1'] }];
