@@ -2,7 +2,8 @@
 title: "Tokyo"
 names: {"zh": "东京", "ja": "東京"}
 type: "city"
-updated: "2026-12-05"
+updated: "2026-12-06"
+image: {"source": "https://pixabay.com/photos/tokyo-japan-buildings-city-8650941/", "credit": "LoboStudioHamburg, Pixabay License"}
 ---
 ## Areas
 - [[tokyo/asakusa-ueno]] — Senso-ji, Tokyo Skytree, Ueno Park, major national museums and Yanaka Ginza.

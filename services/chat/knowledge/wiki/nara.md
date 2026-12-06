@@ -2,7 +2,8 @@
 title: "Nara"
 names: {"zh": "奈良", "ja": "奈良"}
 type: "city"
-updated: "2026-12-05"
+updated: "2026-12-06"
+image: {"source": "https://pixabay.com/photos/sika-deer-nara-park-deer-mammals-5772242/", "credit": "Kanenori, Pixabay License"}
 ---
 ## Areas
 - [[nara/park-area]] — Todai-ji, Kasuga Taisha, Kofuku-ji, deer park, Isuien Garden and Mount Wakakusa.
