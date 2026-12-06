@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 import type { BaseMessage } from '@langchain/core/messages';
 import type { ResultGroup, StatusPhase } from '@autix/contracts';
 import type { Effect, EditTarget } from './commands.js';
+import { findClosedPlacesInDay, findClosedStops, loadLibrary, shiftIsoDate, type ClosedStopViolation } from '../knowledge/index.js';
 import { copy } from './copy.js';
 import { STAY_LINE, type Draft, stripStaysLine, dayText, mergeStays, overviewLine, parseDraft, settledDraft, splice, type PlanDay } from './itinerary.js';
 import { allowedStayRefs, assignLodging, recordHotelSearch, syncLodgingRefs, type Lodging } from './lodging.js';
@@ -9,6 +10,8 @@ import type { TripLlm } from './llm.js';
 import { groundResults } from './results.js';
 import type { TripState } from './state.js';
 import { MAX_STORED_RESULTS, USE_STAY, WRITE_DAY, type EditCall, type LoopEvent } from './tool-loop.js';
+
+const wiki = loadLibrary();
 
 /** What a turn streams while an effect runs. */
 export type EffectEvent =
@@ -18,7 +21,10 @@ export type EffectEvent =
   /** The settled itinerary while it is written. */
   | { type: 'draft'; state: TripState };
 
-export type EffectObservation = LoopEvent | { type: 'grounding'; kept: number; dropped: number };
+export type EffectObservation =
+  | LoopEvent
+  | { type: 'grounding'; kept: number; dropped: number }
+  | { type: 'closure_repair'; violations: ClosedStopViolation[] };
 
 /**
  * The one fold from LLM events to state, shared by TurnService and the eval harness.
@@ -89,6 +95,28 @@ export async function* runEffect(
     if (!text.trim()) throw new Error('Empty itinerary');
     yield { type: 'status', phase: 'organizing' };
     Object.assign(next, await drafting.finish(text));
+    const violations = findClosedStops(next.days, next.requirements.departureDate, wiki);
+    if (violations.length) {
+      observe?.({ type: 'closure_repair', violations });
+      const target = { days: [...new Set(violations.map(v => v.dayIndex))], nights: [] };
+      const repairPrompt = [
+        'Replace these closed stops with open wiki sights. Call write_day for each affected day and preserve the rest of the itinerary.',
+        ...violations.map(v => `Day ${v.dayIndex + 1} (${v.date}): ${v.placeTitle} is closed.`),
+      ].join('\n');
+      const repairEdits = new Edits(next, target);
+      for await (const event of llm.respond('revise', { text: repairPrompt, state: next, history: [], target }, signal)) {
+        signal.throwIfAborted();
+        if (event.type === 'text' || event.type === 'discard_text') continue;
+        observe?.(event);
+        if (event.type === 'tool_call') yield { type: 'status', phase: 'searching' };
+        if (event.type === 'edit') event.reply = repairEdits.apply(event.call);
+      }
+      if (repairEdits.days.size || repairEdits.preamble !== undefined) {
+        yield { type: 'status', phase: 'organizing' };
+        await applyEdits(llm, next, repairEdits, signal);
+        yield { type: 'draft', state: { ...next } };
+      }
+    }
     const c = copy(next.locale);
     const summary = [
       next.lodging && c.staysLine(next.lodging, {
@@ -102,14 +130,16 @@ export async function* runEffect(
   }
   if (effect.type === 'answer') return text || null;
   if (edits.days.size || edits.preamble !== undefined) yield { type: 'status', phase: 'organizing' };
+  await applyEdits(llm, next, edits, signal);
+  return text || null;
+}
+
+async function applyEdits(llm: TripLlm, next: TripState, edits: Edits, signal: AbortSignal) {
   const rewritten = await Promise.all(
     [...edits.days].map(async ([i, day]) => [i, { ...day, stops: await llm.extractStops(day, next.locale, signal) }] as const),
   );
   if (edits.preamble !== undefined) Object.assign(next, await llm.extractBrief(edits.preamble, next.locale, signal));
-  const spliced = splice(next, { days: new Map(rewritten), preamble: edits.preamble, nights: edits.nights });
-  next.preamble = spliced.preamble;
-  next.days = spliced.days;
-  return text || null;
+  Object.assign(next, splice(next, { days: new Map(rewritten), preamble: edits.preamble, nights: edits.nights }));
 }
 
 type Brief = Pick<TripState, 'tip' | 'todos'>;
@@ -246,6 +276,12 @@ class Edits {
     const draft = parseDraft(markdown, this.state.stays);
     const [parsed] = draft.days;
     if (draft.days.length !== 1 || !parsed) return 'Write exactly one day, starting with its "Day N | …" header line.';
+    const { departureDate } = this.state.requirements;
+    if (departureDate) {
+      const date = shiftIsoDate(departureDate, i);
+      const hits = findClosedPlacesInDay(parsed.title, parsed.body, date, wiki);
+      if (hits.length) return `Day ${day} (${date}): ${hits.map(hit => hit.placeTitle).join(', ')} closed. Replace with open wiki sights and call write_day again.`;
+    }
     this.days.set(i, { title: parsed.title, body: parsed.body });
     if (parsed.stayRef && this.target.nights.includes(i)) this.nights.set(i, parsed.stayRef);
     return 'ok';

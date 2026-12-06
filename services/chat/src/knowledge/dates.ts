@@ -8,16 +8,31 @@ const holidays = new Set([
   '2027-01-01', '2027-01-11', '2027-02-11', '2027-02-23', '2027-03-21', '2027-03-22', '2027-04-29', '2027-05-03', '2027-05-04',
   '2027-05-05', '2027-07-19', '2027-08-11', '2027-09-20', '2027-09-23', '2027-10-11', '2027-11-03', '2027-11-23',
 ]);
-const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
+export type Weekday = (typeof weekdays)[number];
 
-export function tripDates({ departureDate, returnDate }: Requirements): string[] {
+export const isPublicHoliday = (isoDate: string): boolean => holidays.has(isoDate);
+
+export function weekdayOf(isoDate: string): Weekday {
+  return weekdays[new Date(`${isoDate}T00:00:00Z`).getUTCDay()];
+}
+
+export function shiftIsoDate(isoDate: string, days: number): string {
+  return new Date(Date.parse(`${isoDate}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+}
+
+export function tripIsoDates({ departureDate, returnDate }: Requirements): string[] {
   if (!departureDate) return [];
   const dates: string[] = [];
-  const end = Date.parse(returnDate ?? departureDate);
-  for (let day = Date.parse(departureDate); day <= end; day += 86_400_000) {
-    const instant = new Date(day);
-    const date = instant.toISOString().slice(0, 10);
-    dates.push(`${date} ${weekdays[instant.getUTCDay()]}${holidays.has(date) ? ' (public holiday)' : ''}`);
+  const end = Date.parse(`${returnDate ?? departureDate}T00:00:00Z`);
+  for (let day = Date.parse(`${departureDate}T00:00:00Z`); day <= end; day += 86_400_000) {
+    dates.push(new Date(day).toISOString().slice(0, 10));
   }
   return dates;
+}
+
+export function tripDates(requirements: Requirements): string[] {
+  return tripIsoDates(requirements).map(
+    (date) => `${date} ${weekdayOf(date)}${isPublicHoliday(date) ? ' (public holiday)' : ''}`,
+  );
 }

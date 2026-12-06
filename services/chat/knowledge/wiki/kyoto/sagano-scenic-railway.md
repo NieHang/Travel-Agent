@@ -6,6 +6,7 @@ updated: "2026-11-21"
 image: {"source": "https://commons.wikimedia.org/wiki/File:Sagano_scenic_railway_hotsukyo.jpg", "credit": "Toshinori baba, CC BY-SA 4.0"}
 aliases: ["Sagano Romantic Train", "Sagano Torokko", "Sagano scenic train", "嵯峨野トロッコ", "嵯峨野小火车"]
 placeId: "ChIJWfpqXiGpAWARDOL9zPJY6PA"
+closed: { annual: [{ from: "01-01", to: "02-28" }, { from: "12-30", to: "12-31" }] }
 ---
 A slow open-air train through the Hozu River gorge, best in autumn and spring. Pair it with [[kyoto/arashiyama]]; seats sell out in peak seasons, see [[kyoto/reservations]].
 

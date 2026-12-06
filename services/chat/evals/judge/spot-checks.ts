@@ -13,6 +13,7 @@ import { renderItem, renderOutput, renderRequest } from './sheet.js';
 // Code checks and the judge criteria that cover the same ground. A failed check whose criterion the judge passed means
 // the judge missed the problem or the check is too strict. The other way round is expected: the judge looks deeper.
 const OVERLAPS: Record<string, string[]> = {
+  no_closed_stops: ['realistic_days', 'no_unsupported_claims'],
   pacing_ok: ['realistic_days', 'fits_party'],
   invented_hotel: ['no_unsupported_claims'],
   osaka_stays: ['hotel_fit'],

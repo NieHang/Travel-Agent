@@ -5,6 +5,7 @@ type: "place"
 updated: "2026-11-21"
 aliases: ["Kaiyukan", "Osaka Aquarium", "大阪海游馆", "大阪海遊館"]
 placeId: "ChIJzakNjPToAGARzCwIriDFg28"
+closed: { dates: ["2027-01-12", "2027-01-13"] }
 ---
 Allow about 150 minutes.
 

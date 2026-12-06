@@ -2,7 +2,7 @@
 // Usage: bun run scripts/test-trip-live.ts (PRINT_DRAFT=1 also prints the Tokyo→Osaka drafts)
 import 'dotenv/config';
 import { AIMessage, HumanMessage, type BaseMessage } from '@langchain/core/messages';
-import { hasOsakaStay, lodgingConsistent, noCrossRegionRoundTrip } from '../evals/evaluators/itinerary.js';
+import { closedStops, hasOsakaStay, lodgingConsistent, noCrossRegionRoundTrip } from '../evals/evaluators/itinerary.js';
 import { legDetails, TRAVEL_LEG } from '../evals/travel-leg.js';
 import { McpService } from '../src/llm/mcp/mcp.service.js';
 import { ModelTripLlm } from '../src/trip/llm.js';
@@ -99,6 +99,7 @@ for (const locale of ['zh', 'en'] as Locale[]) {
   check(`${locale}: outside-Japan hotel question calls no tools`, outsideHotel.calls.length === 0);
 
   const overnight = await turn(start, zh ? `帮我规划大阪亲子游，${departure} 到 ${tripDate(2)}，4 个人` : `Plan a family trip to Osaka, ${departure} to ${tripDate(2)}, 4 people`);
+  check(`${locale}: overnight itinerary avoids closed stops`, closedStops(overnight.next).length === 0);
   check(`${locale}: one-shot planning reaches review`, overnight.next.stage === 'review' && overnight.effect === 'itinerary');
   check(`${locale}: Japan destination was checked`, overnight.next.checkedDestination !== null);
   check(`${locale}: overnight trip found stays`, (overnight.next.stays?.items.length ?? 0) > 0);
@@ -130,6 +131,7 @@ for (const locale of ['zh', 'en'] as Locale[]) {
       : `Plan a couple's trip to Japan, fly into Tokyo and out of Osaka, ${departure} to ${tripDate(5)}, 2 people`,
     { onRead: ids => reading.push(...ids) },
   );
+  check(`${locale}: japan itinerary avoids closed stops`, closedStops(japan.next).length === 0);
   check(`${locale}: japan trip reaches review`, japan.next.stage === 'review' && japan.effect === 'itinerary');
   check(`${locale}: japan trip read the Tokyo and Osaka wiki entries`, ['tokyo', 'osaka'].every(id => reading.includes(id)));
   check(`${locale}: japan trip still finds stays`, (japan.next.stays?.items.length ?? 0) > 0);
@@ -169,6 +171,7 @@ for (const locale of ['en', 'zh'] as Locale[]) {
   const reading: string[] = [];
   const draft = await say(initialState(0, locale), zh ? `帮我规划京都情侣游，${departure} 到 ${tripDate(3)}，2 个人` : `Plan a couple's trip to Kyoto, ${departure} to ${tripDate(3)}, 2 people`, ids => reading.push(...ids));
   check(`${locale}: kyoto draft read a linked Kyoto page`, reading.some(id => id.startsWith('kyoto/')));
+  check(`${locale}: draft itinerary avoids closed stops`, closedStops(draft.next).length === 0);
   check(`${locale}: kyoto draft reaches review`, draft.effect === 'itinerary' && draft.next.days.length >= 4);
   check(`${locale}: all three Kyoto nights link to their covering stay`, lodgingConsistent(draft.next, 3));
   check(`${locale}: draft reply is a summary, not the plan`, (draft.reply ?? '').length < 600 && !/Day 2 \||第\s*2\s*天/.test(draft.reply ?? ''));

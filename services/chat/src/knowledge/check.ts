@@ -28,8 +28,23 @@ export function check(pages: WikiPage[], today: string, cache: ReadonlyMap<strin
       aliases.set(key, page.id);
     }
     checkBody(page, today, cache, fail, message => warnings.push(`${page.id}: ${message}`));
+    checkClosures(page, fail);
   }
   return { failures, warnings };
+}
+
+function checkClosures(page: WikiPage, fail: (message: string) => void) {
+  if (page.type !== 'place' || !page.closed) return;
+  const { dates, ranges, annual, weekdays, openDates } = page.closed;
+  const hasRule = dates.length + ranges.length + annual.length + weekdays.length + openDates.length > 0;
+  if (hasRule && !/^## Practical\b/m.test(page.body)) fail('closed rules require a ## Practical section with official citations');
+  for (const { from, to } of ranges) {
+    if (from > to) fail(`invalid closed range ${from}..${to}`);
+  }
+  const openSet = new Set(openDates);
+  for (const date of dates) {
+    if (openSet.has(date)) fail(`date ${date} listed in both closed.dates and closed.openDates`);
+  }
 }
 
 function reachableFromCities(pages: WikiPage[], byId: ReadonlyMap<string, WikiPage>, failures: string[]) {

@@ -5,6 +5,7 @@ type: "place"
 updated: "2026-11-21"
 aliases: ["Osaka Castle Tower", "Osaka Castle Museum", "Osaka Castle keep", "Tenshukaku", "天守阁", "天守閣"]
 placeId: "ChIJJ_AZutLgAGARwYqBzSs8DkM"
+closed: { annual: [{ from: "12-28", to: "01-01" }] }
 ---
 Allow about 90 minutes.
 

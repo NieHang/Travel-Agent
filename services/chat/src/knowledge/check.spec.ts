@@ -12,6 +12,25 @@ updated: 2026-11-21
 ${body}`);
 }
 
+it('rejects reversed closure ranges, conflicting dates and missing Practical evidence', () => {
+  const page = parsePage('index', `---
+title: Tower
+names: { zh: 塔, ja: 塔 }
+type: place
+updated: "2026-11-21"
+closed:
+  ranges: [{ from: "2026-12-04", to: "2026-12-01" }]
+  dates: ["2026-12-02"]
+  openDates: ["2026-12-02"]
+---
+Visit the tower.`);
+  expect(check([page], '2026-11-21').failures).toEqual([
+    'index: closed rules require a ## Practical section with official citations',
+    'index: invalid closed range 2026-12-04..2026-12-01',
+    'index: date 2026-12-02 listed in both closed.dates and closed.openDates',
+  ]);
+});
+
 const url = 'https://example.org/visit';
 it('reports broken navigation, including an isolated cycle outside the city directory listing', () => {
   const pages = [fixture('index', '[[kyoto]]'), fixture('kyoto', '[[missing]]'), fixture('kyoto/a', '[[kyoto/b]]'), fixture('kyoto/b', '[[kyoto/a]]'), fixture('kyoto/c', '')];

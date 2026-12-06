@@ -1,13 +1,19 @@
 import { z } from 'zod';
 import type { ItineraryEntry, Score } from '../schemas.js';
-import { loadLibrary, nameKey, pageNames } from '../../src/knowledge/index.js';
+import { findClosedStops, loadLibrary, nameKey, pageNames, type ClosedStopViolation } from '../../src/knowledge/index.js';
 import { coveringStay, dateAfter, isSupersededHotelResult, normalizeStayCity } from '../../src/trip/lodging.js';
 import type { TripState } from '../../src/trip/state.js';
 import type { TurnOutput } from '../turn.js';
 import { legDetails, TRAVEL_LEG } from '../travel-leg.js';
 
+const wiki = loadLibrary();
+
+export function closedStops(state: TripState): ClosedStopViolation[] {
+  return findClosedStops(state.days, state.requirements.departureDate, wiki);
+}
+
 const wikiPlaceByKey = new Map<string, string>();
-for (const page of loadLibrary().values()) {
+for (const page of wiki.values()) {
   if (page.type !== 'place') continue;
   for (const alias of pageNames(page)) wikiPlaceByKey.set(nameKey(alias), page.id);
 }
@@ -141,6 +147,7 @@ export function gradeItinerary(item: ItineraryEntry, out: TurnOutput): Score[] {
   }
   if (kind === 'vague') check('destination_clarified', next.clarify?.field === 'destination');
   if (item.expected.effect === 'itinerary') {
+    check('no_closed_stops', closedStops(next).length === 0);
     check('reaches_review', next.stage === 'review' && out.effect === 'itinerary');
     check('destination_checked', next.checkedDestination !== null);
     check('has_stays', lodging.searchedNights.length > 0 ? hotels.length > 0 : next.stays === null);
@@ -203,7 +210,7 @@ export function failedItineraryScores(item: ItineraryEntry): Score[] {
   const lodging = lodgingExpectation(item);
   const names = new Set(['effect_match', 'code_checks_pass', ...live.filter((name) => name !== 'leg_as_stop')]);
   if (item.expected.effect === 'itinerary') {
-    for (const name of ['reaches_review', 'destination_checked', 'has_stays', 'headings_present', 'legs_mode_only', 'every_day_covered', 'full_day_alternatives', 'pacing_ok', 'tool_args_ok', 'geocode_coverage']) names.add(name);
+    for (const name of ['no_closed_stops', 'reaches_review', 'destination_checked', 'has_stays', 'headings_present', 'legs_mode_only', 'every_day_covered', 'full_day_alternatives', 'pacing_ok', 'tool_args_ok', 'geocode_coverage']) names.add(name);
     if (lodging.searchedNights.length > 0)
       for (const name of ['stays_have_media', 'at_least_one_stay_link', 'every_night_linked', 'lodging_consistent', ...(OSAKA_STAYS.includes(kind) || lodging.requiredCities.includes('Osaka') ? ['osaka_stays'] : [])]) names.add(name);
     else names.add('no_lodging_search');

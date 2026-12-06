@@ -6,6 +6,7 @@ updated: "2026-11-21"
 image: {"source": "https://commons.wikimedia.org/wiki/File:Matsuojingatanicho,_Nishikyo_Ward,_Kyoto,_Kyoto_Prefecture_615-8286,_Japan_-_panoramio_(1).jpg", "credit": "kajikawa, CC BY 3.0"}
 aliases: ["Saihoji", "Kokedera", "Koke-dera", "Moss Temple", "苔寺"]
 placeId: "ChIJM3V7rDEHAWAR1bBbYdXO7K4"
+closed: { ranges: [{ from: "2027-01-12", to: "2027-02-26" }] }
 ---
 The moss garden is open only to visitors who applied in advance, and the visit starts with sutra copying in the main hall. Allow about 60 minutes. Fix the date early; see [[kyoto/reservations]]. It sits in the far west of the city, so pair it with [[kyoto/katsura-imperial-villa]] or [[kyoto/arashiyama]].
 
