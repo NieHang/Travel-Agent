@@ -1,4 +1,4 @@
-export const TRAVEL_LEG = /(线|新干线|Line|Shinkansen|Skyliner|Haruka|→)/;
+export const TRAVEL_LEG = /(?:线|新干线|→|\b(?:Line|Shinkansen|Skyliner|Haruka)\b)/;
 
 // No tool gives transit facts yet, so the japan-travel skill gives each travel leg its mode only.
 const DAY_HEADING = /^[#*\s]*(?:Day\s*\d+|第\s*\d+\s*天|D\d+\b)/im;
