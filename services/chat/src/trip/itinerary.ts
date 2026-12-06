@@ -99,7 +99,7 @@ export function settledDraft(markdown: string, stays: ResultGroup | null): { pre
 
 function toDay(header: string, body: string[], stays: ResultItem[]): DraftDay {
   const at = body.findLastIndex((line) => STAY_LINE.test(line));
-  const item = at < 0 ? undefined : namedStay(body[at], stays);
+  const item = at < 0 ? undefined : longestMatchingStay(body[at], stays);
   return {
     title: header.replace(/^[#*\s]+/, '').replace(/[*\s]+$/, ''),
     body: (item ? body.filter((_, i) => i !== at) : body).join('\n').trim(),
@@ -107,8 +107,7 @@ function toDay(header: string, body: string[], stays: ResultItem[]): DraftDay {
   };
 }
 
-/** The longest stay title the line contains, so "Hotel X Annex" wins over "Hotel X". */
-function namedStay(line: string, stays: ResultItem[]): ResultItem | undefined {
+function longestMatchingStay(line: string, stays: ResultItem[]): ResultItem | undefined {
   const text = line.toLowerCase();
   let best: { item: ResultItem; len: number } | undefined;
   for (const item of stays) {
@@ -128,7 +127,7 @@ function namedStay(line: string, stays: ResultItem[]): ResultItem | undefined {
  * are rendered from stayRef and no edit reaches the footer, so a hotel named here would outlive a change of hotel.
  */
 function footerOf(tail: string[], stays: ResultItem[]): string {
-  const kept = tail.join('\n').split(/\n\s*\n/).map((p) => p.trim()).filter((p) => p && !namedStay(p, stays));
+  const kept = tail.join('\n').split(/\n\s*\n/).map((p) => p.trim()).filter((p) => p && !longestMatchingStay(p, stays));
   return kept.slice(0, kept.findLastIndex((p) => !THEMATIC_BREAK.test(p)) + 1).join('\n\n');
 }
 

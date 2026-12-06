@@ -590,7 +590,7 @@ describe('tool-loop & closure_repair property invariants', () => {
       },
     };
     const gen = runEffect(llm, { type: 'itinerary' }, { text: null, state, history: [] }, new AbortController().signal);
-    for await (const _ of gen) { /* drain */ }
+    for await (const _ of gen) {}
     expect(preambleReply).toContain('not part of this edit');
     expect(state.preamble).toBe('# Original');
   });

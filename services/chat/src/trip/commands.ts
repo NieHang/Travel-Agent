@@ -209,6 +209,13 @@ export function editTarget(
   return days.length || nights.length ? { days, nights } : null;
 }
 
+function dropUncheckedDestination(s: TripState) {
+  if (s.requirements.destination === undefined || s.requirements.destination === s.checkedDestination) return;
+  delete s.requirements.destination;
+  clearDraft(s);
+  s.stage = nextStage(s.requirements);
+}
+
 /** Pure workflow rules: what the command means for the trip and which LLM work it needs. */
 export function reduce(
   state: TripState,
@@ -227,12 +234,7 @@ export function reduce(
         : command.type === 'set_trip_type' ? { tripType: command.value } : {};
     const hasCheckedDraft = s.preamble !== null && s.requirements.destination !== undefined && s.requirements.destination === s.checkedDestination;
     if (!hasCheckedDraft) {
-      // A destination saved before the Japan check is dropped with everything planned for it.
-      if (s.requirements.destination !== undefined && s.requirements.destination !== s.checkedDestination) {
-        delete s.requirements.destination;
-        clearDraft(s);
-        s.stage = nextStage(s.requirements);
-      }
+      dropUncheckedDestination(s);
       plan(s, { ...patch, destination: null }, null);
       if (command.type === 'submit_requirements' && command.values.preferences === '') delete s.requirements.preferences;
       if (s.preamble === null && s.stage === 'review') s.stage = 'requirements';

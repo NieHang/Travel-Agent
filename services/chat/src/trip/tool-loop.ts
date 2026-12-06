@@ -180,7 +180,6 @@ export async function* streamToolLoop(
     if (wrote) yield { type: 'discard_text' };
     // Only valid calls are sent back to the API, so invalid ones get no ToolMessage (it would be orphaned).
     if (calls.length) conversation.push(reply);
-    // Pre-start independent read/search tool calls in this round concurrently while preserving ordered processing.
     const prefetched = new Map<number, Promise<unknown>>();
     const invokeTool = (name: string, args: Record<string, unknown>) => {
       const found = byName.get(name);
