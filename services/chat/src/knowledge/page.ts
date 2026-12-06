@@ -20,7 +20,9 @@ export function parsePage(id: string, text: string) {
   const body = text.slice(header[0].length).replaceAll('\r\n', '\n').trim();
   const links = [...body.matchAll(/\[\[([^\]\n]+)\]\]/g)].map(match => match[1]);
   const rendered = `# ${meta.title} (${meta.names.zh} / ${meta.names.ja})\n${body}`;
-  return { ...meta, id, body, links, rendered };
+  const cleanBody = stripCitations(body);
+  const practicalFacts = extractScheduleFacts(body);
+  return { ...meta, id, body, links, rendered, cleanBody, practicalFacts };
 }
 
 export type WikiPage = ReturnType<typeof parsePage>;
@@ -40,8 +42,8 @@ function stripCitations(text: string): string {
     .trim();
 }
 
-function scheduleFacts(page: WikiPage): string[] {
-  const lines = page.body.split('\n');
+function extractScheduleFacts(body: string): string[] {
+  const lines = body.split('\n');
   const start = lines.findIndex(line => line.trim() === '## Practical');
   if (start < 0) return [];
   const out: string[] = [];
@@ -69,7 +71,7 @@ export function surfacedPlaceIds(root: WikiPage, library: ReadonlyMap<string, Wi
 export function readerText(page: WikiPage, library: ReadonlyMap<string, WikiPage>, dates: readonly string[] = []): string {
   const closedBanner = page.type === 'place' ? closedDaysOnTrip(page.closed, dates) : [];
   const header = `# ${page.title} (${page.names.zh} / ${page.names.ja})`;
-  const body = stripCitations(page.body);
+  const body = page.cleanBody;
   const base = closedBanner.length
     ? `${header}\nCLOSED during this trip: ${formatClosedDays(closedBanner)}. Do not schedule this place on those days.\n${body}`
     : `${header}\n${body}`;
@@ -81,7 +83,7 @@ export function readerText(page: WikiPage, library: ReadonlyMap<string, WikiPage
     return days.length ? [`- [[${place.id}]] (${place.title}): closed ${formatClosedDays(days)}.`] : [];
   });
   const summaries = places.flatMap(place => {
-    const facts = scheduleFacts(place);
+    const facts = place.practicalFacts;
     return facts.length ? [`- [[${place.id}]] (${place.title}): ${facts.join(' ')}`] : [];
   });
   const sections = [base];

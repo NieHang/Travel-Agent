@@ -135,10 +135,11 @@ export async function* runEffect(
 }
 
 async function applyEdits(llm: TripLlm, next: TripState, edits: Edits, signal: AbortSignal) {
-  const rewritten = await Promise.all(
-    [...edits.days].map(async ([i, day]) => [i, { ...day, stops: await llm.extractStops(day, next.locale, signal) }] as const),
-  );
-  if (edits.preamble !== undefined) Object.assign(next, await llm.extractBrief(edits.preamble, next.locale, signal));
+  const [rewritten, brief] = await Promise.all([
+    Promise.all([...edits.days].map(async ([i, day]) => [i, { ...day, stops: await llm.extractStops(day, next.locale, signal) }] as const)),
+    edits.preamble !== undefined ? llm.extractBrief(edits.preamble, next.locale, signal) : Promise.resolve(null),
+  ]);
+  if (brief) Object.assign(next, brief);
   Object.assign(next, splice(next, { days: new Map(rewritten), preamble: edits.preamble, nights: edits.nights }));
 }
 
@@ -149,14 +150,14 @@ type Extraction<T> = {
   result: { status: 'pending' } | { status: 'done'; value: T } | { status: 'failed'; error: unknown };
 };
 
-function extraction<T>(cache: Map<string, Extraction<T>>, key: string, start: () => Promise<T>): Extraction<T> {
+function extraction<T>(cache: Map<string, Extraction<T>>, key: string, start: () => Promise<T>, onSettle?: () => void): Extraction<T> {
   const cached = cache.get(key);
   if (cached) return cached;
   const entry: Extraction<T> = { promise: start(), result: { status: 'pending' } };
   // A withdrawn input may never be awaited by finish.
   void entry.promise.then(
-    value => { entry.result = { status: 'done', value }; },
-    (error: unknown) => { entry.result = { status: 'failed', error }; },
+    value => { entry.result = { status: 'done', value }; onSettle?.(); },
+    (error: unknown) => { entry.result = { status: 'failed', error }; onSettle?.(); },
   );
   cache.set(key, entry);
   return entry;
@@ -187,6 +188,8 @@ class Drafting {
   private lodging: Lodging | null = null;
   private settled: ReturnType<typeof settledDraft> = { preamble: null, days: [] };
   private hadText = false;
+  private version = 0;
+  private lastCheckedVersion = -1;
   shown: Written = { preamble: null, tip: null, todos: [], days: [], footer: '' };
 
   constructor(private readonly llm: TripLlm, private readonly state: TripState, private readonly signal: AbortSignal) {}
@@ -205,11 +208,11 @@ class Drafting {
   }
 
   private brief(preamble: string) {
-    return extraction(this.briefs, preamble, () => this.llm.extractBrief(preamble, this.state.locale, this.signal));
+    return extraction(this.briefs, preamble, () => this.llm.extractBrief(preamble, this.state.locale, this.signal), () => { this.version++; });
   }
 
   private dayStops(day: Omit<PlanDay, 'stops'>) {
-    return extraction(this.stops, dayText(day), () => this.llm.extractStops(day, this.state.locale, this.signal));
+    return extraction(this.stops, dayText(day), () => this.llm.extractStops(day, this.state.locale, this.signal), () => { this.version++; });
   }
 
   progress(text: string): Written | null {
@@ -217,13 +220,16 @@ class Drafting {
     const withdrawn = this.hadText && !text;
     this.hadText = Boolean(text);
     const lines = text.slice(0, text.lastIndexOf('\n') + 1);
-    if (lines !== this.lines || stays !== this.stays || lodging !== this.lodging) {
+    const inputChanged = lines !== this.lines || stays !== this.stays || lodging !== this.lodging;
+    if (!withdrawn && !inputChanged && this.version === this.lastCheckedVersion) return null;
+    if (inputChanged) {
       this.lines = lines;
       this.stays = stays;
       this.lodging = lodging;
       const draft = settledDraft(lines, stays);
       this.settled = { preamble: draft.preamble === null ? null : stripStaysLine(draft.preamble), days: this.assignDays(draft.days) };
     }
+    this.lastCheckedVersion = this.version;
     const { preamble, days } = this.settled;
     const brief = preamble === null ? null : this.brief(preamble).result;
     if (brief?.status === 'failed') throw brief.error;

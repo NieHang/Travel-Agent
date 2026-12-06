@@ -9,7 +9,7 @@ import { isSupersededHotelResult, lodgingNote, recordHotelSearch, validateHotelS
 import {
   SHOW_RESULTS,
   SHOW_RESULTS_RULES,
-  groundResults,
+  groundResultsDetailed,
   ShowResultsInputSchema,
   type ShowResultsInput,
   type ToolResult,
@@ -95,14 +95,15 @@ function createShowResultsTool(
     );
     const active = superseded.size ? results.filter(r => !superseded.has(r.callId)) : results;
     onShow?.(input, active);
-    const dropped = input.items.flatMap((item, index) => {
-      if (groundResults({ panel: input.panel, items: [item] }, active).items.length) return [];
+    const { droppedIndices } = groundResultsDetailed(input, active);
+    const dropped = droppedIndices.map((index) => {
+      const item = input.items[index];
       const reason = superseded.has(item.source)
         ? `source ${item.source} was superseded by a newer stay search`
         : results.some((result) => result.callId === item.source)
           ? `id/title not found in ${item.source}`
           : `unknown source ${item.source}`;
-      return [`Item ${index + 1}: ${reason}.`];
+      return `Item ${index + 1}: ${reason}.`;
     });
     return [`Shown ${input.items.length - dropped.length}/${input.items.length}.`, ...dropped].join(' ');
   }, { name: SHOW_RESULTS, description: SHOW_RESULTS_RULES, schema: ShowResultsInputSchema });
@@ -179,7 +180,30 @@ export async function* streamToolLoop(
     if (wrote) yield { type: 'discard_text' };
     // Only valid calls are sent back to the API, so invalid ones get no ToolMessage (it would be orphaned).
     if (calls.length) conversation.push(reply);
-    for (const call of calls) {
+    // Pre-start independent read/search tool calls in this round concurrently while preserving ordered processing.
+    const prefetched = new Map<number, Promise<unknown>>();
+    const invokeTool = (name: string, args: Record<string, unknown>) => {
+      const found = byName.get(name);
+      const registered = found && 'callbacks' in found ? found.callbacks : undefined;
+      const callCallbacks = Array.isArray(registered) ? callbacks.filter((handler) => !registered.includes(handler)) : callbacks;
+      if (!found) return Promise.resolve({ content: `Unknown tool ${name}`, isError: true });
+      return found.invoke(args, { signal, callbacks: callCallbacks, runName: name }).catch((error: unknown) => {
+        if (signal.aborted) throw error;
+        return { content: `Tool ${name} failed`, isError: true };
+      });
+    };
+    const isParallelTool = (call: (typeof calls)[number]) =>
+      parseEdit(call.name, call.args) === null &&
+      call.name !== SHOW_RESULTS &&
+      !((options?.task === 'itinerary' || options?.task === 'revise') && call.name.endsWith('searchHotels') && validateHotelSearch(call.args, options));
+    if (calls.length > 1 && calls.every(isParallelTool)) {
+      for (const [index, call] of calls.entries()) {
+        yield { type: 'tool_call', name: call.name, args: call.args };
+        prefetched.set(index, invokeTool(call.name, call.args));
+      }
+      await Promise.allSettled(prefetched.values());
+    }
+    for (const [index, call] of calls.entries()) {
       const callId = call.id ?? `${call.name}-${round}`;
       const edit = parseEdit(call.name, call.args);
       if (typeof edit === 'string') {
@@ -216,19 +240,10 @@ export async function* streamToolLoop(
           continue;
         }
       }
-      yield { type: 'tool_call', name: call.name, args: call.args };
       const found = byName.get(call.name);
-      const registered = found && 'callbacks' in found ? found.callbacks : undefined;
-      const callCallbacks = Array.isArray(registered) ? callbacks.filter((handler) => !registered.includes(handler)) : callbacks;
-      let output: unknown;
-      try {
-        output = found
-          ? await found.invoke(call.args, { signal, callbacks: callCallbacks, runName: call.name })
-          : { content: `Unknown tool ${call.name}`, isError: true };
-      } catch (error) {
-        if (signal.aborted) throw error;
-        output = { content: `Tool ${call.name} failed`, isError: true };
-      }
+      const pending = prefetched.get(index);
+      if (!pending) yield { type: 'tool_call', name: call.name, args: call.args };
+      const output = await (pending ?? invokeTool(call.name, call.args));
       signal.throwIfAborted();
       if (unrecorded.has(call.name)) {
         if (output instanceof WikiRead && output.pages.length) yield { type: 'wiki_read', pages: output.pages };

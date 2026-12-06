@@ -19,10 +19,14 @@ export type LangChainConfig = {
   features: { enableStructuredOutput: boolean; enableStreaming: boolean };
 };
 
+const configCache = new Map<string, LangChainConfig>();
+
 export function loadLangChainConfig(): LangChainConfig {
   // Works from both src/config and dist/config.
   const file = process.env.LANGCHAIN_CONFIG || 'config/langchain.yaml';
   const path = resolve(fileURLToPath(new URL('../../', import.meta.url)), file);
+  const cached = configCache.get(path);
+  if (cached) return cached;
   const raw = readFileSync(path, 'utf8');
   const config = load(raw, { filename: file }) as LangChainConfig | undefined;
   if (
@@ -38,6 +42,7 @@ export function loadLangChainConfig(): LangChainConfig {
   ) {
     throw new Error(`Invalid llm parameters in ${file}`);
   }
+  configCache.set(path, config);
   return config;
 }
 

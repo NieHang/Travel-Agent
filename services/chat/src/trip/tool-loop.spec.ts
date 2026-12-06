@@ -413,4 +413,43 @@ describe('itinerary lodging searches', () => {
       MAX_TOOL_ROUNDS, new Set(), [], { task: 'itinerary', departureDate: '2026-12-01', returnDate: '2026-12-04' })) failedEvents.push(event);
     expect(failedEvents.some(e => e.type === 'lodging')).toBe(false);
   });
+
+  it('runs multiple independent tool calls in the same round concurrently while preserving result order', async () => {
+    let active = 0;
+    let maxActive = 0;
+    const slowSearch = tool(
+      async ({ place }: { place: string }) => {
+        active++;
+        maxActive = Math.max(maxActive, active);
+        await new Promise((r) => setTimeout(r, 25));
+        active--;
+        return JSON.stringify({ hotels: [{ name: `Hotel ${place}` }] });
+      },
+      { name: 'mcp_rollingGo_searchHotels', description: 'Search', schema: z.object({ place: z.string(), checkInParam: z.object({ checkInDate: z.string(), stayNights: z.number() }) }) },
+    );
+    const model = scripted([
+      [
+        new AIMessageChunk({
+          content: '',
+          tool_call_chunks: [
+            { id: 'c1', name: slowSearch.name, args: JSON.stringify({ place: 'Tokyo', checkInParam: { checkInDate: '2026-12-01', stayNights: 2 } }), index: 0, type: 'tool_call_chunk' },
+            { id: 'c2', name: slowSearch.name, args: JSON.stringify({ place: 'Osaka', checkInParam: { checkInDate: '2026-12-03', stayNights: 1 } }), index: 1, type: 'tool_call_chunk' },
+          ],
+        }),
+      ],
+      textChunks('done'),
+    ]);
+    const events: LoopEvent[] = [];
+    for await (const e of streamToolLoop(model, [slowSearch], [], [], signal, MAX_TOOL_ROUNDS, new Set(), [], {
+      task: 'itinerary', departureDate: '2026-12-01', returnDate: '2026-12-04',
+    })) {
+      events.push(e);
+    }
+    expect(maxActive).toBe(2);
+    const results = events.filter((e) => e.type === 'tool_results').at(-1);
+    expect(results?.type === 'tool_results' && results.results.map((r) => [r.callId, r.args.place])).toEqual([
+      ['t1', 'Tokyo'],
+      ['t2', 'Osaka'],
+    ]);
+  });
 });

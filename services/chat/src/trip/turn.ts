@@ -176,10 +176,13 @@ export class TurnService {
     });
   }
 
-  /** The conversation's context; built from its saved messages the first time (e.g. after a restart). */
   private async context(conversationId: string, excludeId: string): Promise<ContextManager> {
     const cached = this.contexts.get(conversationId);
-    if (cached) return cached;
+    if (cached) {
+      this.contexts.delete(conversationId);
+      this.contexts.set(conversationId, cached);
+      return cached;
+    }
     const rows = await this.prisma.message.findMany({
       where: { conversationId, content: { not: '' }, id: { not: excludeId } },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
@@ -187,6 +190,10 @@ export class TurnService {
     });
     const context = new ContextManager(rows.map((m) => (m.role === 'USER' ? new HumanMessage(m.content) : new AIMessage(m.content))));
     this.contexts.set(conversationId, context);
+    if (this.contexts.size > 200) {
+      const oldest = this.contexts.keys().next().value;
+      if (oldest !== undefined) this.contexts.delete(oldest);
+    }
     return context;
   }
 
