@@ -3,6 +3,7 @@ title: "Kyoto"
 names: {"zh": "京都", "ja": "京都"}
 type: "city"
 updated: "2026-12-05"
+image: {"credit": "Project owner"}
 ---
 ## Areas
 - [[kyoto/higashiyama]] — Kiyomizu-dera, the stone lanes, Gion and the Philosopher’s Path.

@@ -114,19 +114,27 @@ export function readState(raw: unknown, revision: number): TripState {
   return parsed.success ? { ...parsed.data, revision } : initialState(revision);
 }
 
-type PlaceImage = (name: string) => string | null;
+type ImageLookup = (name: string) => string | null;
+export interface TripImages {
+  place?: ImageLookup;
+  cover?: ImageLookup;
+}
 
-/** `placeImage` finds a stop's photo by its name; a stop without one shows its name alone. */
-export function toTripView(s: TripState, placeImage: PlaceImage = () => null): TripView | null {
+const NO_IMAGE: ImageLookup = () => null;
+
+/** `images` finds stop and city cover photos by name; entries without one omit the photo. */
+export function toTripView(s: TripState, images: TripImages = {}): TripView | null {
   if (s.stage === 'idle' && s.results.length === 0) return null;
-  return tripView(s, placeImage);
+  return tripView(s, images);
 }
 
-export function toDraftView(s: TripState, placeImage: PlaceImage): TripView {
-  return { ...tripView(s, placeImage), status: 'draft', itineraryMarkdown: null, stayPlan: [] };
+export function toDraftView(s: TripState, images: TripImages = {}): TripView {
+  return { ...tripView(s, images), status: 'draft', itineraryMarkdown: null, stayPlan: [] };
 }
 
-function tripView(s: TripState, placeImage: PlaceImage): TripView {
+function tripView(s: TripState, images: TripImages): TripView {
+  const placeImage = images.place ?? NO_IMAGE;
+  const coverImage = images.cover ?? NO_IMAGE;
   const fromResults = (panel: Panel): ResultItem[] =>
     s.results.filter((g) => g.panel === panel).flatMap((g) => g.items);
   const stays = s.stays?.items ?? [];
@@ -135,6 +143,7 @@ function tripView(s: TripState, placeImage: PlaceImage): TripView {
     revision: s.revision,
     status: s.stage === 'confirmed' ? 'confirmed' : s.preamble !== null ? 'draft' : 'collecting',
     destination: r.destination ?? null,
+    coverImage: r.destination ? coverImage(r.destination) : null,
     departureDate: r.departureDate ?? null,
     returnDate: r.returnDate ?? null,
     travelers: r.travelers ?? null,

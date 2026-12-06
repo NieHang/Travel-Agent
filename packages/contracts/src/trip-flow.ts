@@ -146,6 +146,8 @@ const TripViewSchema = z
     revision: z.number().int().nonnegative(),
     status: z.enum(['collecting', 'draft', 'confirmed']),
     destination: z.string().nullable(),
+    /** Path of the destination city's cover photo in the web app, "/places/kyoto.webp"; null when the wiki has none. */
+    coverImage: z.string().nullable(),
     departureDate: z.string().nullable(),
     returnDate: z.string().nullable(),
     travelers: z.number().int().nullable(),
