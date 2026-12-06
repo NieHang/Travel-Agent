@@ -12,12 +12,10 @@ function lookupByName(pages: Iterable<WikiPage>, include: (page: WikiPage) => bo
   return (name) => byName.get(nameKey(name)) ?? null;
 }
 
-/** Finds the photo of the wiki page a stop is named after, as the URL path the web app serves it at. */
-export function imageLookup(pages: Iterable<WikiPage>): (name: string) => string | null {
+export function stopImageLookup(pages: Iterable<WikiPage>): (name: string) => string | null {
   return lookupByName(pages, (page) => page.type !== 'city');
 }
 
-/** Finds the cover photo of a city wiki page, as the URL path the web app serves it at. */
-export function coverLookup(pages: Iterable<WikiPage>): (name: string) => string | null {
+export function coverImageLookup(pages: Iterable<WikiPage>): (name: string) => string | null {
   return lookupByName(pages, (page) => page.type === 'city');
 }

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { loadLibrary } from './library.js';
 import { check } from './check.js';
-import { coverLookup } from './images.js';
+import { coverImageLookup } from './images.js';
 import { readerText } from './page.js';
 
 it('indexes valid files by path and reports skipped pages', () => {
@@ -44,7 +44,7 @@ it('surfaces same-city sight schedules on city and area entries without leaking 
 });
 
 it('resolves shipped city covers across English, Chinese, and Japanese names', () => {
-  const findCover = coverLookup(loadLibrary().values());
+  const findCover = coverImageLookup(loadLibrary().values());
   expect(['Kyoto', '京都'].map(findCover)).toEqual(['/places/kyoto.webp', '/places/kyoto.webp']);
   expect(['Tokyo', '东京', '東京'].map(findCover)).toEqual(['/places/tokyo.webp', '/places/tokyo.webp', '/places/tokyo.webp']);
   expect(['Osaka', '大阪'].map(findCover)).toEqual(['/places/osaka.webp', '/places/osaka.webp']);

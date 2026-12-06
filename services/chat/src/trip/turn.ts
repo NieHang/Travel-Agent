@@ -8,7 +8,7 @@ import { toMessageContract } from '../conversations/conversations.service.js';
 import { deriveTitle } from '../chat/derive-title.js';
 import { errorName } from '../common/error-name.js';
 import { ContextManager } from '../llm/context-manager.js';
-import { coverLookup, imageLookup, loadLibrary } from '../knowledge/index.js';
+import { coverImageLookup, loadLibrary, stopImageLookup } from '../knowledge/index.js';
 import { CommandError, assertAllowed, reduce, uncheckedDestination } from './commands.js';
 import { copy, lookupSubject } from './copy.js';
 import { TRIP_LLM, type TripLlm } from './llm.js';
@@ -18,7 +18,7 @@ import { describe, render, stageMessage } from './view.js';
 import { lookupCount, TurnTraceBuilder } from './trace.js';
 
 const library = loadLibrary();
-const tripImages = { place: imageLookup(library.values()), cover: coverLookup(library.values()) };
+const tripImages = { place: stopImageLookup(library.values()), cover: coverImageLookup(library.values()) };
 
 @Injectable()
 export class TurnService {

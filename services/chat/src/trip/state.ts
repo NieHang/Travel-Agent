@@ -122,7 +122,6 @@ export interface TripImages {
 
 const NO_IMAGE: ImageLookup = () => null;
 
-/** `images` finds stop and city cover photos by name; entries without one omit the photo. */
 export function toTripView(s: TripState, images: TripImages = {}): TripView | null {
   if (s.stage === 'idle' && s.results.length === 0) return null;
   return tripView(s, images);
