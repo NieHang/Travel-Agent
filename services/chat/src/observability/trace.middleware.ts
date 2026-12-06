@@ -1,7 +1,6 @@
 import { Injectable, type NestMiddleware } from '@nestjs/common';
 import type { NextFunction, Request, Response } from 'express';
 import { createLogger } from './logger.js';
-import { httpDuration } from './metrics.js';
 import { createLlmTotals, newTraceId, runWithTrace } from './trace-context.js';
 
 const TRACE_HEADER = 'x-trace-id';
@@ -47,10 +46,6 @@ export class TraceMiddleware implements NestMiddleware {
             : {}),
         },
         'request completed',
-      );
-      httpDuration.observe(
-        { method: req.method, route, status_code: String(res.statusCode) },
-        durationMs / 1000,
       );
     };
     res.on('finish', done);

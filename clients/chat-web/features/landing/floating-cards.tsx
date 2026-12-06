@@ -1,14 +1,23 @@
 'use client'
 import { FloatingCard } from '@/components/ui/FloatingCard'
-import type { TripMock } from '@/features/panels/mock/types'
 
-export function FloatingCards({ data }: { data: TripMock }) {
-  const cards = [
-    [data.days[0].stops[0].name, data.days[0].stops[0].note],
-    [data.hotels[0].name, `€${data.hotels[0].perNight}`],
-    [data.route.steps[0].name, data.route.steps[0].note],
-    [data.hotspots[0].name, `${data.hotspots[0].emoji} ${data.hotspots[0].count}`],
-  ]
+const CARDS: Record<'zh' | 'en', readonly (readonly [string, string])[]> = {
+  zh: [
+    ['商业广场', '放慢脚步，看看当地人的日常'],
+    ['老城小屋', '€120'],
+    ['商业广场', '放慢脚步，看看当地人的日常'],
+    ['商业广场', '🍴 24'],
+  ],
+  en: [
+    ['Commerce Square', 'Slow down and discover everyday local life'],
+    ['Old Town House', '€120'],
+    ['Commerce Square', 'Slow down and discover everyday local life'],
+    ['Commerce Square', '🍴 24'],
+  ],
+}
+
+export function FloatingCards({ locale }: { locale: 'zh' | 'en' }) {
+  const cards = CARDS[locale]
   const positions = ['left-[3%] top-[18%]', 'right-[3%] top-[22%]', 'left-[6%] bottom-[10%]', 'right-[5%] bottom-[8%]']
   return <div aria-hidden inert data-testid="floating-cards" className="pointer-events-none absolute inset-0 hidden lg:block">
     {cards.map(([title, note], i) => <FloatingCard key={i} rotate={i % 2 ? 8 : -8} delay={0.5 + i * 0.1}
