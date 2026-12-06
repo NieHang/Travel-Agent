@@ -6,6 +6,7 @@ updated: "2026-11-21"
 image: {"source": "https://commons.wikimedia.org/wiki/File:Kyoto_Railway_Museum_entrance_20161017.jpg", "credit": "Cheng-en Cheng from Taipei City, Taiwan, CC BY-SA 2.0"}
 aliases: ["Kyoto Tetsudo Hakubutsukan", "京鉄博"]
 placeId: "ChIJQ8KtRhcGAWAR7XnOmoj6n4k"
+closed: { weekdays: [{ day: "Wed", onHoliday: "open" }], annual: [{ from: "12-30", to: "01-01" }], dates: ["2026-12-01", "2026-12-03", "2026-12-08", "2027-01-12", "2027-01-19", "2027-02-02", "2027-02-04"], openDates: ["2027-03-31"] }
 ---
 Allow about 2 hours for the train halls and the roundhouse. Mostly indoors, so it suits families and [[kyoto/rain]]; see [[kyoto/kyoto-station]].
 

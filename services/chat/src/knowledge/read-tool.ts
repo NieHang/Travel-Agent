@@ -15,7 +15,11 @@ export class WikiRead {
 const logger = new Logger('Wiki');
 
 /** Build one per tool conversation: a page already returned in it gets a note instead of its text again. */
-export function readWikiTool(library: ReadonlyMap<string, WikiPage>, locale: 'zh' | 'en'): StructuredToolInterface {
+export function readWikiTool(
+  library: ReadonlyMap<string, WikiPage>,
+  locale: 'zh' | 'en',
+  dates: readonly string[] = [],
+): StructuredToolInterface {
   const returned = new Set<string>();
   return tool(async ({ pages }: { pages: string[] }) => {
     const reading: WikiPageRef[] = [];
@@ -25,7 +29,7 @@ export function readWikiTool(library: ReadonlyMap<string, WikiPage>, locale: 'zh
       if (page) {
         returned.add(id);
         reading.push({ id, title: locale === 'zh' ? page.names.zh : page.title });
-        return readerText(page, library);
+        return readerText(page, library, dates);
       }
       logger.warn({ event: 'wiki_miss', id });
       const siblings = [...library.keys()].filter(key => posix.dirname(key) === posix.dirname(id));

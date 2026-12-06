@@ -6,6 +6,7 @@ updated: "2026-11-21"
 image: {"source": "https://commons.wikimedia.org/wiki/File:Katsura_Rikyu_(3264799678).jpg", "credit": "KimonBerlin, CC BY-SA 2.0"}
 aliases: ["Katsura Rikyu", "Katsura Villa"]
 placeId: "ChIJ83xvU_cGAWAReHBFa6lh5Uk"
+closed: { weekdays: [{ day: "Mon", onHoliday: "next_day" }], annual: [{ from: "12-28", to: "01-04" }] }
 ---
 Allow about 60 minutes for the guided garden route. Visits need an application, so check [[kyoto/reservations]] before fixing the day.
 

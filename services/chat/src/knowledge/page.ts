@@ -1,5 +1,6 @@
 import { load } from 'js-yaml';
 import { z } from 'zod';
+import { ClosedSchema, closedDaysOnTrip, formatClosedDays } from './closures.js';
 
 const name = z.string().trim().min(1);
 const fields = z.object({
@@ -8,7 +9,7 @@ const fields = z.object({
   image: z.object({ source: z.string().url().optional(), credit: name }).strict().optional(),
 });
 const frontmatter = z.discriminatedUnion('type', [
-  fields.extend({ type: z.literal('place'), placeId: name.optional() }).strict(),
+  fields.extend({ type: z.literal('place'), placeId: name.optional(), closed: ClosedSchema.optional() }).strict(),
   fields.extend({ type: z.enum(['city', 'area', 'topic', 'curated']) }).strict(),
 ]);
 
@@ -24,11 +25,7 @@ export function parsePage(id: string, text: string) {
 
 export type WikiPage = ReturnType<typeof parsePage>;
 
-/** Every name a page answers to. */
-export const pageNames = (page: WikiPage) => [page.title, page.names.zh, page.names.ja, ...page.aliases];
-
-/** Names compare by letters and digits only, so "Tofuku-ji" and "tofukuji" are one name. */
-export const nameKey = (value: string) => value.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+export { nameKey, pageNames } from './names.js';
 
 const ACCESS_LINE = /^(?:Rail access|Bus access|Access is by|From Kyoto Station):/i;
 const SCHEDULE_FACT = /\b(?:hours?|open|clos(?:ed|es|ing)|last (?:entry|admission)|application|book|reserva|holidays?|repairs?|Mondays?|Tuesdays?|Wednesdays?|Thursdays?|Fridays?|Saturdays?|Sundays?|24 hours)\b|\d{1,2}:\d{2}|\d{4}-\d{2}-\d{2}/i;
@@ -69,12 +66,26 @@ export function surfacedPlaceIds(root: WikiPage, library: ReadonlyMap<string, Wi
   });
 }
 
-export function readerText(page: WikiPage, library: ReadonlyMap<string, WikiPage>): string {
-  const base = `# ${page.title} (${page.names.zh} / ${page.names.ja})\n${stripCitations(page.body)}`;
-  const summaries = surfacedPlaceIds(page, library).flatMap(id => {
-    const place = library.get(id)!;
+export function readerText(page: WikiPage, library: ReadonlyMap<string, WikiPage>, dates: readonly string[] = []): string {
+  const closedBanner = page.type === 'place' ? closedDaysOnTrip(page.closed, dates) : [];
+  const header = `# ${page.title} (${page.names.zh} / ${page.names.ja})`;
+  const body = stripCitations(page.body);
+  const base = closedBanner.length
+    ? `${header}\nCLOSED during this trip: ${formatClosedDays(closedBanner)}. Do not schedule this place on those days.\n${body}`
+    : `${header}\n${body}`;
+  const places = surfacedPlaceIds(page, library)
+    .map(id => library.get(id))
+    .filter((item): item is Extract<WikiPage, { type: 'place' }> => item?.type === 'place');
+  const closedSights = places.flatMap(place => {
+    const days = closedDaysOnTrip(place.closed, dates);
+    return days.length ? [`- [[${place.id}]] (${place.title}): closed ${formatClosedDays(days)}.`] : [];
+  });
+  const summaries = places.flatMap(place => {
     const facts = scheduleFacts(place);
     return facts.length ? [`- [[${place.id}]] (${place.title}): ${facts.join(' ')}`] : [];
   });
-  return summaries.length ? `${base}\n\n## Linked sights: schedules and closures\n${summaries.join('\n')}` : base;
+  const sections = [base];
+  if (closedSights.length) sections.push(`## Closed during this trip (do not schedule on these days)\n${closedSights.join('\n')}`);
+  if (summaries.length) sections.push(`## Linked sights: schedules and closures\n${summaries.join('\n')}`);
+  return sections.join('\n\n');
 }

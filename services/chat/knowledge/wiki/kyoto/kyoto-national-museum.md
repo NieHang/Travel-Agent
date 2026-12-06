@@ -6,6 +6,7 @@ updated: "2026-11-21"
 image: {"source": "https://commons.wikimedia.org/wiki/File:260214_Kyoto_National_Museum_Kyoto_Japan04bs4.jpg", "credit": "663highland, CC BY-SA 4.0"}
 aliases: ["Kyohaku", "京博"]
 placeId: "ChIJt1kBRcoIAWAR00msugECEYw"
+closed: { weekdays: [{ day: "Mon", onHoliday: "next_day" }], ranges: [{ from: "2026-12-28", to: "2027-01-01" }] }
 ---
 Allow about 90 minutes.
 

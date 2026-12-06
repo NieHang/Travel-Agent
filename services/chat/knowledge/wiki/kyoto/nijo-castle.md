@@ -6,6 +6,7 @@ updated: "2026-11-21"
 image: {"source": "https://commons.wikimedia.org/wiki/File:NinomaruPalace.jpg", "credit": "Pazuzu, Public domain"}
 aliases: ["Nijo-jo", "Nijojo", "元离宫二条城", "元離宮二条城"]
 placeId: "ChIJC5srCtQHAWARLy9qkFmHaxA"
+closed: { annual: [{ from: "12-29", to: "12-31" }] }
 ---
 Allow about 90 minutes for the Ninomaru Palace and gardens. See [[kyoto/central]] for what to combine it with.
 

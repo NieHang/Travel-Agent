@@ -5,6 +5,7 @@ type: "place"
 updated: "2026-11-21"
 aliases: ["Tohaku", "东博", "東博"]
 placeId: "ChIJEX3XFIOOGGAR3XdJvRjWLyM"
+closed: { weekdays: [{ day: "Mon", onHoliday: "next_weekday" }], dates: ["2026-12-15"], ranges: [{ from: "2026-12-26", to: "2026-12-31" }] }
 ---
 Allow about 120 minutes.
 

@@ -6,6 +6,7 @@ updated: "2026-11-21"
 image: {"source": "https://commons.wikimedia.org/wiki/File:251213_Nanzen-ji_Kyoto_Japan01s3.jpg", "credit": "663highland, CC BY-SA 4.0"}
 aliases: ["Nanzenji", "Nanzen-in", "南禅院"]
 placeId: "ChIJ_fuXcyEJAWARTQDnx6Q5szg"
+closed: { annual: [{ from: "12-28", to: "12-31" }] }
 ---
 Allow about 60 minutes for the Sanmon gate and the Hojo garden. See [[kyoto/higashiyama]] for nearby walks.
 
