@@ -32,9 +32,11 @@ it('checks the shipped library', () => {
 it('surfaces same-city sight schedules on city and area entries without leaking cross-city day trips or citation URLs', () => {
   const pages = loadLibrary();
   const osaka = readerText(pages.get('osaka')!, pages);
-  expect(osaka).toContain('[[osaka/osaka-castle-main-tower]] (Osaka Castle Main Tower): Opening hours: Jan–Dec 09:00–18:00.');
   expect(osaka).not.toContain('[[kyoto/');
   expect(osaka).not.toContain('https://');
+  const castleArea = readerText(pages.get('osaka/osaka-castle-area')!, pages);
+  expect(castleArea).toContain('[[osaka/osaka-castle-main-tower]] (Osaka Castle Main Tower): Opening hours: Jan–Dec 09:00–18:00');
+  expect(castleArea).not.toContain('https://');
   const higashiyama = readerText(pages.get('kyoto/higashiyama')!, pages);
   expect(higashiyama).toContain('[[kyoto/kiyomizu-dera]] (Kiyomizu-dera): 2026 hours:');
   expect(higashiyama).not.toContain('Rail access:');

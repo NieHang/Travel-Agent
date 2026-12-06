@@ -2,7 +2,7 @@
 title: "Tofuku-ji"
 names: {"zh": "东福寺", "ja": "東福寺"}
 type: "place"
-updated: "2026-11-21"
+updated: "2026-12-05"
 image: {"source": "https://commons.wikimedia.org/wiki/File:TofukujiHondo.jpg", "credit": "PlusMinus, CC BY-SA 3.0"}
 aliases: ["Tofukuji", "通天桥", "通天橋", "Tsutenkyo"]
 placeId: "ChIJrZ8NkJJIAWARwRVgbKoRx2I"
@@ -20,4 +20,4 @@ Allow about 60 minutes.
 [^autumn]: https://tofukuji.jp/guide/ · checked 2026-11-21 · "＊秋期拝観日時は毎年変更になります。"
 [^price]: https://tofukuji.jp/guide/ · checked 2026-11-21 · "通天橋・開山堂 大人：600円（お一人様） 小人：300円（お一人様） 大人：1,000円（お一人様） 小人：500円（お一人様） 共通拝観券 東福寺本坊庭園（方丈）／通天橋・開山堂 大人：1,000円（お一人様） 小人：500円（お一人様） 11月14日～12月6日までは 共通拝観券はございません"
 [^hojo]: https://tofukuji.jp/guide/ · checked 2026-11-21 · "東福寺本坊庭園（方丈） 大人：500円（お一人様）（※令和8年11月1日より600円）"
-[^access]: https://tofukuji.jp/access/ · checked 2026-11-21 · "各線／京都 JR奈良線約3分 JR／東福寺 徒歩約10分 東福寺 京阪電車でのアクセス 京阪電車 京阪電車 京阪／東福寺 徒歩約10分"
+[^access]: https://tofukuji.jp/access/ · checked 2026-12-05 · "各線／京都 JR奈良線 約3分 JR／東福寺 徒歩 約10分 東福寺 京阪電車でのアクセス 京阪電車 京阪電車 京阪／東福寺 徒歩 約10分"

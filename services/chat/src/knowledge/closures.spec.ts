@@ -46,7 +46,7 @@ it.each([
 });
 
 it.each([
-  ['osaka', '## Closed during this trip', 'Osaka Castle Main Tower'],
+  ['osaka/osaka-castle-area', '## Closed during this trip', 'Osaka Castle Main Tower'],
   ['kyoto/central', '## Closed during this trip', 'Nijo Castle'],
   ['kyoto/nijo-castle', 'CLOSED during this trip:', 'Nijo Castle'],
 ])('surfaces closures on %s only for affected trips', async (id, banner, place) => {
