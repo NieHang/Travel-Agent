@@ -3,8 +3,9 @@ const MAX_HOTELS = 10;
 const JAPAN = 'JP';
 // RollingGo answers some "city country" places with hotels elsewhere: "大阪 日本" and "大阪市 日本" return
 // Shanghai, while "大阪" returns Osaka. The tool's own description asks for "城市 国家", so tell the model how to retry.
+export const NO_JAPAN_HOTELS_PREFIX = 'No hotels in Japan:';
 const NO_JAPAN_HOTELS =
-  'No hotels in Japan: this search only matched hotels in other countries, which were removed. Search again with the place name alone, without the country (e.g. "大阪", not "大阪 日本").';
+  `${NO_JAPAN_HOTELS_PREFIX} this search only matched hotels in other countries, which were removed. Search again with the place name alone, without the country (e.g. "大阪", not "大阪 日本").`;
 
 interface RawHotel {
   hotelId?: number;

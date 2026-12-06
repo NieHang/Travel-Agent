@@ -110,9 +110,17 @@ function toDay(header: string, body: string[], stays: ResultItem[]): DraftDay {
 /** The longest stay title the line contains, so "Hotel X Annex" wins over "Hotel X". */
 function namedStay(line: string, stays: ResultItem[]): ResultItem | undefined {
   const text = line.toLowerCase();
-  return stays
-    .filter((s) => [s.title.original, s.title.translation].some((t) => t && text.includes(t.toLowerCase())))
-    .sort((a, b) => b.title.original.length - a.title.original.length)[0];
+  let best: { item: ResultItem; len: number } | undefined;
+  for (const item of stays) {
+    const matched = [item.title.original, item.title.translation]
+      .filter((t): t is string => typeof t === 'string' && t.length > 0 && text.includes(t.toLowerCase()));
+    if (!matched.length) continue;
+    const len = Math.max(...matched.map((t) => t.length));
+    if (!best || len > best.len || (len === best.len && item.title.original.length > best.item.title.original.length)) {
+      best = { item, len };
+    }
+  }
+  return best?.item;
 }
 
 /**
@@ -224,18 +232,25 @@ export function mergeStays(
 ): ResultGroup {
   const items = [...(stays?.items ?? [])];
   let next = Math.max(0, ...items.map((i) => Number(i.ref.slice(1)) || 0)) + 1;
+  const added: [string, string][] = [];
   for (const item of group.items) {
     const at = item.id ? items.findIndex((i) => i.id === item.id) : -1;
     const ref = at >= 0 ? items[at].ref : `h${next++}`;
     if (at >= 0) items[at] = { ...item, ref };
     else items.push({ ...item, ref });
-    onRef?.(item.ref, ref);
+    added.push([item.ref, ref]);
   }
-  // Over the cap, drop the oldest stays no day uses.
   while (items.length > 20) {
     const drop = items.findIndex((i) => !inUse.has(i.ref));
     if (drop < 0) break;
     items.splice(drop, 1);
   }
-  return { panel: 'hotels', items: items.slice(0, 20) };
+  const kept = items.slice(0, 20);
+  if (onRef) {
+    const keptRefs = new Set(kept.map((i) => i.ref));
+    for (const [cardRef, stayRef] of added) {
+      if (keptRefs.has(stayRef)) onRef(cardRef, stayRef);
+    }
+  }
+  return { panel: 'hotels', items: kept };
 }

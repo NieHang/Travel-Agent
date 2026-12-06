@@ -132,7 +132,7 @@ export function findClosedPlacesInDay(
   for (const rawLine of body.split('\n')) {
     const line = rawLine.trim();
     if (!/^[-*+]\s/.test(line)) continue;
-    const stripped = line.replace(BULLET_TIME_PREFIX, '').replace(/\*\*/g, '');
+    const stripped = line.replace(/\*\*/g, '').replace(BULLET_TIME_PREFIX, '');
     if (SKIP_TIMELINE_LINE.test(stripped)) continue;
     const lead = stripped.split(/[:：(（]/)[0];
     for (const segment of lead.split(/[·・、,/→]/)) candidates.push(segment.replace(/\s+by\s+.+$/i, ''));

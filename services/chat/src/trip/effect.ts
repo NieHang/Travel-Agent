@@ -103,7 +103,7 @@ export async function* runEffect(
         'Replace these closed stops with open wiki sights. Call write_day for each affected day and preserve the rest of the itinerary.',
         ...violations.map(v => `Day ${v.dayIndex + 1} (${v.date}): ${v.placeTitle} is closed.`),
       ].join('\n');
-      const repairEdits = new Edits(next, target);
+      const repairEdits = new Edits(next, target, false);
       for await (const event of llm.respond('revise', { text: repairPrompt, state: next, history: [], target }, signal)) {
         signal.throwIfAborted();
         if (event.type === 'text' || event.type === 'discard_text') continue;
@@ -198,7 +198,7 @@ class Drafting {
   private assignDays(days: Draft['days']): Draft['days'] {
     const { lodging, requirements } = this.state;
     if (!lodging) return days;
-    const refs = assignLodging(lodging, requirements.departureDate, days.map(day => day.stayRef));
+    const refs = assignLodging(lodging, requirements.departureDate, days.map(day => day.stayRef), requirements.returnDate);
     return days.map((day, i) => ({
       ...day, stayRef: refs[i], body: day.body.split('\n').filter(line => !STAY_LINE.test(line)).join('\n').trim(),
     }));
@@ -261,11 +261,13 @@ class Edits {
   constructor(
     private readonly state: TripState,
     private readonly target: EditTarget,
+    private readonly allowPreamble = true,
   ) {}
 
   apply(call: EditCall): string {
     if (call.name === WRITE_DAY) return this.writeDay(call.args.day, call.args.markdown);
     if (call.name === USE_STAY) return this.useStay(call.args.hotelId, call.args.days);
+    if (!this.allowPreamble) return `The overview is not part of this edit. Only rewrite day ${listed(this.target.days)}.`;
     this.preamble = stripStaysLine(call.args.markdown);
     return 'ok';
   }

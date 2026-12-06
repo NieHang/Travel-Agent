@@ -86,23 +86,24 @@ export function merge(
   patch: Record<string, unknown>,
 ): { requirements: Requirements; changed: string[] } {
   const next: Record<string, unknown> = { ...existing };
-  const changed: string[] = [];
   for (const [key, raw] of Object.entries(patch)) {
     if (raw === null || raw === undefined) continue;
     const field = RequirementsSchema.shape[key as keyof Requirements];
     const value = typeof raw === 'string' ? raw.trim() : raw;
     if (!field || !field.safeParse(value).success) continue;
     if ((key === 'departureDate' || key === 'returnDate') && !isValidIsoDate(value as string)) continue;
-    if (next[key] !== value) {
-      next[key] = value;
-      changed.push(key);
-    }
+    next[key] = value;
   }
   const requirements = next as Requirements;
   if (requirements.departureDate && requirements.returnDate && requirements.departureDate > requirements.returnDate) {
-    delete requirements.returnDate;
-    changed.push('returnDate');
+    if (existing.returnDate && requirements.departureDate <= existing.returnDate) {
+      requirements.returnDate = existing.returnDate;
+    } else {
+      delete requirements.returnDate;
+    }
   }
+  const keys = new Set([...Object.keys(existing), ...Object.keys(requirements)]);
+  const changed = [...keys].filter((key) => existing[key as keyof Requirements] !== requirements[key as keyof Requirements]);
   return { requirements, changed };
 }
 
@@ -128,7 +129,7 @@ export function assertAllowed(state: TripState, command: Command): void {
       if (state.stage !== 'requirements') deny('Requirements are not being collected');
       return;
     case 'confirm':
-      if (state.stage !== 'review') deny('There is no draft to confirm');
+      if (state.stage !== 'review' || state.preamble === null) deny('There is no draft to confirm');
       return;
     case 'edit':
       if (state.stage !== 'review' && state.stage !== 'confirmed') deny('There is no itinerary to edit');
@@ -224,14 +225,18 @@ export function reduce(
       : command.type === 'submit_requirements'
         ? command.values
         : command.type === 'set_trip_type' ? { tripType: command.value } : {};
-    // A destination saved before the Japan check is dropped with everything planned for it.
-    if (s.requirements.destination !== undefined && s.requirements.destination !== s.checkedDestination) {
-      delete s.requirements.destination;
-      clearDraft(s);
-      s.stage = nextStage(s.requirements);
+    const hasCheckedDraft = s.preamble !== null && s.requirements.destination !== undefined && s.requirements.destination === s.checkedDestination;
+    if (!hasCheckedDraft) {
+      // A destination saved before the Japan check is dropped with everything planned for it.
+      if (s.requirements.destination !== undefined && s.requirements.destination !== s.checkedDestination) {
+        delete s.requirements.destination;
+        clearDraft(s);
+        s.stage = nextStage(s.requirements);
+      }
+      plan(s, { ...patch, destination: null }, null);
+      if (command.type === 'submit_requirements' && command.values.preferences === '') delete s.requirements.preferences;
+      if (s.preamble === null && s.stage === 'review') s.stage = 'requirements';
     }
-    plan(s, { ...patch, destination: null }, null);
-    if (command.type === 'submit_requirements' && command.values.preferences === '') delete s.requirements.preferences;
     s.outsideJapan = { places: place.outside.length ? place.outside : [place.destination], japan: place.japan };
     return { state: s, effect: null };
   }

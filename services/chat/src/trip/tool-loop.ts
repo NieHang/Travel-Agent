@@ -3,7 +3,7 @@ import { tool, type StructuredToolInterface } from '@langchain/core/tools';
 import { z } from 'zod';
 import type { BaseCallbackHandler } from '@langchain/core/callbacks/base';
 import { WikiRead, type WikiPageRef } from '../knowledge/index.js';
-import { compactToolContent } from '../llm/mcp/compact.js';
+import { compactToolContent, NO_JAPAN_HOTELS_PREFIX } from '../llm/mcp/compact.js';
 import type { LlmTask } from './llm.js';
 import { isSupersededHotelResult, lodgingNote, recordHotelSearch, validateHotelSearch, type Lodging } from './lodging.js';
 import {
@@ -241,7 +241,7 @@ export async function* streamToolLoop(
       // show_results items cite a short id, not the provider's: models mis-copy long random ids
       // (call_01_t8cufVY… came back with a lowercase v and grounding dropped every hotel).
       const result = toResult(`t${++lastResultId}`, call.name, call.args, output);
-      if (options?.task === 'itinerary' && found && !result.isError && call.name.endsWith('searchHotels')) {
+      if (options?.task === 'itinerary' && found && !result.isError && !result.content.includes(NO_JAPAN_HOTELS_PREFIX) && call.name.endsWith('searchHotels')) {
         const nextPlan = recordHotelSearch(plan, call.args);
         if (nextPlan) {
           plan = nextPlan;

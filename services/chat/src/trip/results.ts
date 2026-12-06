@@ -173,7 +173,9 @@ function findHotel(content: string, id: string | null): CompactHotel | null {
 function fromHotel(item: ResultItemInput, hotel: CompactHotel): GroundedItem | null {
   const names = [hotel.name, hotel.nameEn].filter((n): n is string => Boolean(n));
   const title = normalize(item.title.original);
-  const name = names.find((n) => normalize(n) === title) ?? names.find((n) => appears(n, item.title.original));
+  const name =
+    names.find((n) => normalize(n) === title) ??
+    names.find((n) => title.length >= Math.ceil(normalize(n).length * 0.4) && appears(n, item.title.original));
   if (!name) return null;
   const price = hotel.lowestPrice?.match(LOWEST_PRICE);
   const listed = [...hotel.hotelAmenities, ...hotel.tags];
