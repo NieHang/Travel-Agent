@@ -2,7 +2,7 @@
 title: "Kyoto"
 names: {"zh": "京都", "ja": "京都"}
 type: "city"
-updated: "2026-11-22"
+updated: "2026-12-05"
 ---
 ## Areas
 - [[kyoto/higashiyama]] — Kiyomizu-dera, the stone lanes, Gion and the Philosopher’s Path.
@@ -21,4 +21,4 @@ updated: "2026-11-22"
 - [[kyoto/seasons]] — Planning around blossoms, foliage, festivals and weather.
 
 ## Day trips
-Consider [[nara]], or Uji for [[kyoto/byodo-in]] and matcha.
+Consider [[nara]], [[osaka]], or Uji for [[kyoto/byodo-in]] and matcha.

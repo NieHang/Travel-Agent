@@ -1,4 +1,4 @@
-import { legDetails } from './travel-leg.js';
+import { legDetails, TRAVEL_LEG } from './travel-leg.js';
 
 const draft = (line: string) => `Overview\nBefore you go\n- Compare a JR Pass with the plan; Narita Express seats sell out\n**Day 1 | Ueno**\n- ${line}\n- Tonight: Sotetsu Fresa Inn (5 min walk from JR Ueno Station)`;
 
@@ -49,4 +49,11 @@ it.each([
   'Alternatives: if tired, take the bus back from Kasuga Taisha (approx. 10 min)',
 ])('flags a leg with a line, operator, stop, transfer or travel time: %s', (line) => {
   expect(legDetails(draft(line))).toEqual([line]);
+});
+
+it('matches Haruka express trains in TRAVEL_LEG without flagging Harukas 300', () => {
+  expect(TRAVEL_LEG.test('Haruka Express')).toBe(true);
+  expect(TRAVEL_LEG.test('关空特急 Haruka')).toBe(true);
+  expect(TRAVEL_LEG.test('Harukas 300')).toBe(false);
+  expect(TRAVEL_LEG.test('阿倍野 Harukas 300')).toBe(false);
 });
