@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { ResultGroupSchema } from '@autix/contracts';
 import type { Effect } from './commands.js';
-import { runEffect } from './effect.js';
+import { runEffect, type EffectObservation } from './effect.js';
 import { parseDraft, renderPlan, type PlanDay } from './itinerary.js';
 import type { LlmTask, RespondInput, TripLlm } from './llm.js';
 import { initialState, type TripState } from './state.js';
@@ -30,8 +30,8 @@ function scripted(events: LoopEvent[]) {
   return { llm, replies };
 }
 
-async function run(llm: TripLlm, effect: Exclude<Effect, null>, state: TripState) {
-  const events = runEffect(llm, effect, { text: 'x', state, history: [] }, signal());
+async function run(llm: TripLlm, effect: Exclude<Effect, null>, state: TripState, observe?: (event: EffectObservation) => void) {
+  const events = runEffect(llm, effect, { text: 'x', state, history: [] }, signal(), observe);
   const streamed = [];
   for (let step = await events.next(); ; step = await events.next()) {
     if (step.done) return { reply: step.value, streamed };
@@ -162,6 +162,57 @@ describe('runEffect: itinerary', () => {
     const { llm } = scripted([{ type: 'text', delta: 'narration' }, { type: 'discard_text' }]);
     await expect(run(llm, { type: 'itinerary' }, initialState(4, 'en'))).rejects.toThrow('Empty itinerary');
   });
+});
+
+const closedTower = 'Osaka Castle Main Tower';
+function writeSecondDay(sight: string): LoopEvent {
+  return { type: 'edit', call: { name: 'write_day', args: { day: 2, markdown: `Day 2 | ${sight}\n- 09:00 ${sight}` } }, results: [] };
+}
+
+it('repairs only the affected itinerary day and keeps repair narration out of the draft', async () => {
+  const state = initialState(0, 'en');
+  state.requirements.departureDate = '2026-12-28';
+  const draft = `Overview\nDay 1 | Arrival\nDay 2 | ${closedTower}\n- 09:00 ${closedTower}`;
+  const initial = scripted([{ type: 'text', delta: draft }]);
+  const repair = scripted([
+    { type: 'tool_call', name: 'write_day', args: {} }, writeSecondDay(closedTower), writeSecondDay('Osaka Castle Park'),
+    { type: 'discard_text' }, { type: 'text', delta: 'Updated the day.' },
+  ]);
+  const respond = vi.fn((task: LlmTask, input: RespondInput) => (task === 'itinerary' ? initial : repair).llm.respond(task, input));
+  const observed: EffectObservation[] = [];
+  const { streamed } = await run({ ...initial.llm, respond }, { type: 'itinerary' }, state, e => observed.push(e));
+  expect(respond).toHaveBeenCalledTimes(2);
+  expect(respond.mock.calls[1].slice(0, 2)).toEqual(['revise', {
+    text: expect.stringContaining('Day 2 (2026-12-29): Osaka Castle Main Tower'), state, history: [], target: { days: [1], nights: [] },
+  }]);
+  expect(observed.filter(e => e.type === 'closure_repair')).toEqual([{ type: 'closure_repair', violations: [{
+    dayIndex: 1, date: '2026-12-29', stopName: closedTower, pageId: 'osaka/osaka-castle-main-tower', placeTitle: closedTower,
+  }] }]);
+  expect(observed.filter(e => e.type === 'text' || e.type === 'discard_text')).toEqual([{ type: 'text', delta: draft }]);
+  expect(repair.replies).toEqual([expect.stringContaining('Day 2 (2026-12-29): Osaka Castle Main Tower closed'), 'ok']);
+  expect(initial.llm.extractStops.mock.calls.map(([day]) => day.title)).toEqual(['Day 1 | Arrival', 'Day 2 | Osaka Castle Main Tower', 'Day 2 | Osaka Castle Park']);
+  expect(initial.llm.extractBrief).toHaveBeenCalledTimes(1);
+  expect(state.days.map(day => day.stops[0].name)).toEqual(['Arrival', 'Osaka Castle Park']);
+  expect(streamed.slice(-3)).toEqual([{ type: 'status', phase: 'searching' }, { type: 'status', phase: 'organizing' }, { type: 'draft', state }]);
+});
+
+it('finishes an open itinerary in one model turn', async () => {
+  const state = initialState(0, 'en');
+  state.requirements.departureDate = '2026-12-27';
+  const { llm } = scripted([{ type: 'text', delta: `Day 1 | ${closedTower}\n- 09:00 ${closedTower}` }]);
+  const respond = vi.spyOn(llm, 'respond');
+  await run(llm, { type: 'itinerary' }, state);
+  expect(respond).toHaveBeenCalledTimes(1);
+});
+
+it('rejects a closed day rewrite during a user revision and accepts an open replacement', async () => {
+  const state = drafted();
+  state.requirements.departureDate = '2026-12-28';
+  const { llm, replies } = scripted([writeSecondDay(closedTower), writeSecondDay('Osaka Castle Park')]);
+  await run(llm, { type: 'revise', target: { days: [1], nights: [] } }, state);
+  expect(replies).toEqual([expect.stringContaining('Day 2 (2026-12-29): Osaka Castle Main Tower closed'), 'ok']);
+  expect(state.days[1].title).toBe('Day 2 | Osaka Castle Park');
+  expect(llm.extractStops).toHaveBeenCalledTimes(1);
 });
 
 describe('runEffect: revise', () => {

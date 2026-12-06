@@ -1,5 +1,6 @@
 import { AIMessage, AIMessageChunk, HumanMessage, ToolMessage, type BaseMessage } from '@langchain/core/messages';
 import { tool } from '@langchain/core/tools';
+import { Logger } from '@nestjs/common';
 import { z } from 'zod';
 import { BaseCallbackHandler } from '@langchain/core/callbacks/base';
 import type { Serialized } from '@langchain/core/load/serializable';
@@ -94,13 +95,20 @@ describe('streamToolLoop', () => {
       textChunks('done'),
     ]);
     const events: LoopEvent[] = [];
-    const reader = readWikiTool(loadLibrary(), 'zh');
-    for await (const event of streamToolLoop(model, [reader], [], [], new AbortController().signal, 10, new Set([READ_WIKI]))) events.push(event);
+    const reader = readWikiTool(loadLibrary(), 'zh', ['2026-11-24']);
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => {});
+    try {
+      for await (const event of streamToolLoop(model, [reader], [], [], new AbortController().signal, 10, new Set([READ_WIKI]))) events.push(event);
+      expect(warn.mock.calls).toEqual([[{ event: 'wiki_miss', id: 'kyoto/missing' }]]);
+    } finally {
+      warn.mockRestore();
+    }
     expect(events.map(event => event.type)).toEqual(['tool_call', 'wiki_read', 'text']);
     expect(events[1]).toEqual({ type: 'wiki_read', pages: [{ id: 'tokyo', title: '东京' }, { id: 'kyoto/kiyomizu-dera', title: '清水寺' }] });
     const response = model.seen[1].at(-1)?.text;
     expect(response).toContain('Unknown wiki page "kyoto/missing". Pages in this directory: kyoto/');
     expect(response).toContain('[[tokyo/tokyo-national-museum]] (Tokyo National Museum): Site normally closed on Mondays');
+    expect(response).toContain('[[tokyo/tokyo-national-museum]] (Tokyo National Museum): closed Day 1 (2026-11-24)');
     expect(response).toContain('2026 hours: Jan 1–Mar 26 06:00–18:00');
     expect(response).not.toContain('https://www.kiyomizudera.or.jp/access.php');
     await expect(reader.invoke({ pages: [] })).rejects.toThrow();

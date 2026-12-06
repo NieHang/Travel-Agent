@@ -3,7 +3,7 @@ import { DynamicStructuredTool, type StructuredToolInterface, type ToolSchemaBas
 import type { BaseCallbackHandler } from '@langchain/core/callbacks/base';
 import { TodoSchema, type Requirements, type Todo } from '@autix/contracts';
 import { z } from 'zod';
-import { loadLibrary, READ_WIKI, readWikiTool, tripDates } from '../knowledge/index.js';
+import { loadLibrary, READ_WIKI, readWikiTool, tripDates, tripIsoDates } from '../knowledge/index.js';
 import { createChatModel } from '../llm/model.factory.js';
 import { ClassifiedSchema, PlaceSchema, type Classified, type EditTarget, type Place } from './commands.js';
 import { StopSchema, dayText, renderPlan, type PlanDay, type Stop } from './itinerary.js';
@@ -135,7 +135,7 @@ export class ModelTripLlm implements TripLlm {
     const tools = (this.mcp?.mcpManager.getTools() ?? [])
       .filter(tool => task !== 'itinerary' || tool.name.endsWith('searchHotels'))
       .map(withHotelPlaceRule);
-    tools.push(readWikiTool(wiki, input.state.locale));
+    tools.push(readWikiTool(wiki, input.state.locale, tripIsoDates(input.state.requirements)));
     const bound = [...tools, showResultsTool, ...(task === 'revise' ? editTools : [])];
     const model = createChatModel({ operation: 'trip.respond', callbacks: this.options.callbacks }).bindTools(bound) as unknown as StreamingModel;
     const last = input.text ?? (task === 'itinerary' ? 'Write the itinerary draft now.' : '');
