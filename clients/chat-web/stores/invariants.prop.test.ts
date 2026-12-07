@@ -9,6 +9,7 @@ function fakeTrip(dayCount: number): TripView {
     revision: 1,
     status: 'draft',
     destination: 'Kyoto',
+    coverImage: null,
     departureDate: '2026-06-01',
     returnDate: '2026-06-04',
     travelers: 2,
