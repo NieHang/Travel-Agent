@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { RequirementSchema } from './requirement';
 import { TurnTraceSchema } from './trace';
 
 export const MessageMetadataSchema = z.object({
@@ -9,8 +8,6 @@ export const MessageMetadataSchema = z.object({
   components: z.array(z.unknown()).optional(),
   /** Trip revision these components belong to; only the current revision is interactive. */
   revision: z.number().int().nonnegative().optional(),
-  requirements: z.array(RequirementSchema).optional(),
-  requirementError: z.literal(true).optional(),
   /** ASSISTANT trip replies. A malformed trace is dropped rather than nulling the whole metadata. */
   trace: TurnTraceSchema.optional().catch(undefined),
 });

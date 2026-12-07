@@ -3,6 +3,7 @@
 import type { Command, Message, Page } from '@autix/contracts'
 import { useQueryClient, type InfiniteData } from '@tanstack/react-query'
 import { ArrowDown } from 'lucide-react'
+import dynamic from 'next/dynamic'
 import { usePathname, useRouter } from 'next/navigation'
 import { useLocale, useTranslations } from 'next-intl'
 import {
@@ -20,12 +21,9 @@ import { ApiRequestError } from '@/features/auth/api-client'
 import { useAuth } from '@/features/auth/auth-store'
 import { usePendingPrompt } from '@/features/auth/pending-prompt'
 import { createConversation } from '@/features/conversations/api'
-import { HistoryDrawer } from '@/features/conversations/HistoryDrawer'
 import { messagesKey, useMessages } from '@/features/conversations/queries'
 import { useCountdown } from '@/lib/use-countdown'
 import { LiveTripPanels } from '@/features/panels/LiveTripPanels'
-import { MobileSheet } from '@/features/panels/MobileSheet'
-import { MobileTrip } from '@/features/panels/MobileTrip'
 import { PanelTabs, SaveTripButton } from '@/features/panels/TripPanels'
 import { panelTabs, type PanelTab } from '@/features/panels/tabs'
 import { useIsDesktop } from '@/lib/use-media-query'
@@ -38,6 +36,18 @@ import { useStickToBottom } from './use-stick-to-bottom'
 import { uiStateKey, useUIState } from './ui-state'
 
 const CHIP_COUNT = 4
+const HistoryDrawer = dynamic(
+  () => import('@/features/conversations/HistoryDrawer').then((m) => m.HistoryDrawer),
+  { ssr: false },
+)
+const MobileSheet = dynamic(
+  () => import('@/features/panels/MobileSheet').then((m) => m.MobileSheet),
+  { ssr: false },
+)
+const MobileTrip = dynamic(
+  () => import('@/features/panels/MobileTrip').then((m) => m.MobileTrip),
+  { ssr: false },
+)
 
 /** '/chat' → null；'/chat/abc' → 'abc'；多于一段取第一段。 */
 export function conversationIdFromPath(pathname: string): string | null {
@@ -78,6 +88,7 @@ export function ChatScreen(): ReactNode {
 
   const [input, setInput] = useState('')
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [drawerMounted, setDrawerMounted] = useState(false)
   const [sheetOpen, setSheetOpen] = useState(false)
   const isDesktop = useIsDesktop()
   const [panelTab, setPanelTab] = useState<PanelTab>('plan')
@@ -258,6 +269,20 @@ export function ChatScreen(): ReactNode {
     composerRef.current?.focus()
   }
 
+  const toggleDrawer = useCallback(() => {
+    setDrawerMounted(true)
+    setDrawerOpen((open) => !open)
+  }, [])
+  const closeDrawer = useCallback(() => setDrawerOpen(false), [])
+  const openSheet = useCallback(() => setSheetOpen(true), [])
+  const closeSheet = useCallback(() => setSheetOpen(false), [])
+  const handleLoadMore = useCallback(() => {
+    if (!generating && !busyRef.current) void query.fetchNextPage()
+  }, [generating, query])
+  const handleCommand = useCallback((command: Command) => {
+    void sendCommand(command)
+  }, [sendCommand])
+
   const isNewChat = viewId === null
   let body: ReactNode = null
   if (loadingInitial) {
@@ -300,15 +325,17 @@ export function ChatScreen(): ReactNode {
         right={isDesktop ? <SaveTripButton /> : null}
         drawerButtonRef={drawerButtonRef}
         drawerOpen={drawerOpen}
-        onToggleDrawer={() => setDrawerOpen((open) => !open)}
+        onToggleDrawer={toggleDrawer}
       />
-      <HistoryDrawer
-        open={drawerOpen}
-        onClose={() => setDrawerOpen(false)}
-        activeId={viewId}
-        isBlankNewChat={viewId === null && input === ''}
-        returnFocusRef={drawerButtonRef}
-      />
+      {drawerMounted ? (
+        <HistoryDrawer
+          open={drawerOpen}
+          onClose={closeDrawer}
+          activeId={viewId}
+          isBlankNewChat={viewId === null && input === ''}
+          returnFocusRef={drawerButtonRef}
+        />
+      ) : null}
       <div className="flex min-h-0 flex-1 gap-8 px-4 pb-4 lg:px-8 lg:pt-2 lg:pb-10">
         <section aria-labelledby={chatLabelId} className="flex min-h-0 w-full min-w-0 flex-col gap-3 lg:max-w-[420px] lg:flex-[1_1_340px]">
           <span id={chatLabelId} className="px-0.5 pt-1 pb-2 text-[13px] text-trip-muted">
@@ -327,9 +354,7 @@ export function ChatScreen(): ReactNode {
               loadMoreFailed={
                 query.isFetchNextPageError && !query.isFetchingNextPage
               }
-              onLoadMore={() => {
-                if (!generating && !busyRef.current) void query.fetchNextPage()
-              }}
+              onLoadMore={handleLoadMore}
             >
               {body}
             </MessageList>
@@ -350,7 +375,7 @@ export function ChatScreen(): ReactNode {
             <PillButton
               variant="trip-outline"
               size="sm"
-              onClick={() => setSheetOpen(true)}
+              onClick={openSheet}
             >
               {t('viewTrip')}
             </PillButton>
@@ -374,21 +399,21 @@ export function ChatScreen(): ReactNode {
               draft={draft}
               markPlayed={stream.markPlayed}
               busy={generating || uiState.isPending}
-              onCommand={(command) => void sendCommand(command)}
+              onCommand={handleCommand}
               conversationId={viewId}
             />
           </aside>
         ) : null}
       </div>
-      {!isDesktop ? (
-        <MobileSheet open={sheetOpen} onClose={() => setSheetOpen(false)}>
+      {!isDesktop && sheetOpen ? (
+        <MobileSheet open={sheetOpen} onClose={closeSheet}>
           <MobileTrip
             key={viewId ?? 'new'}
             data={panelData}
             draft={draft}
             markPlayed={stream.markPlayed}
             busy={generating || uiState.isPending}
-            onCommand={(command) => void sendCommand(command)}
+            onCommand={handleCommand}
             conversationId={viewId}
           />
         </MobileSheet>

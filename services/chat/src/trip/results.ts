@@ -75,23 +75,67 @@ function leaves(value: unknown): string[] {
   return [];
 }
 
-/** The tool content's string and number values, unescaped, one per line. */
-function decoded(content: string): string | null {
+function tryParseJson(content: string): unknown {
+  const first = content.trimStart()[0];
+  if (first !== '{' && first !== '[' && first !== '"') return undefined;
   try {
-    return leaves(JSON.parse(content)).join('\n');
+    return JSON.parse(content);
   } catch {
-    return null;
+    return undefined;
   }
+}
+
+type PreparedContent = {
+  raw: string;
+  parsed: unknown;
+  haystacks: readonly string[] | null;
+  hotelsById: ReadonlyMap<string, CompactHotel> | null;
+};
+
+function prepareContent(content: string): PreparedContent {
+  const parsed = tryParseJson(content);
+  let hotelsById: Map<string, CompactHotel> | null = null;
+  const list = parsed !== undefined ? CompactHotelsSchema.safeParse(parsed) : null;
+  if (list?.success) {
+    hotelsById = new Map();
+    for (const raw of list.data.hotels) {
+      const hotel = CompactHotelSchema.safeParse(raw);
+      if (hotel.success) hotelsById.set(String(hotel.data.hotelId), hotel.data);
+    }
+  }
+  return { raw: content, parsed, haystacks: null, hotelsById };
+}
+
+function getHaystacks(prepared: PreparedContent): readonly string[] {
+  if (prepared.haystacks) return prepared.haystacks;
+  const haystacks = [normalize(prepared.raw)];
+  if (prepared.parsed !== undefined) {
+    const flat = normalize(leaves(prepared.parsed).join('\n'));
+    if (flat && flat !== haystacks[0]) haystacks.push(flat);
+  }
+  prepared.haystacks = haystacks;
+  return haystacks;
+}
+
+function appearsInHaystacks(haystacks: readonly string[], value: string): boolean {
+  const needle = normalize(value);
+  if (!needle) return false;
+  const escaped = normalize(JSON.stringify(value).slice(1, -1));
+  return haystacks.some((haystack) => haystack.includes(needle) || haystack.includes(escaped));
+}
+
+function plainAppears(haystack: string, value: string): boolean {
+  const needle = normalize(value);
+  return needle.length > 0 && normalize(haystack).includes(needle);
 }
 
 /** True when `value` occurs in the tool content as raw, JSON-escaped or JSON-decoded text. */
 export function appears(content: string, value: string): boolean {
   const needle = normalize(value);
   if (!needle) return false;
-  const escaped = normalize(JSON.stringify(value).slice(1, -1));
-  return [content, decoded(content) ?? '']
-    .map(normalize)
-    .some((haystack) => haystack.includes(needle) || haystack.includes(escaped));
+  const parsed = tryParseJson(content);
+  const haystacks = parsed !== undefined ? [normalize(content), normalize(leaves(parsed).join('\n'))] : [normalize(content)];
+  return appearsInHaystacks(haystacks, value);
 }
 
 export function hasNumber(content: string, n: number): boolean {
@@ -105,8 +149,8 @@ function localized(original: string, translation: string | null): LocalizedText 
   return { original, translation: text === original ? null : text };
 }
 
-function groundText(text: LocalizedText, content: string): LocalizedText | null {
-  return appears(content, text.original) ? localized(text.original, text.translation) : null;
+function groundText(text: LocalizedText, haystacks: readonly string[]): LocalizedText | null {
+  return appearsInHaystacks(haystacks, text.original) ? localized(text.original, text.translation) : null;
 }
 
 type GroundedItem = Omit<ResultItem, 'ref'>;
@@ -115,20 +159,41 @@ type GroundedItem = Omit<ResultItem, 'ref'>;
  * Builds cards from the cited, successful tool result. A hotel found by id takes its facts from the
  * hotel's record; any other item keeps only the copied fields whose values occur in the result.
  */
-export function groundResults(input: ShowResultsInput, results: ToolResult[], sourceByRef?: Map<string, string>): ResultGroup {
-  const contentByCall = new Map(results.filter((r) => !r.isError).map((r) => [r.callId, r.content]));
+export function groundResultsDetailed(
+  input: ShowResultsInput,
+  results: ToolResult[],
+  sourceByRef?: Map<string, string>,
+): { group: ResultGroup; droppedIndices: number[] } {
+  const rawByCall = new Map(results.filter((r) => !r.isError).map((r) => [r.callId, r.content]));
+  const preparedByCall = new Map<string, PreparedContent>();
   const items: ResultItem[] = [];
-  for (const item of input.items) {
-    const content = contentByCall.get(item.source);
-    if (content === undefined) continue;
-    const hotel = findHotel(content, item.id);
-    const grounded = hotel ? fromHotel(item, hotel) : fromCopy(item, content);
-    if (!grounded) continue;
+  const droppedIndices: number[] = [];
+  for (const [index, item] of input.items.entries()) {
+    const content = rawByCall.get(item.source);
+    if (content === undefined) {
+      droppedIndices.push(index);
+      continue;
+    }
+    let prepared = preparedByCall.get(item.source);
+    if (!prepared) {
+      prepared = prepareContent(content);
+      preparedByCall.set(item.source, prepared);
+    }
+    const hotel = item.id !== null ? (prepared.hotelsById?.get(item.id) ?? null) : null;
+    const grounded = hotel ? fromHotel(item, hotel) : fromCopy(item, prepared);
+    if (!grounded) {
+      droppedIndices.push(index);
+      continue;
+    }
     const ref = `r${items.length + 1}`;
     items.push({ ref, ...grounded });
     sourceByRef?.set(ref, item.source);
   }
-  return { panel: input.panel, items };
+  return { group: { panel: input.panel, items }, droppedIndices };
+}
+
+export function groundResults(input: ShowResultsInput, results: ToolResult[], sourceByRef?: Map<string, string>): ResultGroup {
+  return groundResultsDetailed(input, results, sourceByRef).group;
 }
 
 // The hotel shape compactToolContent emits; a record that does not fit falls back to copy-and-check.
@@ -149,23 +214,6 @@ const CompactHotelsSchema = z.object({ hotels: z.array(z.unknown()) });
 /** compactToolContent writes lowestPrice as `${amount} ${currency}`. */
 const LOWEST_PRICE = /^(\d+(?:\.\d+)?) (\S{1,10})$/;
 
-function findHotel(content: string, id: string | null): CompactHotel | null {
-  if (id === null) return null;
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(content);
-  } catch {
-    return null;
-  }
-  const list = CompactHotelsSchema.safeParse(parsed);
-  if (!list.success) return null;
-  for (const raw of list.data.hotels) {
-    const hotel = CompactHotelSchema.safeParse(raw);
-    if (hotel.success && String(hotel.data.hotelId) === id) return hotel.data;
-  }
-  return null;
-}
-
 /**
  * The title must name the hotel the id points at, so a mixed-up id drops the card. English titles use nameEn and
  * Chinese ones name (SHOW_RESULTS_RULES), so the card keeps the provider name the title matched, an exact match first.
@@ -173,10 +221,12 @@ function findHotel(content: string, id: string | null): CompactHotel | null {
 function fromHotel(item: ResultItemInput, hotel: CompactHotel): GroundedItem | null {
   const names = [hotel.name, hotel.nameEn].filter((n): n is string => Boolean(n));
   const title = normalize(item.title.original);
-  const name = names.find((n) => normalize(n) === title) ?? names.find((n) => appears(n, item.title.original));
+  const name =
+    names.find((n) => normalize(n) === title) ??
+    names.find((n) => title.length >= Math.ceil(normalize(n).length * 0.4) && plainAppears(n, item.title.original));
   if (!name) return null;
   const price = hotel.lowestPrice?.match(LOWEST_PRICE);
-  const listed = [...hotel.hotelAmenities, ...hotel.tags];
+  const listed = [...hotel.hotelAmenities, ...hotel.tags].map(normalize);
   return {
     id: item.id,
     title: localized(name, item.title.translation),
@@ -186,34 +236,37 @@ function fromHotel(item: ResultItemInput, hotel: CompactHotel): GroundedItem | n
     url: hotel.bookingUrl ?? null,
     image: hotel.imageUrl,
     details: [],
-    amenities: item.amenities.flatMap((a) =>
-      listed.some((entry) => appears(entry, a.original)) ? [localized(a.original, a.translation)] : [],
-    ),
+    amenities: item.amenities.flatMap((a) => {
+      const needle = normalize(a.original);
+      return needle && listed.some((entry) => entry.includes(needle)) ? [localized(a.original, a.translation)] : [];
+    }),
     summary: item.summary,
   };
 }
 
-function fromCopy(item: ResultItemInput, content: string): GroundedItem | null {
-  const title = groundText(item.title, content);
+function fromCopy(item: ResultItemInput, prepared: PreparedContent): GroundedItem | null {
+  const content = prepared.raw;
+  const haystacks = getHaystacks(prepared);
+  const title = groundText(item.title, haystacks);
   if (!title) return null;
-  const exact = (value: string | null | undefined) => (value && appears(content, value) ? value : null);
+  const exact = (value: string | null | undefined) => (value && appearsInHaystacks(haystacks, value) ? value : null);
   return {
     id: exact(item.id),
     title,
-    address: item.address ? groundText(item.address, content) : null,
+    address: item.address ? groundText(item.address, haystacks) : null,
     price:
-      item.price && hasNumber(content, item.price.amount) && appears(content, item.price.currency)
+      item.price && hasNumber(content, item.price.amount) && appearsInHaystacks(haystacks, item.price.currency)
         ? item.price
         : null,
     rating: typeof item.rating === 'number' && hasNumber(content, item.rating) ? item.rating : null,
     url: exact(item.url),
     image: exact(item.image),
     details: item.details.flatMap((d) => {
-      const value = groundText(d.value, content);
+      const value = groundText(d.value, haystacks);
       return value ? [{ label: d.label, value }] : [];
     }),
     amenities: item.amenities.flatMap((a) => {
-      const text = groundText(a, content);
+      const text = groundText(a, haystacks);
       return text ? [text] : [];
     }),
     summary: item.summary,

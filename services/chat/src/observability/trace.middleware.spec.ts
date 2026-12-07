@@ -15,7 +15,6 @@ import type { Response } from 'express';
 import request from 'supertest';
 import { HumanMessage } from '@langchain/core/messages';
 import { LlmMeteringHandler } from '../llm/cost/llm-metering.js';
-import { httpDuration, registry } from './metrics.js';
 import { getLlmTotals, getTraceId } from './trace-context.js';
 import { TraceMiddleware } from './trace.middleware.js';
 
@@ -97,7 +96,6 @@ describe('TraceMiddleware', () => {
     server = app.getHttpServer();
   });
   beforeEach(() => {
-    registry.resetMetrics();
     accessInfo.mockClear();
   });
   afterAll(async () => {
@@ -153,24 +151,22 @@ describe('TraceMiddleware', () => {
     },
   );
 
-  it('records exactly one duration with the route template', async () => {
+  it('records one access log with the route template', async () => {
     await request(server).get('/t/123?secret=hidden').expect(200);
-    const metrics = await registry.getSingleMetricAsString(
-      'http_request_duration_seconds',
+    expect(accessInfo).toHaveBeenCalledTimes(1);
+    expect(accessInfo).toHaveBeenCalledWith(
+      expect.objectContaining({ method: 'GET', route: '/t/:id', status: 200 }),
+      'request completed',
     );
-    expect(metrics).toContain(
-      'http_request_duration_seconds_count{method="GET",route="/t/:id",status_code="200"} 1',
-    );
-    expect(metrics).not.toContain('route="/t/123"');
-    expect(metrics).not.toContain('hidden');
   });
 
   it('sets the trace header for unmatched routes', async () => {
     const response = await request(server).get('/missing').expect(404);
     expect(response.headers['x-trace-id']).toMatch(uuid);
-    expect(
-      await registry.getSingleMetricAsString('http_request_duration_seconds'),
-    ).toContain('route="unmatched",status_code="404"} 1');
+    expect(accessInfo).toHaveBeenCalledWith(
+      expect.objectContaining({ route: 'unmatched', status: 404 }),
+      'request completed',
+    );
   });
 
   it.each([
@@ -188,53 +184,45 @@ describe('TraceMiddleware', () => {
       code: 'VALIDATION_FAILED',
       message: 'Invalid request',
     });
-    expect(
-      await registry.getSingleMetricAsString('http_request_duration_seconds'),
-    ).toContain(
-      `http_request_duration_seconds_count{method="POST",route="unmatched",status_code="${status}"} 1`,
+    expect(accessInfo).toHaveBeenCalledWith(
+      expect.objectContaining({ method: 'POST', route: 'unmatched', status }),
+      'request completed',
     );
   });
 
-  it('records one duration when the client aborts an SSE response', async () => {
-    const observation = vi.spyOn(httpDuration, 'observe');
-    try {
-      const url = await app.getUrl();
-      await new Promise<void>((resolve, reject) => {
-        const client = get(
-          `${url}/t/stream`,
-          { headers: { 'x-trace-id': 'aborted-trace' } },
-          (response) => {
-            expect(response.headers['x-trace-id']).toBe('aborted-trace');
-            response.once('data', () => {
-              response.destroy();
-              resolve();
-            });
-          },
-        );
-        client.on('error', reject);
-      });
-      await vi.waitFor(() => expect(observation).toHaveBeenCalledTimes(1));
-      expect(observation.mock.calls[0][0]).toEqual({
+  it('records one access log when the client aborts an SSE response', async () => {
+    const url = await app.getUrl();
+    await new Promise<void>((resolve, reject) => {
+      const client = get(
+        `${url}/t/stream`,
+        { headers: { 'x-trace-id': 'aborted-trace' } },
+        (response) => {
+          expect(response.headers['x-trace-id']).toBe('aborted-trace');
+          response.once('data', () => {
+            response.destroy();
+            resolve();
+          });
+        },
+      );
+      client.on('error', reject);
+    });
+    await vi.waitFor(() => expect(accessInfo).toHaveBeenCalledTimes(1));
+    expect(accessInfo).toHaveBeenCalledWith(
+      expect.objectContaining({
         method: 'GET',
         route: '/t/stream',
-        status_code: '200',
-      });
-      expect(accessInfo).toHaveBeenCalledWith(
-        expect.objectContaining({
-          aborted: true,
-          llm: {
-            calls: 1,
-            inputTokens: 100,
-            cachedInputTokens: 0,
-            outputTokens: 0,
-            costUsd: 0.00025,
-            estimated: true,
-          },
-        }),
-        'request completed',
-      );
-    } finally {
-      observation.mockRestore();
-    }
+        status: 200,
+        aborted: true,
+        llm: {
+          calls: 1,
+          inputTokens: 100,
+          cachedInputTokens: 0,
+          outputTokens: 0,
+          costUsd: 0.00025,
+          estimated: true,
+        },
+      }),
+      'request completed',
+    );
   });
 });

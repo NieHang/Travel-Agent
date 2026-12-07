@@ -103,7 +103,7 @@ export async function* runEffect(
         'Replace these closed stops with open wiki sights. Call write_day for each affected day and preserve the rest of the itinerary.',
         ...violations.map(v => `Day ${v.dayIndex + 1} (${v.date}): ${v.placeTitle} is closed.`),
       ].join('\n');
-      const repairEdits = new Edits(next, target);
+      const repairEdits = new Edits(next, target, false);
       for await (const event of llm.respond('revise', { text: repairPrompt, state: next, history: [], target }, signal)) {
         signal.throwIfAborted();
         if (event.type === 'text' || event.type === 'discard_text') continue;
@@ -135,10 +135,11 @@ export async function* runEffect(
 }
 
 async function applyEdits(llm: TripLlm, next: TripState, edits: Edits, signal: AbortSignal) {
-  const rewritten = await Promise.all(
-    [...edits.days].map(async ([i, day]) => [i, { ...day, stops: await llm.extractStops(day, next.locale, signal) }] as const),
-  );
-  if (edits.preamble !== undefined) Object.assign(next, await llm.extractBrief(edits.preamble, next.locale, signal));
+  const [rewritten, brief] = await Promise.all([
+    Promise.all([...edits.days].map(async ([i, day]) => [i, { ...day, stops: await llm.extractStops(day, next.locale, signal) }] as const)),
+    edits.preamble !== undefined ? llm.extractBrief(edits.preamble, next.locale, signal) : Promise.resolve(null),
+  ]);
+  if (brief) Object.assign(next, brief);
   Object.assign(next, splice(next, { days: new Map(rewritten), preamble: edits.preamble, nights: edits.nights }));
 }
 
@@ -149,14 +150,14 @@ type Extraction<T> = {
   result: { status: 'pending' } | { status: 'done'; value: T } | { status: 'failed'; error: unknown };
 };
 
-function extraction<T>(cache: Map<string, Extraction<T>>, key: string, start: () => Promise<T>): Extraction<T> {
+function extraction<T>(cache: Map<string, Extraction<T>>, key: string, start: () => Promise<T>, onSettle?: () => void): Extraction<T> {
   const cached = cache.get(key);
   if (cached) return cached;
   const entry: Extraction<T> = { promise: start(), result: { status: 'pending' } };
   // A withdrawn input may never be awaited by finish.
   void entry.promise.then(
-    value => { entry.result = { status: 'done', value }; },
-    (error: unknown) => { entry.result = { status: 'failed', error }; },
+    value => { entry.result = { status: 'done', value }; onSettle?.(); },
+    (error: unknown) => { entry.result = { status: 'failed', error }; onSettle?.(); },
   );
   cache.set(key, entry);
   return entry;
@@ -187,6 +188,8 @@ class Drafting {
   private lodging: Lodging | null = null;
   private settled: ReturnType<typeof settledDraft> = { preamble: null, days: [] };
   private hadText = false;
+  private version = 0;
+  private lastCheckedVersion = -1;
   shown: Written = { preamble: null, tip: null, todos: [], days: [], footer: '' };
 
   constructor(private readonly llm: TripLlm, private readonly state: TripState, private readonly signal: AbortSignal) {}
@@ -198,18 +201,18 @@ class Drafting {
   private assignDays(days: Draft['days']): Draft['days'] {
     const { lodging, requirements } = this.state;
     if (!lodging) return days;
-    const refs = assignLodging(lodging, requirements.departureDate, days.map(day => day.stayRef));
+    const refs = assignLodging(lodging, requirements.departureDate, days.map(day => day.stayRef), requirements.returnDate);
     return days.map((day, i) => ({
       ...day, stayRef: refs[i], body: day.body.split('\n').filter(line => !STAY_LINE.test(line)).join('\n').trim(),
     }));
   }
 
   private brief(preamble: string) {
-    return extraction(this.briefs, preamble, () => this.llm.extractBrief(preamble, this.state.locale, this.signal));
+    return extraction(this.briefs, preamble, () => this.llm.extractBrief(preamble, this.state.locale, this.signal), () => { this.version++; });
   }
 
   private dayStops(day: Omit<PlanDay, 'stops'>) {
-    return extraction(this.stops, dayText(day), () => this.llm.extractStops(day, this.state.locale, this.signal));
+    return extraction(this.stops, dayText(day), () => this.llm.extractStops(day, this.state.locale, this.signal), () => { this.version++; });
   }
 
   progress(text: string): Written | null {
@@ -217,13 +220,16 @@ class Drafting {
     const withdrawn = this.hadText && !text;
     this.hadText = Boolean(text);
     const lines = text.slice(0, text.lastIndexOf('\n') + 1);
-    if (lines !== this.lines || stays !== this.stays || lodging !== this.lodging) {
+    const inputChanged = lines !== this.lines || stays !== this.stays || lodging !== this.lodging;
+    if (!withdrawn && !inputChanged && this.version === this.lastCheckedVersion) return null;
+    if (inputChanged) {
       this.lines = lines;
       this.stays = stays;
       this.lodging = lodging;
       const draft = settledDraft(lines, stays);
       this.settled = { preamble: draft.preamble === null ? null : stripStaysLine(draft.preamble), days: this.assignDays(draft.days) };
     }
+    this.lastCheckedVersion = this.version;
     const { preamble, days } = this.settled;
     const brief = preamble === null ? null : this.brief(preamble).result;
     if (brief?.status === 'failed') throw brief.error;
@@ -261,11 +267,13 @@ class Edits {
   constructor(
     private readonly state: TripState,
     private readonly target: EditTarget,
+    private readonly allowPreamble = true,
   ) {}
 
   apply(call: EditCall): string {
     if (call.name === WRITE_DAY) return this.writeDay(call.args.day, call.args.markdown);
     if (call.name === USE_STAY) return this.useStay(call.args.hotelId, call.args.days);
+    if (!this.allowPreamble) return `The overview is not part of this edit. Only rewrite day ${listed(this.target.days)}.`;
     this.preamble = stripStaysLine(call.args.markdown);
     return 'ok';
   }

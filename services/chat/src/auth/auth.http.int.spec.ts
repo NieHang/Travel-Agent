@@ -18,7 +18,6 @@ describe('auth HTTP', () => {
   let server: Server;
 
   beforeAll(async () => {
-    vi.stubEnv('LLM_DEMO_ROUTES', '1');
     ({ app, prisma, server } = await createTestApp());
   });
 
@@ -244,14 +243,8 @@ describe('auth HTTP', () => {
 
     it('白名单：/health 无需登录', () => request(server).get('/health').expect(200));
 
-    it('现有 demo 接口受保护', () =>
-      request(server).post('/api/langchain/prompt-preview').send({ input: 'x' }).expect(401));
-
-    it.each([
-      ['get', '/hello'],
-      ['post', '/requirement/extract'],
-    ] as const)('根控制器的其余接口受保护：%s %s', async (method, path) => {
-      const res = await request(server)[method](path).expect(401);
+    it('根控制器的 /hello 接口受保护', async () => {
+      const res = await request(server).get('/hello').expect(401);
       expect(res.body.code).toBe('TOKEN_MISSING');
     });
 

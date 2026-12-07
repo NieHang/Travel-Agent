@@ -166,11 +166,13 @@ function tripView(s: TripState, images: TripImages): TripView {
     })),
     hotels: stays.length ? stays : fromResults('hotels'),
     stayPlan: s.preamble === null ? [] : segments(s).map((seg) => {
-      const allowed = allowedStayRefs(s.lodging, r.departureDate, seg.nights.from);
+      const sets = Array.from({ length: seg.nights.to - seg.nights.from + 1 }, (_, i) =>
+        allowedStayRefs(s.lodging, r.departureDate, seg.nights.from + i),
+      ).filter((refs): refs is ReadonlySet<string> => refs !== null);
       return {
         nights: seg.nights,
         stay: stays.find((h) => h.ref === seg.stayRef) ?? null,
-        options: allowed === null ? stays : stays.filter((h) => allowed.has(h.ref)),
+        options: sets.length ? stays.filter((h) => sets.every((refs) => refs.has(h.ref))) : stays,
       };
     }),
     routes: fromResults('routes'),
@@ -182,5 +184,8 @@ const CLOCK = /^(?:[01]?\d|2[0-3]):[0-5]\d$/;
 
 function isLate(time: string | null, closes: string | null): boolean {
   if (time === null || closes === null || !CLOCK.test(time) || !CLOCK.test(closes)) return false;
-  return time.padStart(5, '0') >= closes.padStart(5, '0');
+  const t = time.padStart(5, '0');
+  const c = closes.padStart(5, '0');
+  if (c < '06:00' && t >= '12:00') return false;
+  return t >= c;
 }

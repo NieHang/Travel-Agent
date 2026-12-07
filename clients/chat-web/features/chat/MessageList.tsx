@@ -7,6 +7,7 @@ import {
   type Message,
 } from '@autix/contracts'
 import {
+  memo,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -74,7 +75,7 @@ function replyKeys(messages: Message[]): {
   }
 }
 
-export function MessageList({
+export const MessageList = memo(function MessageList({
   scrollRef,
   messages,
   pending,
@@ -182,6 +183,7 @@ export function MessageList({
       }),
     [messages, keys, activeRevision, generating, onCommand],
   )
+  const pendingTrace = useMemo(() => (pending ? { steps: pending.steps } : null), [pending])
   const bubbles = [...historyBubbles]
   if (pending) {
     // Streamed components only become actionable once the turn is saved.
@@ -191,7 +193,7 @@ export function MessageList({
         role="ASSISTANT"
         content={pending.text}
         status="running"
-        trace={{ steps: pending.steps }}
+        trace={pendingTrace}
         components={pending.components}
       />,
     )
@@ -222,7 +224,7 @@ export function MessageList({
       </div>
     </div>
   )
-}
+})
 
 /**
  * A failed or stopped reply resends the command that asked for it. Its trip state was never

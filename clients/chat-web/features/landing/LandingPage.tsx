@@ -8,7 +8,6 @@ import { Logo } from '@/components/ui/Logo'
 import { LocaleSwitch } from '@/components/ui/LocaleSwitch'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { useAuth } from '@/features/auth/auth-store'
-import { getTripMock } from '@/features/panels/mock'
 import { enter } from '@/lib/motion'
 import { PromptForm } from './PromptForm'
 import { FloatingCards } from './floating-cards'
@@ -31,6 +30,6 @@ export function LandingPage() {
       <motion.p {...enter(2, Boolean(reduced))} className="max-w-xl text-base sm:text-lg">{t('subtitle')}</motion.p>
       <motion.div {...enter(3, Boolean(reduced))} className="w-full"><PromptForm /></motion.div>
     </main>
-    <FloatingCards data={getTripMock(locale === 'en' ? 'en' : 'zh')} />
+    <FloatingCards locale={locale === 'en' ? 'en' : 'zh'} />
   </div>
 }

@@ -15,9 +15,9 @@ import type {
 } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
-export type { ConversationRow };
+type ConversationSummary = Pick<ConversationRow, 'id' | 'title' | 'createdAt' | 'updatedAt'>;
 
-function toConversationContract(row: ConversationRow): Conversation {
+function toConversationContract(row: ConversationSummary): Conversation {
   return {
     id: row.id,
     title: row.title,
@@ -53,13 +53,12 @@ function escapeLike(raw: string): string {
 export class ConversationsService {
   constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
 
-  /** 不存在或不属于该用户一律 404，不泄露存在性。 */
-  async assertOwned(userId: string, id: string): Promise<ConversationRow> {
+  async assertOwned(userId: string, id: string): Promise<void> {
     const row = await this.prisma.conversation.findFirst({
       where: { id, userId },
+      select: { id: true },
     });
     if (!row) throw new AppException('CONVERSATION_NOT_FOUND', 404);
-    return row;
   }
 
   async list(
@@ -85,6 +84,7 @@ export class ConversationsService {
     }
     const rows = await this.prisma.conversation.findMany({
       where,
+      select: { id: true, title: true, createdAt: true, updatedAt: true },
       orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
       take: query.limit + 1,
     });
@@ -123,8 +123,8 @@ export class ConversationsService {
   }
 
   async remove(userId: string, id: string): Promise<void> {
-    await this.assertOwned(userId, id);
-    await this.prisma.conversation.deleteMany({ where: { id, userId } });
+    const { count } = await this.prisma.conversation.deleteMany({ where: { id, userId } });
+    if (count === 0) throw new AppException('CONVERSATION_NOT_FOUND', 404);
   }
 
   async listMessages(

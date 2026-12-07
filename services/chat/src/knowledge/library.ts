@@ -7,7 +7,11 @@ import { parsePage, type WikiPage } from './page.js';
 const root = fileURLToPath(new URL('../../knowledge/wiki/', import.meta.url));
 const logger = new Logger('Wiki');
 
-export function loadLibrary(dir = root, onError = (message: string) => logger.warn(message)) {
+let cachedDefault: ReadonlyMap<string, WikiPage> | undefined;
+
+export function loadLibrary(dir = root, onError?: (message: string) => void): ReadonlyMap<string, WikiPage> {
+  if (dir === root && !onError && cachedDefault) return cachedDefault;
+  const report = onError ?? ((message: string) => logger.warn(message));
   const pages = new Map<string, WikiPage>();
   for (const file of readdirSync(dir, { recursive: true, withFileTypes: true })) {
     if (!file.isFile() || !file.name.endsWith('.md')) continue;
@@ -16,8 +20,10 @@ export function loadLibrary(dir = root, onError = (message: string) => logger.wa
     try {
       pages.set(id, parsePage(id, readFileSync(path, 'utf8')));
     } catch (error) {
-      onError(`Skipping ${path}: ${error instanceof Error ? error.message : String(error)}`);
+      report(`Skipping ${path}: ${error instanceof Error ? error.message : String(error)}`);
     }
   }
-  return new Map([...pages].sort(([a], [b]) => a.localeCompare(b)));
+  const sorted = new Map([...pages].sort(([a], [b]) => a.localeCompare(b)));
+  if (dir === root && !onError) cachedDefault = sorted;
+  return sorted;
 }

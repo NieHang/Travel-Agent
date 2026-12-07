@@ -76,7 +76,7 @@ export function countNights({ departureDate, returnDate }: Requirements): number
 
 const oneBased = (indices: number[]) => indices.map((i) => i + 1);
 
-const contextMessage = (state: TripState, target?: EditTarget) =>
+const contextMessage = (state: TripState, target?: EditTarget, includeToolResults = true) =>
   new HumanMessage(
     JSON.stringify({
       serverContext: {
@@ -84,8 +84,7 @@ const contextMessage = (state: TripState, target?: EditTarget) =>
         requirements: state.requirements,
         nights: countNights(state.requirements),
         locale: state.locale,
-        toolResults: state.toolResults,
-        tripDates: tripDates(state.requirements),
+        ...includeToolResults ? { toolResults: state.toolResults, tripDates: tripDates(state.requirements) } : {},
         plan: renderPlan(state, state.locale, { numbered: true }),
         ...target ? { target: { days: oneBased(target.days), nights: oneBased(target.nights) } } : {},
       },
@@ -119,7 +118,7 @@ export class ModelTripLlm implements TripLlm {
   async classify(input: { text: string; state: TripState; history: BaseMessage[] }, signal: AbortSignal): Promise<Classified> {
     const output = await createChatModel({ operation: 'trip.classify', callbacks: this.options.callbacks })
       .withStructuredOutput(ClassifyOutputSchema, { name: 'classify', method: 'functionCalling', strict: true })
-      .invoke([new SystemMessage(`${CLASSIFY_PROMPT}\nToday is ${this.today()}.`), ...input.history, contextMessage(input.state), new HumanMessage(input.text)], { signal, runName: 'trip.classify' });
+      .invoke([new SystemMessage(`${CLASSIFY_PROMPT}\nToday is ${this.today()}.`), ...input.history, contextMessage(input.state, undefined, false), new HumanMessage(input.text)], { signal, runName: 'trip.classify' });
     return ClassifyOutputSchema.parse(output);
   }
 

@@ -7,7 +7,6 @@ import {
 import { FakeListChatModel } from '@langchain/core/utils/testing';
 import type { ChatGeneration, LLMResult } from '@langchain/core/outputs';
 import { createLogger } from '../../observability/logger.js';
-import { registry } from '../../observability/metrics.js';
 import {
   createLlmTotals,
   runWithTrace,
@@ -63,7 +62,6 @@ const records = (): Record<string, unknown>[] =>
 
 beforeEach(() => {
   lines.length = 0;
-  registry.resetMetrics();
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -97,16 +95,6 @@ describe('LlmMeteringHandler', () => {
       expect(records()[0].durationMs).toEqual(expect.any(Number));
       expect(lines.join('')).not.toContain('private reply');
       expect(lines.join('')).not.toContain('aaaa');
-      const tokens = await registry.getSingleMetricAsString('llm_tokens_total');
-      expect(tokens).toContain('source="provider",kind="input"} 600');
-      expect(tokens).toContain('source="provider",kind="cached_input"} 400');
-      expect(tokens).toContain('source="provider",kind="output"} 200');
-      expect(
-        await registry.getSingleMetricAsString('llm_cost_usd_total'),
-      ).toContain('operation="trip.classify",source="provider"} 0.0046');
-      expect(
-        await registry.getSingleMetricAsString('llm_call_duration_seconds'),
-      ).toContain('operation="trip.classify",status="ok"} 1');
     },
   );
 

@@ -1,5 +1,5 @@
 'use client'
-import { useState, type ReactNode } from 'react'
+import { memo, useState, type ReactNode } from 'react'
 import type { Command, ResultItem, TripView } from '@autix/contracts'
 import { MapIcon, NotebookPen, SearchX, SquareCheckBig } from 'lucide-react'
 import { useFormatter, useTranslations } from 'next-intl'
@@ -42,7 +42,7 @@ export type LiveTripPanelsProps = {
  * The trip as a cover with a sheet over its lower edge. The desktop aside renders this only at
  * lg and up and the mobile sheet only below lg, so `lg:` variants switch between the two designs.
  */
-export function LiveTripPanels({
+export const LiveTripPanels = memo(function LiveTripPanels({
   tab, data, draft = NO_DRAFT, markPlayed = ignore, busy = false, onCommand, conversationId, tabs, footer, onOpenChecklist,
 }: LiveTripPanelsProps) {
   const [day, setDay] = useState(0)
@@ -77,7 +77,7 @@ export function LiveTripPanels({
       </div>
     </div>
   )
-}
+})
 
 function TabBody({ tab, data, draft, markPlayed, busy, onCommand, conversationId, dayCount, day, onDay, onOpenChecklist }: {
   tab: SheetTab

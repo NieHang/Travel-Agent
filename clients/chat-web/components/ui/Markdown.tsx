@@ -1,19 +1,48 @@
 'use client'
-import ReactMarkdown from 'react-markdown'
+import { memo, useMemo } from 'react'
+import ReactMarkdown, { type Components } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-export function Markdown({ content }: { content: string }) {
+
+const REMARK_PLUGINS = [remarkGfm]
+const COMPONENTS: Components = {
+  a: (props) => <a {...props} target="_blank" rel="noopener noreferrer" />,
+}
+
+function splitBlocks(content: string): string[] {
+  const lines = content.split('\n')
+  const blocks: string[] = []
+  let current: string[] = []
+  let inFence = false
+  for (const line of lines) {
+    if (/^\s*(?:```|~~~)/.test(line)) inFence = !inFence
+    if (!inFence && line.trim() === '') {
+      if (current.length) {
+        blocks.push(current.join('\n'))
+        current = []
+      }
+      continue
+    }
+    current.push(line)
+  }
+  if (current.length) blocks.push(current.join('\n'))
+  return blocks
+}
+
+const MarkdownBlock = memo(function MarkdownBlock({ block }: { block: string }) {
+  return (
+    <ReactMarkdown remarkPlugins={REMARK_PLUGINS} components={COMPONENTS}>
+      {block}
+    </ReactMarkdown>
+  )
+})
+
+export const Markdown = memo(function Markdown({ content }: { content: string }) {
+  const blocks = useMemo(() => splitBlocks(content), [content])
   return (
     <div className="space-y-3 break-words [&_h1]:text-xl [&_h1]:font-extrabold [&_h2]:text-lg [&_h2]:font-bold [&_h3]:font-bold [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_a]:underline [&_table]:w-full [&_td]:border [&_td]:p-2 [&_th]:border [&_th]:p-2">
-      <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
-        components={{
-          a: (props) => (
-            <a {...props} target="_blank" rel="noopener noreferrer" />
-          ),
-        }}
-      >
-        {content}
-      </ReactMarkdown>
+      {blocks.map((block, index) => (
+        <MarkdownBlock key={index} block={block} />
+      ))}
     </div>
   )
-}
+})

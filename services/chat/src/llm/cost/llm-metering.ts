@@ -8,11 +8,6 @@ import {
 import type { LLMResult } from '@langchain/core/outputs';
 import { createLogger } from '../../observability/logger.js';
 import {
-  llmCallDuration,
-  llmCost,
-  llmTokens,
-} from '../../observability/metrics.js';
-import {
   getLlmTotals,
   type LlmTotals,
 } from '../../observability/trace-context.js';
@@ -173,22 +168,6 @@ export class LlmMeteringHandler extends BaseCallbackHandler {
           ? rec
           : { ...rec, err: { name: err?.name, message: err?.message } };
       logger[rec.status === 'ok' ? 'info' : 'warn'](fields, 'llm call');
-      const labels = { model: rec.model, operation: rec.operation };
-      llmCallDuration.observe(
-        { ...labels, status: rec.status },
-        rec.durationMs / 1000,
-      );
-      const usageLabels = { ...labels, source: rec.usageSource };
-      llmTokens.inc(
-        { ...usageLabels, kind: 'input' },
-        rec.inputTokens - rec.cachedInputTokens,
-      );
-      llmTokens.inc(
-        { ...usageLabels, kind: 'cached_input' },
-        rec.cachedInputTokens,
-      );
-      llmTokens.inc({ ...usageLabels, kind: 'output' }, rec.outputTokens);
-      llmCost.inc(usageLabels, rec.costUsd);
       entry.totals?.add(rec);
     } catch {
       try {

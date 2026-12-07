@@ -243,7 +243,12 @@ export function summarizeStays(
   return { segments, hotelChanges };
 }
 
-export function assignLodging(plan: Lodging, departureDate: string | null | undefined, named: (string | null)[]): (string | null)[] {
+export function assignLodging(
+  plan: Lodging,
+  departureDate: string | null | undefined,
+  named: (string | null)[],
+  returnDate?: string | null,
+): (string | null)[] {
   const nights = named.map((_, i) => departureDate ? coveringStay(plan, dateAfter(departureDate, i)) : undefined);
   const winners = new Map<string, string | null>();
   for (const stay of plan) {
@@ -256,7 +261,11 @@ export function assignLodging(plan: Lodging, departureDate: string | null | unde
     const [winner] = stay.refs.toSorted((a, b) => (votes.get(b) ?? 0) - (votes.get(a) ?? 0));
     winners.set(stay.checkIn, winner ?? null);
   }
-  return nights.map((stay, i) => stay ? winners.get(stay.checkIn) ?? null : named[i]);
+  return nights.map((stay, i) => {
+    if (stay) return winners.get(stay.checkIn) ?? null;
+    if (departureDate && returnDate && dateAfter(departureDate, i) >= returnDate) return null;
+    return named[i];
+  });
 }
 
 export function syncLodgingRefs(
