@@ -97,6 +97,17 @@ describe('knowledge dates & closures property invariants', () => {
       { numRuns: 40 },
     );
   });
+
+  it('readWikiTool accepts up to 12 pages, rejects 13, and skips preloaded IDs', async () => {
+    const lib = loadLibrary();
+    const ids = [...lib.keys()].slice(0, 13);
+    const tool = readWikiTool(lib, 'en', ['2026-04-06'], [ids[0]]);
+    const out = await tool.invoke({ pages: ids.slice(0, 12) }) as WikiRead;
+    expect(out).toBeInstanceOf(WikiRead);
+    expect(out.content).toContain(`Wiki page "${ids[0]}" was already returned above.`);
+    expect(out.pages.map((p) => p.id)).toEqual(ids.slice(1, 12));
+    await expect(tool.invoke({ pages: ids })).rejects.toThrow();
+  });
 });
 
 describe('cursor, geography & travel-leg property invariants', () => {

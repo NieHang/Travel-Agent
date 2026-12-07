@@ -19,8 +19,9 @@ export function readWikiTool(
   library: ReadonlyMap<string, WikiPage>,
   locale: 'zh' | 'en',
   dates: readonly string[] = [],
+  preloaded: Iterable<string> = [],
 ): StructuredToolInterface {
-  const returned = new Set<string>();
+  const returned = new Set<string>(preloaded);
   return tool(async ({ pages }: { pages: string[] }) => {
     const reading: WikiPageRef[] = [];
     const sections = pages.map(id => {
@@ -40,7 +41,7 @@ export function readWikiTool(
     name: READ_WIKI,
     description: 'Read city entries and linked wiki pages by ID. Request the pages needed for this round together.',
     schema: z.object({
-      pages: z.array(z.string()).min(1).max(6).describe('Lowercase wiki page IDs from the entry list or [[...]] links, e.g. "kyoto" or "kyoto/kiyomizu-dera" (never display titles).'),
+      pages: z.array(z.string()).min(1).max(12).describe('Lowercase wiki page IDs from the entry list or [[...]] links, e.g. "kyoto" or "kyoto/kiyomizu-dera" (never display titles).'),
     }),
   });
 }

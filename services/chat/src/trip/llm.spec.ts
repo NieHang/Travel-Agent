@@ -1,6 +1,7 @@
 import { AIMessage, AIMessageChunk, HumanMessage, type BaseMessage } from '@langchain/core/messages';
-import { DynamicStructuredTool, tool } from '@langchain/core/tools';
+import { DynamicStructuredTool, tool, type StructuredToolInterface } from '@langchain/core/tools';
 import { convertToOpenAITool } from '@langchain/core/utils/function_calling';
+import fc from 'fast-check';
 import { z } from 'zod';
 import type { Classified } from './commands.js';
 import { BaseCallbackHandler } from '@langchain/core/callbacks/base';
@@ -29,10 +30,11 @@ vi.mock('../llm/model.factory.js', () => ({
   })),
 }));
 
-import { CLASSIFY_PROMPT, LOCATE_PROMPT, countNights, ModelTripLlm, type LlmTask, type RespondInput } from './llm.js';
+import { CLASSIFY_PROMPT, knownJapanPlace, LOCATE_PROMPT, countNights, ModelTripLlm, type LlmTask, type RespondInput } from './llm.js';
 import { HOTEL_PLACE_RULE } from './prompts.js';
 import { initialState } from './state.js';
-import { editTools } from './tool-loop.js';
+import { editTools, type LoopEvent } from './tool-loop.js';
+import { loadLibrary, READ_WIKI, WikiRead } from '../knowledge/index.js';
 import { createChatModel } from '../llm/model.factory.js';
 
 const signal = () => new AbortController().signal;
@@ -115,8 +117,8 @@ describe('ModelTripLlm', () => {
     const llm = new ModelTripLlm();
     await llm.classify({ text: 'next', state: initialState(), history: [] }, signal());
     expect(model.classify.mock.calls.at(-1)?.[1]).toMatchObject({ runName: 'trip.classify' });
-    model.classify.mockResolvedValue({ japan: 'Kyoto', outside: [] });
-    await llm.locate('Kyoto', signal());
+    model.classify.mockResolvedValue({ japan: null, outside: ['Lisbon'] });
+    await llm.locate('Lisbon', signal());
     expect(model.classify.mock.calls.at(-1)?.[1]).toMatchObject({ runName: 'trip.locate' });
     await respond(llm, 'answer');
     expect(model.streamOptions.at(-1)).toMatchObject({ runName: 'trip.respond' });
@@ -201,6 +203,100 @@ describe('ModelTripLlm', () => {
     const [sent] = model.classify.mock.calls[0] as [BaseMessage[]];
     expect(systemText(sent)).not.toContain('Planning rules:');
   });
+
+  it('fast-paths known Japan destinations without calling createChatModel and falls back on unrecognized strings', async () => {
+    const library = loadLibrary();
+    const llm = new ModelTripLlm();
+    const knownTokens = ['Japan', '日本', 'Tokyo', '東京', 'Kyoto', '京都', 'Osaka', '大阪', 'Nara', '奈良', 'Hokkaido', '北海道', 'Fukuoka', 'Hakone', 'Mount Fuji', '富士山'];
+    const separators = [' -> ', ' → ', '、', ', ', '，', '/', '／', '·', '+', ' & ', ' and '];
+
+    await fc.assert(
+      fc.asyncProperty(
+        fc.array(fc.constantFrom(...knownTokens), { minLength: 1, maxLength: 4 }),
+        fc.constantFrom(...separators),
+        async (tokens, sep) => {
+          const raw = `  ${tokens.join(sep)}  `;
+          vi.mocked(createChatModel).mockClear();
+          expect(knownJapanPlace(raw, library.values())).toEqual({ japan: raw.trim(), outside: [] });
+          expect(await llm.locate(raw, signal())).toEqual({ japan: raw.trim(), outside: [] });
+          expect(createChatModel).not.toHaveBeenCalled();
+        },
+      ),
+      { numRuns: 50 },
+    );
+
+    const outsideTokens = ['Seoul', 'Lisbon', '成都', 'Paris', 'Bangkok'];
+    await fc.assert(
+      fc.asyncProperty(
+        fc.constantFrom(...knownTokens),
+        fc.constantFrom(...outsideTokens),
+        fc.constantFrom(...separators),
+        fc.boolean(),
+        async (jp, outside, sep, outsideFirst) => {
+          const raw = outsideFirst ? `${outside}${sep}${jp}` : `${jp}${sep}${outside}`;
+          expect(knownJapanPlace(raw, library.values())).toBeNull();
+          vi.mocked(createChatModel).mockClear();
+          model.classify.mockResolvedValue({ japan: jp, outside: [outside] });
+          expect(await llm.locate(raw, signal())).toEqual({ japan: jp, outside: [outside] });
+          expect(createChatModel).toHaveBeenCalledWith({ operation: 'trip.locate', callbacks: undefined });
+        },
+      ),
+      { numRuns: 30 },
+    );
+
+    for (const fallback of [
+      '',
+      '   ',
+      'Seoul then Fukuoka',
+      '成都',
+      'Lisbon',
+      'Japan (fly into Tokyo, out of Osaka)',
+      'Tokyo 2 nights, Kyoto 1 night',
+      'Tokyo, ',
+    ]) {
+      expect(knownJapanPlace(fallback, library.values())).toBeNull();
+    }
+  });
+
+  it('preloads matched city wiki entry pages on itinerary turns, emits wiki_read, and marks them returned in read_wiki', async () => {
+    const state = {
+      ...initialState(3, 'en'),
+      requirements: { destination: '東京', preferences: 'VISIT OSAKA', departureDate: '2026-11-24', returnDate: '2026-11-27' },
+    };
+    const events: LoopEvent[] = [];
+    for await (const event of new ModelTripLlm().respond('itinerary', { state, text: '5 nights', history: [] }, signal())) {
+      events.push(event);
+    }
+    expect(events[0]).toEqual({
+      type: 'wiki_read',
+      pages: expect.arrayContaining([
+        { id: 'tokyo', title: 'Tokyo' },
+        { id: 'osaka', title: 'Osaka' },
+      ]),
+    });
+    expect(events[0].type === 'wiki_read' && events[0].pages).toHaveLength(2);
+    const context = JSON.parse(model.seen[0].at(-2)?.text ?? '{}') as { serverContext: { preloadedWiki?: string } };
+    expect(context.serverContext.preloadedWiki).toContain('# Tokyo');
+    expect(context.serverContext.preloadedWiki).toContain('# Osaka');
+    expect(context.serverContext.preloadedWiki).not.toContain('# Kyoto');
+
+    const readTool = model.bound.find((t) => t.name === READ_WIKI) as unknown as StructuredToolInterface;
+    const dup = await readTool.invoke({ pages: ['tokyo'] }) as WikiRead;
+    expect(dup).toBeInstanceOf(WikiRead);
+    expect(dup.pages).toEqual([]);
+    expect(dup.content).toContain('Wiki page "tokyo" was already returned above.');
+  });
+
+  it('omits preloadedWiki and preloaded wiki_read when destination is generic Japan', async () => {
+    const state = { ...initialState(3, 'en'), requirements: { destination: 'Japan' } };
+    const events: LoopEvent[] = [];
+    for await (const event of new ModelTripLlm().respond('itinerary', { state, text: null, history: [] }, signal())) {
+      events.push(event);
+    }
+    expect(events.some((e) => e.type === 'wiki_read')).toBe(false);
+    const context = JSON.parse(model.seen[0].at(-2)?.text ?? '{}') as { serverContext: { preloadedWiki?: string } };
+    expect(context.serverContext.preloadedWiki).toBeUndefined();
+  });
 });
 
 describe('countNights', () => {
@@ -266,6 +362,10 @@ describe('extractStops', () => {
 });
 
 describe('revise', () => {
+  beforeEach(() => {
+    model.seen = [];
+  });
+
   const drafted = () => ({
     ...initialState(3, 'en'),
     stage: 'review' as const,
