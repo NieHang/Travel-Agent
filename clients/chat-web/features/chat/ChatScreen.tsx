@@ -23,7 +23,6 @@ import { usePendingPrompt } from '@/features/auth/pending-prompt'
 import { createConversation } from '@/features/conversations/api'
 import { messagesKey, useMessages } from '@/features/conversations/queries'
 import { useCountdown } from '@/lib/use-countdown'
-import { LiveTripPanels } from '@/features/panels/LiveTripPanels'
 import { PanelTabs, SaveTripButton } from '@/features/panels/TripPanels'
 import { panelTabs, type PanelTab } from '@/features/panels/tabs'
 import { useIsDesktop } from '@/lib/use-media-query'
@@ -42,6 +41,10 @@ const HistoryDrawer = dynamic(
 )
 const MobileSheet = dynamic(
   () => import('@/features/panels/MobileSheet').then((m) => m.MobileSheet),
+  { ssr: false },
+)
+const LiveTripPanels = dynamic(
+  () => import('@/features/panels/LiveTripPanels').then((m) => m.LiveTripPanels),
   { ssr: false },
 )
 const MobileTrip = dynamic(
@@ -140,81 +143,98 @@ export function ChatScreen(): ReactNode {
       ? { text: stream.text, components: stream.components, steps: stream.steps }
       : null
   const revision = uiState.data?.revision ?? 0
-  const tabs = panelTabs(panelData)
+  const tabs = useMemo(() => panelTabs(panelData), [panelData])
   const shownTab = tabs.includes(panelTab) ? panelTab : 'plan'
+  const topBarCenter = useMemo(
+    () =>
+      isDesktop ? (
+        <PanelTabs tabs={tabs} tab={shownTab} onChange={setPanelTab} />
+      ) : null,
+    [isDesktop, tabs, shownTab],
+  )
+  const topBarRight = useMemo(
+    () => (isDesktop ? <SaveTripButton /> : null),
+    [isDesktop],
+  )
 
   const stick = useStickToBottom(
     `${messages.at(-1)?.id ?? ''}|${pending?.text.length ?? -1}|${pending?.components?.length ?? 0}|${loadingInitial}`,
     viewId,
   )
 
-  const restoreInput = (raw: string) =>
-    setInput((current) => (current === '' ? raw : current))
-
-  const handleFailure = (
-    raw: string,
-    targetId: string | null,
-    error: ApiRequestError,
-  ) => {
-    restoreInput(raw)
-    // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- 其余错误码都弹同一个发送失败提示
-    switch (error.code) {
-      case 'RATE_LIMITED':
-        if (error.retryAfter !== undefined) countdown.start(error.retryAfter)
-        break
-      case 'CONVERSATION_NOT_FOUND':
-        setMissingId(targetId)
-        break
-      case 'ABORTED':
-        break
-      default:
-        toast(t('sendFailed'), { tone: 'danger' })
-    }
-  }
-
-  const submit = async (raw: string, target: string | null) => {
-    const content = raw.trim()
-    if (!content || busyRef.current || stream.phase !== 'idle') return
-    // 首次消息拉取还在途中：它可能盖掉流写入缓存的用户消息，等它结束再发
-    if (target !== null && loadingInitial) return
-    // The trip revision is not loaded yet; a guessed revision would only get a 409.
-    if (target !== null && uiState.isPending) return
-    busyRef.current = true
-    setInput('')
-    let conversationId = target
-    let outcome: SendOutcome
-    try {
-      if (conversationId === null) {
-        const created = await createConversation()
-        conversationId = created.id
-        // 预置空缓存：新会话不必拉取消息，也避免拉取结果盖掉流写入的消息
-        queryClient.setQueryData<InfiniteData<Page<Message>>>(
-          messagesKey(created.id),
-          {
-            pages: [{ items: [], nextCursor: null }],
-            pageParams: [undefined],
-          },
-        )
-        window.history.replaceState(null, '', '/chat/' + created.id)
+  const startCountdown = countdown.start
+  const submit = useCallback(
+    async (raw: string, target: string | null) => {
+      const content = raw.trim()
+      if (!content || busyRef.current || stream.phase !== 'idle') return
+      // 首次消息拉取还在途中：它可能盖掉流写入缓存的用户消息，等它结束再发
+      if (target !== null && loadingInitial) return
+      // The trip revision is not loaded yet; a guessed revision would only get a 409.
+      if (target !== null && uiState.isPending) return
+      busyRef.current = true
+      setInput('')
+      let conversationId = target
+      let outcome: SendOutcome
+      try {
+        if (conversationId === null) {
+          const created = await createConversation()
+          conversationId = created.id
+          // 预置空缓存：新会话不必拉取消息，也避免拉取结果盖掉流写入的消息
+          queryClient.setQueryData<InfiniteData<Page<Message>>>(
+            messagesKey(created.id),
+            {
+              pages: [{ items: [], nextCursor: null }],
+              pageParams: [undefined],
+            },
+          )
+          window.history.replaceState(null, '', '/chat/' + created.id)
+        }
+        outcome = await sendTurn(conversationId, {
+          revision: target === null ? 0 : revision,
+          command: { type: 'message', text: content },
+          locale,
+        })
+      } catch (error) {
+        outcome = {
+          ok: false,
+          error:
+            error instanceof ApiRequestError
+              ? error
+              : new ApiRequestError('NETWORK', 0),
+        }
+      } finally {
+        busyRef.current = false
       }
-      outcome = await stream.send(conversationId, {
-        revision: target === null ? 0 : revision,
-        command: { type: 'message', text: content },
-        locale,
-      })
-    } catch (error) {
-      outcome = {
-        ok: false,
-        error:
-          error instanceof ApiRequestError
-            ? error
-            : new ApiRequestError('NETWORK', 0),
+      if (!outcome.ok) {
+        setInput((current) => (current === '' ? raw : current))
+        // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- 其余错误码都弹同一个发送失败提示
+        switch (outcome.error.code) {
+          case 'RATE_LIMITED':
+            if (outcome.error.retryAfter !== undefined)
+              startCountdown(outcome.error.retryAfter)
+            break
+          case 'CONVERSATION_NOT_FOUND':
+            setMissingId(conversationId)
+            break
+          case 'ABORTED':
+            break
+          default:
+            toast(t('sendFailed'), { tone: 'danger' })
+        }
       }
-    } finally {
-      busyRef.current = false
-    }
-    if (!outcome.ok) handleFailure(raw, conversationId, outcome.error)
-  }
+    },
+    [
+      stream.phase,
+      loadingInitial,
+      uiState.isPending,
+      queryClient,
+      sendTurn,
+      revision,
+      locale,
+      startCountdown,
+      t,
+    ],
+  )
 
   const sendCommand = useCallback(
     async (command: Command) => {
@@ -238,22 +258,21 @@ export function ChatScreen(): ReactNode {
     conversationId: string
   } | null>(null)
   useEffect(() => {
-    // 不带依赖数组：每次渲染都检查，拉取结束后的那次渲染发出暂存的消息
     if (deferredPrompt.current === null) return
     if (deferredPrompt.current.conversationId !== id) {
       deferredPrompt.current = null
       return
     }
-    if (loadingInitial || id === null) return
+    if (loadingInitial || uiState.isPending || id === null) return
     const { prompt } = deferredPrompt.current
     deferredPrompt.current = null
     void submit(prompt, id)
-  })
+  }, [id, loadingInitial, uiState.isPending, submit])
 
   usePendingPrompt(auth.status === 'authed', (pendingPrompt) => {
     if (pendingPrompt.conversationId !== undefined) {
       if (pendingPrompt.conversationId !== id) return
-      if (loadingInitial)
+      if (loadingInitial || uiState.isPending)
         deferredPrompt.current = {
           prompt: pendingPrompt.prompt,
           conversationId: pendingPrompt.conversationId,
@@ -319,10 +338,8 @@ export function ChatScreen(): ReactNode {
   return (
     <div data-testid="chat-screen" className="flex h-dvh flex-col bg-trip-ground font-trip text-trip-ink">
       <TopBar
-        center={
-          isDesktop ? <PanelTabs tabs={tabs} tab={shownTab} onChange={setPanelTab} /> : null
-        }
-        right={isDesktop ? <SaveTripButton /> : null}
+        center={topBarCenter}
+        right={topBarRight}
         drawerButtonRef={drawerButtonRef}
         drawerOpen={drawerOpen}
         onToggleDrawer={toggleDrawer}

@@ -74,7 +74,6 @@ export function useChatStream(conversationId: string | null): {
   const [uiStore] = useState(createAIUIStore)
   const ui = useStore(uiStore)
   const [phase, setPhase] = useState<StreamPhase>('idle')
-  const [text, setText] = useState('')
   const [activeConversationId, setActiveConversationId] = useState<
     string | null
   >(null)
@@ -83,10 +82,12 @@ export function useChatStream(conversationId: string | null): {
   const phaseRef = useRef<StreamPhase>('idle')
   const activeRef = useRef<string | null>(null)
   const controllerRef = useRef<AbortController | null>(null)
+  const cancelPendingTextRef = useRef<(() => void) | null>(null)
   // 初始为 true：挂载 effect 之前发起的 send 也要能更新状态；只有卸载清理把它置 false
   const mountedRef = useRef(true)
 
   const stop = useCallback(() => {
+    cancelPendingTextRef.current?.()
     const requestId = uiStore.getState().requestId
     if (requestId) uiStore.getState().cancel(requestId)
     controllerRef.current?.abort()
@@ -96,12 +97,14 @@ export function useChatStream(conversationId: string | null): {
     mountedRef.current = true
     return () => {
       mountedRef.current = false
+      cancelPendingTextRef.current?.()
       controllerRef.current?.abort()
     }
   }, [])
 
   useEffect(() => {
     if (activeRef.current !== null && conversationId !== activeRef.current) {
+      cancelPendingTextRef.current?.()
       controllerRef.current?.abort()
       uiStore.getState().reset()
     } else if (
@@ -123,14 +126,49 @@ export function useChatStream(conversationId: string | null): {
       uiStore.getState().begin(requestId, targetId)
       const sourceAccount = accountId()
       const accountChanged = () => sourceAccount !== accountId()
+      let rafId: number | null = null
+      let bufferedDelta = ''
+      let completed = false
+      let failed = false
+
+      const clearBufferedText = () => {
+        if (rafId !== null) {
+          cancelAnimationFrame(rafId)
+          rafId = null
+        }
+        bufferedDelta = ''
+      }
+
+      const flushBufferedText = () => {
+        if (rafId !== null) {
+          cancelAnimationFrame(rafId)
+          rafId = null
+        }
+        if (
+          !bufferedDelta ||
+          accountChanged() ||
+          signal.aborted ||
+          completed ||
+          !mountedRef.current
+        ) {
+          bufferedDelta = ''
+          return
+        }
+        const delta = bufferedDelta
+        bufferedDelta = ''
+        uiStore.getState().receive(requestId, { type: 'text', delta })
+      }
+
       const unsubscribeAccount = authStore.subscribe(() => {
         if (accountChanged()) {
+          clearBufferedText()
           controller.abort()
           uiStore.getState().reset()
         }
       })
       const { signal } = controller
       controllerRef.current = controller
+      cancelPendingTextRef.current = clearBufferedText
       phaseRef.current = 'sending'
       activeRef.current = targetId
 
@@ -139,18 +177,19 @@ export function useChatStream(conversationId: string | null): {
       }
       live(() => {
         setPhase('sending')
-        setText('')
         setActiveConversationId(targetId)
       })
 
       const finish = () => {
+        clearBufferedText()
+        if (cancelPendingTextRef.current === clearBufferedText)
+          cancelPendingTextRef.current = null
         phaseRef.current = 'idle'
         activeRef.current = null
         if (controllerRef.current === controller) controllerRef.current = null
         live(() => {
           setPhase('idle')
-          setText('')
-            setActiveConversationId(null)
+          setActiveConversationId(null)
         })
       }
 
@@ -163,8 +202,6 @@ export function useChatStream(conversationId: string | null): {
         await queryClient.cancelQueries({ queryKey: uiStateKey(targetId) })
         if (signal.aborted || accountChanged())
           return { ok: false, error: aborted() }
-        let completed = false
-        let failed = false
         try {
           await streamTurn(
             `/api/conversations/${encodeURIComponent(targetId)}/messages`,
@@ -172,9 +209,23 @@ export function useChatStream(conversationId: string | null): {
             signal,
             (event) => {
               if (accountChanged() || signal.aborted || completed) return
-              uiStore.getState().receive(requestId, event)
-              phaseRef.current = 'streaming'
-              live(() => setPhase('streaming'))
+              if (event.type === 'text') {
+                accText += event.delta
+                // Leading-edge dispatch keeps first-token latency zero; subsequent tokens within the frame coalesce.
+                if (rafId === null) {
+                  uiStore.getState().receive(requestId, event)
+                  rafId = requestAnimationFrame(flushBufferedText)
+                } else {
+                  bufferedDelta += event.delta
+                }
+              } else {
+                flushBufferedText()
+                uiStore.getState().receive(requestId, event)
+              }
+              if (phaseRef.current !== 'streaming') {
+                phaseRef.current = 'streaming'
+                live(() => setPhase('streaming'))
+              }
               switch (event.type) {
                 case 'start':
                   gotUserMessage = true
@@ -185,7 +236,6 @@ export function useChatStream(conversationId: string | null): {
                   if (event.phase === 'searching') accText = ''
                   break
                 case 'text':
-                  accText += event.delta
                   break
                 case 'draft':
                   break
@@ -207,7 +257,9 @@ export function useChatStream(conversationId: string | null): {
               }
             },
           )
+          flushBufferedText()
         } catch (error) {
+          flushBufferedText()
           if (!signal.aborted && !(error instanceof ApiRequestError))
             throw error
           if (!gotUserMessage) {
@@ -282,7 +334,7 @@ export function useChatStream(conversationId: string | null): {
 
   return {
     phase,
-    text: phase === 'idle' ? '' : ui.text || text,
+    text: phase === 'idle' ? '' : ui.text,
     draft: ui.draft,
     markPlayed: ui.markPlayed,
     activeConversationId,

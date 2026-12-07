@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 const COUNTDOWN_MAX_SECONDS = 3600
 
 /** 每秒减一的倒计时；start 可在任意时刻重新开始，非有限或非正数的输入被忽略，上限 3600。 */
-export function useCountdown(): { seconds: number; start(seconds: number): void } {
+export function useCountdown(): { seconds: number; start: (seconds: number) => void } {
   const [seconds, setSeconds] = useState(0)
 
   useEffect(() => {

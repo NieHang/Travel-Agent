@@ -837,7 +837,9 @@ it('窄屏查看行程打开底部面板，面板里有行程、清单、酒店�
   expect(screen.queryByRole('tab', { name: '酒店' })).not.toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: '查看行程' }))
   const dialog = await screen.findByRole('dialog')
-  expect(within(dialog).getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['行程', '清单', '酒店'])
+  expect(
+    (await within(dialog).findAllByRole('tab')).map((tab) => tab.textContent),
+  ).toEqual(['行程', '清单', '酒店'])
   await user.click(within(dialog).getByRole('tab', { name: '酒店' }))
   expect(within(dialog).getByRole('tab', { name: '酒店' })).toHaveAttribute('aria-selected', 'true')
   expect(within(dialog).getByText('还没有行程')).toBeInTheDocument()
