@@ -62,8 +62,8 @@ describe('toTripView', () => {
       ],
     });
     const view = toTripView(trip)!;
-    expect(toDraftView(trip, () => null)).toMatchObject({
-      status: 'draft', overview: '# 草稿', days: view.days, stayPlan: [], itineraryMarkdown: null,
+    expect(toDraftView(trip)).toMatchObject({
+      status: 'draft', overview: '# 草稿', days: view.days, stayPlan: [], itineraryMarkdown: null, coverImage: null,
     });
     expect(view.days.map((d) => d.stay?.ref ?? null)).toEqual(['h1', null]);
     expect(view.stayPlan).toEqual([{ nights: { from: 0, to: 0 }, stay: expect.objectContaining({ ref: 'h1' }), options: [expect.objectContaining({ ref: 'h1' })] }]);
@@ -150,9 +150,20 @@ it.each([
 it('keeps the leg between stops, drops one after the last stop and finds each stop its photo', () => {
   const stop = (name: string) => ({ name, note: null, time: null, hours: null, closes: null, transit: 'Walk' });
   const days = [{ title: 'Day 1', body: '', stops: [stop('Tofuku-ji'), stop('Kamo River')], stayRef: null }];
-  const view = toTripView(state({ stage: 'review', days }), (name) => (name === 'Tofuku-ji' ? '/places/kyoto/tofuku-ji.webp' : null));
+  const view = toTripView(state({ stage: 'review', days }), {
+    place: (name) => (name === 'Tofuku-ji' ? '/places/kyoto/tofuku-ji.webp' : null),
+  });
   expect(view?.days[0].stops.map(({ name, transit, image }) => ({ name, transit, image }))).toEqual([
     { name: 'Tofuku-ji', transit: 'Walk', image: '/places/kyoto/tofuku-ji.webp' },
     { name: 'Kamo River', transit: null, image: null },
   ]);
+});
+
+it('resolves coverImage from the destination cover lookup and falls back to null when missing or unmatched', () => {
+  const cover = (name: string) => (name === '京都' ? '/places/kyoto.webp' : null);
+  const kyoto = state({ stage: 'review', requirements: { destination: '京都' } });
+  expect(toTripView(kyoto, { cover })?.coverImage).toBe('/places/kyoto.webp');
+  expect(toDraftView(kyoto, { cover }).coverImage).toBe('/places/kyoto.webp');
+  expect(toTripView(state({ stage: 'review', requirements: { destination: 'Lisbon' } }), { cover })?.coverImage).toBeNull();
+  expect(toTripView(state({ stage: 'review', requirements: {} }), { cover })?.coverImage).toBeNull();
 });

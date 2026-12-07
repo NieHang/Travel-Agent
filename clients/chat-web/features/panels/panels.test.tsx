@@ -28,6 +28,7 @@ const granvia: ResultItem = {
 }
 const kyoto = makeTripView({
   destination: '京都',
+  coverImage: '/places/kyoto.webp',
   departureDate: '2026-11-22',
   returnDate: '2026-11-26',
   travelers: 1,
@@ -67,17 +68,24 @@ it('保存按钮提供即将上线提示', async () => {
 })
 
 describe('行程页', () => {
-  it('封面显示目的地、状态和日期 · 人数 · 晚数；京都用封面照片', () => {
-    const { container } = renderWithProviders(<LiveTripPanels tab="plan" data={kyoto} conversationId="c-cover" />)
+  it('封面显示目的地、状态和日期 · 人数 · 晚数；有 coverImage 时渲染封面照片', () => {
+    const { container, rerender } = renderWithProviders(<LiveTripPanels tab="plan" data={kyoto} conversationId="c-cover" />)
     expect(screen.getByRole('heading', { name: '京都', level: 2 })).toBeInTheDocument()
     expect(screen.getByText('行程草稿')).toBeInTheDocument()
     expect(screen.getByText('11月22日 – 26日 · 1 人 · 4 晚不换酒店')).toBeInTheDocument()
-    const outsideMap = [...container.querySelectorAll('img')].filter((img) => !screen.getByTestId('day-map').contains(img))
-    expect(outsideMap.map((img) => img.getAttribute('src'))).toEqual([expect.stringContaining('kyoto.webp')])
+    const coverSrcs = () =>
+      [...container.querySelectorAll('img')]
+        .filter((img) => !screen.queryByTestId('day-map')?.contains(img))
+        .map((img) => decodeURIComponent(img.getAttribute('src') ?? ''))
+    expect(coverSrcs()).toEqual([expect.stringContaining('/places/kyoto.webp')])
+
+    rerender(<LiveTripPanels tab="plan" data={makeTripView({ destination: '东京', coverImage: '/places/tokyo.webp' })} conversationId="c-cover" />)
+    expect(screen.getByRole('heading', { name: '东京', level: 2 })).toBeInTheDocument()
+    expect(coverSrcs()).toEqual([expect.stringContaining('/places/tokyo.webp')])
   })
 
-  it('其他目的地用纯色封面，跨月日期写出月份', () => {
-    const lisbon = makeTripView({ departureDate: '2026-11-30', returnDate: '2026-12-02', travelers: 2 })
+  it('没有 coverImage 时用纯色封面，跨月日期写出月份', () => {
+    const lisbon = makeTripView({ coverImage: null, departureDate: '2026-11-30', returnDate: '2026-12-02', travelers: 2 })
     const { container } = renderWithProviders(<LiveTripPanels tab="plan" data={lisbon} conversationId="c-plain" />, { locale: 'en' })
     expect(screen.getByRole('heading', { name: '里斯本' })).toBeInTheDocument()
     expect(screen.getByText('November 30 – December 2 · 2 travelers · 2 nights')).toBeInTheDocument()

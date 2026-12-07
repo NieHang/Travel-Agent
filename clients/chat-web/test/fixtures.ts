@@ -13,6 +13,7 @@ export function makeTripView(over: Partial<TripView> = {}): TripView {
     revision: 1,
     status: 'draft',
     destination: '里斯本',
+    coverImage: null,
     departureDate: '2026-12-01',
     returnDate: '2026-12-03',
     travelers: 2,

@@ -2,7 +2,8 @@
 title: "Osaka"
 names: {"zh": "大阪", "ja": "大阪"}
 type: "city"
-updated: "2026-12-05"
+updated: "2026-12-06"
+image: {"source": "https://pixabay.com/photos/cherry-blossoms-japan-osaka-6329828/", "credit": "nguyendinhson067, Pixabay License"}
 ---
 ## Areas
 - [[osaka/minami]] — Dotonbori, Shinsaibashi, Kuromon Market, Hozenji Yokocho and Namba Yasaka Shrine.

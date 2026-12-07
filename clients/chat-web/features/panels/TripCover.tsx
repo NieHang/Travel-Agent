@@ -7,14 +7,6 @@ import { useContext } from 'react'
 import { SheetCover } from './MobileSheet'
 import { coverFacts } from './plan-model'
 
-const KYOTO = { src: '/covers/kyoto.webp', position: '50% 55%' }
-
-/** Destinations with a cover photo, by trimmed lowercase name; any other gets a plain tinted cover. */
-const COVERS = new Map([
-  ['京都', KYOTO],
-  ['kyoto', KYOTO],
-])
-
 const STATUS_DOT: Record<TripView['status'], string> = {
   collecting: 'bg-trip-muted',
   draft: 'bg-trip-success',
@@ -25,7 +17,7 @@ export function TripCover({ data }: { data: TripView | null }) {
   const t = useTranslations('panels')
   const format = useFormatter()
   const sheetCover = useContext(SheetCover)
-  const cover = data?.destination ? COVERS.get(data.destination.trim().toLowerCase()) : undefined
+  const cover = data?.coverImage ?? null
   const facts = data ? coverFacts(data) : null
   const date = (value: Date, withMonth: boolean) =>
     format.dateTime(value, withMonth ? { month: 'long', day: 'numeric', timeZone: 'UTC' } : { day: 'numeric', timeZone: 'UTC' })
@@ -43,12 +35,11 @@ export function TripCover({ data }: { data: TripView | null }) {
       {cover ? (
         <>
           <Image
-            src={cover.src}
+            src={cover}
             alt=""
             fill
             sizes="(min-width: 1024px) 60vw, 100vw"
             className="object-cover"
-            style={{ objectPosition: cover.position }}
           />
           <span aria-hidden className="absolute inset-x-0 bottom-0 h-[62%] bg-linear-to-b from-transparent to-trip-scrim" />
         </>
