@@ -3,13 +3,13 @@
 import { Menu, X } from 'lucide-react'
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
-import type { ReactNode, Ref } from 'react'
+import { memo, type ReactNode, type Ref } from 'react'
 import { IconSwap } from '@/components/ui/IconSwap'
 import { Logo } from '@/components/ui/Logo'
 import { PillButton } from '@/components/ui/PillButton'
 import { UserMenu } from './UserMenu'
 
-export function TopBar({
+export const TopBar = memo(function TopBar({
   drawerOpen,
   onToggleDrawer,
   center,
@@ -44,4 +44,4 @@ export function TopBar({
       </div>
     </header>
   )
-}
+})

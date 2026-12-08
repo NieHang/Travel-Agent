@@ -3,16 +3,18 @@ import { DynamicStructuredTool, type StructuredToolInterface, type ToolSchemaBas
 import type { BaseCallbackHandler } from '@langchain/core/callbacks/base';
 import { TodoSchema, type Requirements, type Todo } from '@autix/contracts';
 import { z } from 'zod';
-import { loadLibrary, READ_WIKI, readWikiTool, tripDates, tripIsoDates } from '../knowledge/index.js';
+import { loadLibrary, READ_WIKI, readerText, readWikiTool, tripDates, tripIsoDates } from '../knowledge/index.js';
 import { createChatModel } from '../llm/model.factory.js';
 import { ClassifiedSchema, PlaceSchema, type Classified, type EditTarget, type Place } from './commands.js';
 import { StopSchema, dayText, renderPlan, type PlanDay, type Stop } from './itinerary.js';
+import { knownJapanPlace, knownJapanSet, matchKnownJapanPlace } from './locate.js';
 import {
   CLASSIFY_PROMPT,
   extractBriefPrompt,
   extractStopsPrompt,
   HOTEL_PLACE_RULE,
   LOCATE_PROMPT,
+  matchedCityPages,
   systemPrompt,
   wikiEntries,
   type PromptTask,
@@ -20,7 +22,7 @@ import {
 import { MAX_CLARIFY_OPTIONS, MAX_TODOS, type Locale, type TripState } from './state.js';
 import { MAX_TOOL_ROUNDS, editTools, showResultsTool, streamToolLoop, type LoopEvent, type StreamingModel } from './tool-loop.js';
 
-export { CLASSIFY_PROMPT, extractStopsPrompt, LOCATE_PROMPT };
+export { CLASSIFY_PROMPT, extractStopsPrompt, knownJapanPlace, LOCATE_PROMPT };
 export const TRIP_LLM = Symbol('TRIP_LLM');
 
 export type LlmTask = PromptTask;
@@ -43,6 +45,7 @@ export interface TripLlm {
 
 const wiki = loadLibrary();
 const cityPages = [...wiki.values()].filter(page => page.type === 'city');
+const knownJapan = knownJapanSet(wiki.values());
 
 function withHotelPlaceRule(tool: StructuredToolInterface): StructuredToolInterface {
   if (!tool.name.endsWith('searchHotels')) return tool;
@@ -76,7 +79,7 @@ export function countNights({ departureDate, returnDate }: Requirements): number
 
 const oneBased = (indices: number[]) => indices.map((i) => i + 1);
 
-const contextMessage = (state: TripState, target?: EditTarget, includeToolResults = true) =>
+const contextMessage = (state: TripState, target?: EditTarget, includeToolResults = true, preloadedWiki?: string) =>
   new HumanMessage(
     JSON.stringify({
       serverContext: {
@@ -85,6 +88,7 @@ const contextMessage = (state: TripState, target?: EditTarget, includeToolResult
         nights: countNights(state.requirements),
         locale: state.locale,
         ...includeToolResults ? { toolResults: state.toolResults, tripDates: tripDates(state.requirements) } : {},
+        ...preloadedWiki ? { preloadedWiki } : {},
         plan: renderPlan(state, state.locale, { numbered: true }),
         ...target ? { target: { days: oneBased(target.days), nights: oneBased(target.nights) } } : {},
       },
@@ -123,6 +127,8 @@ export class ModelTripLlm implements TripLlm {
   }
 
   async locate(destination: string, signal: AbortSignal): Promise<Place> {
+    const fast = matchKnownJapanPlace(destination, knownJapan);
+    if (fast) return fast;
     const output = await createChatModel({ operation: 'trip.locate', callbacks: this.options.callbacks })
       .withStructuredOutput(PlaceSchema, { name: 'locate', method: 'functionCalling', strict: true })
       .invoke([new SystemMessage(LOCATE_PROMPT), new HumanMessage(destination)], { signal, runName: 'trip.locate' });
@@ -131,18 +137,29 @@ export class ModelTripLlm implements TripLlm {
   }
 
   async *respond(task: LlmTask, input: RespondInput, signal: AbortSignal): AsyncIterable<LoopEvent> {
+    const dates = tripIsoDates(input.state.requirements);
+    const preloaded = task === 'itinerary' ? matchedCityPages(cityPages, input) : [];
     const tools = (this.mcp?.mcpManager.getTools() ?? [])
       .filter(tool => task !== 'itinerary' || tool.name.endsWith('searchHotels'))
       .map(withHotelPlaceRule);
-    tools.push(readWikiTool(wiki, input.state.locale, tripIsoDates(input.state.requirements)));
+    tools.push(readWikiTool(wiki, input.state.locale, dates, preloaded.map(p => p.id)));
     const bound = [...tools, showResultsTool, ...(task === 'revise' ? editTools : [])];
     const model = createChatModel({ operation: 'trip.respond', callbacks: this.options.callbacks }).bindTools(bound) as unknown as StreamingModel;
     const last = input.text ?? (task === 'itinerary' ? 'Write the itinerary draft now.' : '');
     const system = systemPrompt(task, input.state.locale, this.today(), wikiEntries(cityPages, input));
+    const preloadedWiki = preloaded.length > 0
+      ? preloaded.map(p => readerText(p, wiki, dates)).join('\n\n')
+      : undefined;
+    if (preloaded.length > 0) {
+      yield {
+        type: 'wiki_read',
+        pages: preloaded.map(p => ({ id: p.id, title: input.state.locale === 'zh' ? p.names.zh : p.title })),
+      };
+    }
     yield* streamToolLoop(
       model,
       tools,
-      [new SystemMessage(system), ...input.history, contextMessage(input.state, input.target), new HumanMessage(last)],
+      [new SystemMessage(system), ...input.history, contextMessage(input.state, input.target, true, preloadedWiki), new HumanMessage(last)],
       input.state.toolResults,
       signal,
       MAX_TOOL_ROUNDS,

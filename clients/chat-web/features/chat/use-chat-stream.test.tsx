@@ -886,5 +886,50 @@ describe('useChatStream', () => {
         text: '',
       })
     })
+
+    it('同一块里的多段 text：首段立即上屏，其余合并到下一帧并完整按序落定', async () => {
+      const frames = new Map<number, FrameRequestCallback>()
+      let nextFrameId = 1
+      vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+        const id = nextFrameId++
+        frames.set(id, cb)
+        return id
+      })
+      vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
+        frames.delete(id)
+      })
+
+      const stream = sseController()
+      setStreamHandler(() => sseResponse(stream.body))
+      const hook = setup()
+      let p!: Promise<SendOutcome>
+      act(() => {
+        p = hook.result.current.stream.send('c1', msg('x'))
+      })
+
+      await act(async () =>
+        stream.push(userMessage(), delta('A'), delta('B'), delta('C')),
+      )
+      await waitFor(() =>
+        expect(hook.result.current.stream.phase).toBe('streaming'),
+      )
+      expect(hook.result.current.stream.text).toBe('A')
+      expect(frames.size).toBe(1)
+
+      act(() => {
+        for (const [id, cb] of Array.from(frames.entries())) {
+          frames.delete(id)
+          cb(16)
+        }
+      })
+      expect(hook.result.current.stream.text).toBe('ABC')
+
+      await act(async () => stream.push(done()))
+      expect(await settle(p)).toEqual({ ok: true })
+      expect(hook.result.current.stream).toMatchObject({
+        phase: 'idle',
+        text: '',
+      })
+    })
   })
 })
