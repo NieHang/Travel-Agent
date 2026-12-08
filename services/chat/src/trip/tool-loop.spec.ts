@@ -112,8 +112,8 @@ describe('streamToolLoop', () => {
     expect(response).toContain('2026 hours: Jan 1–Mar 26 06:00–18:00');
     expect(response).not.toContain('https://www.kiyomizudera.or.jp/access.php');
     await expect(reader.invoke({ pages: [] })).rejects.toThrow();
-    await expect(reader.invoke({ pages: Array<string>(12).fill('tokyo') })).resolves.toBeDefined();
-    await expect(reader.invoke({ pages: Array<string>(13).fill('tokyo') })).rejects.toThrow();
+    await expect(reader.invoke({ pages: Array<string>(8).fill('tokyo') })).resolves.toBeDefined();
+    await expect(reader.invoke({ pages: Array<string>(9).fill('tokyo') })).rejects.toThrow();
   });
 
   it('sends a wiki page in full only once per conversation', async () => {

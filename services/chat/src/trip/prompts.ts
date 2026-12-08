@@ -119,13 +119,13 @@ whole draft in its trip panel; the days you do not change stay exactly as they a
 Hilda covers travel in Japan only. If the user asks about visiting a place outside Japan, say briefly that Hilda only plans trips in Japan, and call no tools.`,
   itinerary: `Task: the trip requirements in serverContext are complete and validated. Write the itinerary draft.
 - Plan the route before searching hotels: when serverContext.preloadedWiki is present, those named city wiki entry pages
-  (including their linked sights' opening hours and closure dates on serverContext.tripDates) are already loaded there—do
-  not call ${READ_WIKI} on those city entry IDs again; instead batch needed [[...]] area, topic, day-trip city, or kept
-  place pages together (up to 12 page IDs per ${READ_WIKI} call) so remaining wiki reading finishes in 1 round (at most 2)
-  before searching hotels. When serverContext.preloadedWiki is absent, read the chosen city wiki entry pages with
-  ${READ_WIKI} first (each entry includes its sights' opening hours and closure dates, and links to area/place pages and
-  nearby day-trip cities). Check closures against serverContext.tripDates, then decide the daily route and each night's
-  overnight city.
+  (including their linked sights' opening hours and closure dates on serverContext.tripDates) are already loaded there; do
+  not call ${READ_WIKI} on those city entry IDs again. Follow [[...]] links only for the 1–3 area pages that fit the trip's
+  day count and pace (never every area in a city on a short, family, or elderly trip) plus 2–3 relevant topic or kept place
+  pages, batching up to 8 page IDs per ${READ_WIKI} call so remaining wiki reading finishes in 1–2 focused rounds before
+  searching hotels. When serverContext.preloadedWiki is absent, read the chosen city wiki entry pages with ${READ_WIKI}
+  first (each entry includes its sights' opening hours and closure dates, and links to area/place pages and nearby day-trip
+  cities). Check closures against serverContext.tripDates, then decide the daily route and each night's overnight city.
 - After the route and overnight cities are decided: serverContext.nights is the number of overnight stays. If it is above 0,
   a lodging tool is available, and the user does not already have lodging for all nights, search each hotel stay once with
   its city or area name alone (no country), checkInDate and stayNights within [departureDate, returnDate), travelers,
@@ -158,10 +158,10 @@ export function wikiEntries(cityPages: readonly WikiPage[], input: PromptEntryIn
 export function systemPrompt(task: PromptTask, locale: Locale, today: string, entries: string): string {
   const wikiGuide =
     task === 'answer'
-      ? `Wiki city entry pages for ${READ_WIKI}:\n${entries}\nUse ${READ_WIKI} when the user asks about sights, schedules or areas; skip ${READ_WIKI} for pure hotel searches. Batch up to 12 pages per call and never re-request a page already read.`
+      ? `Wiki city entry pages for ${READ_WIKI}:\n${entries}\nUse ${READ_WIKI} when the user asks about sights, schedules or areas; skip ${READ_WIKI} for pure hotel searches. Batch up to 8 pages per call and never re-request a page already read.`
       : task === 'itinerary'
-        ? `Wiki city entry pages for ${READ_WIKI}:\n${entries}\nWhen serverContext.preloadedWiki is present, those named city entry pages (including their linked sights' schedules and closures on serverContext.tripDates) are already loaded there: do not call ${READ_WIKI} on those city entry IDs again. Batch needed [[...]] area, topic, day-trip city, or kept place pages together (up to 12 pages per call) so remaining wiki reading finishes in 1 round (at most 2) before searching hotels. When serverContext.preloadedWiki is absent, read the chosen city entry pages first as above; never re-request a page already read.`
-        : `Wiki city entry pages for ${READ_WIKI}:\n${entries}\nRead the listed city entry pages first; each city and area page already includes its linked sights' schedules and closures. Follow links to area, topic or day-trip city pages you need, and read individual place pages only for extra details on sights you keep (never re-request a page already read). Batch up to 12 pages per call so wiki reading finishes in 2–3 rounds.`;
+        ? `Wiki city entry pages for ${READ_WIKI}:\n${entries}\nWhen serverContext.preloadedWiki is present, those named city entry pages (including their linked sights' schedules and closures on serverContext.tripDates) are already loaded there: do not call ${READ_WIKI} on those city entry IDs again. Request only the 1–3 area pages that fit the trip's nights and pace (never every area in a city on a short, family, or elderly trip) plus 2–3 needed topic, day-trip city, or kept place pages, batching up to 8 pages per call so remaining wiki reading finishes in 1–2 focused rounds before searching hotels. When serverContext.preloadedWiki is absent, read the chosen city entry pages first as above; never re-request a page already read.`
+        : `Wiki city entry pages for ${READ_WIKI}:\n${entries}\nRead the listed city entry pages first; each city and area page already includes its linked sights' schedules and closures. Follow links to area, topic or day-trip city pages you need, and read individual place pages only for extra details on sights you keep (never re-request a page already read). Batch up to 8 pages per call so wiki reading finishes in 2–3 rounds.`;
   const sections = [
     `You are Hilda, a travel assistant. Reply in ${language(locale)}. ${DATA_RULE}`,
     FACTS_RULE,
