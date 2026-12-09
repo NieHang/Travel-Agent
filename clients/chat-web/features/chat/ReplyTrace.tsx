@@ -27,8 +27,9 @@ const COLLAPSED_H = 18
 const GUTTER_W = 28
 const EXPANDED_GAP_Y = 12
 const WAVE_THICKNESS = 26
-const EASE_OUT = [0.23, 1, 0.32, 1] as const
-const WAVE_SPRING = { type: 'spring' as const, stiffness: 280, damping: 27, mass: 0.9 }
+const EASE_OUT = [0.22, 1, 0.36, 1] as const
+// Deliberate spring so the 90° peel-out and docking arc reads clearly (~480 ms) instead of snapping.
+const WAVE_SPRING = { type: 'spring' as const, stiffness: 120, damping: 18, mass: 1.05 }
 
 type WaveColumn = {
   height: number
@@ -69,7 +70,7 @@ function buildWaveform(steps: TraceStep[], endedAt?: string): WaveColumn[] {
 /**
  * Thinking-state visualizer and expandable reasoning trace inside an assistant message.
  * While running with no text yet it displays a live rippling pixel matrix; once folded it
- * becomes a compact pill whose pixel waveform detaches and rotates 90° into the left timeline gutter.
+ * compresses into a compact pill whose pixel waveform detaches and rotates 90° into the left gutter.
  */
 export function ReplyTrace({
   trace,
@@ -90,15 +91,33 @@ export function ReplyTrace({
   const reduced = useReducedMotion() ?? false
   const [internalExpanded, setInternalExpanded] = useState(false)
   const [hoveredStep, setHoveredStep] = useState<number | null>(null)
+  const [pillHovered, setPillHovered] = useState(false)
+  const [sweepCol, setSweepCol] = useState<number | null>(null)
+  const [hoverTick, setHoverTick] = useState(0)
   const listRef = useRef<HTMLOListElement>(null)
+  const wasLiveRef = useRef(!folded && status === 'running')
+  const [fromLive, setFromLive] = useState(false)
   const panelId = useId()
 
   const steps = useMemo(() => trace?.steps ?? [], [trace?.steps])
   const last = steps.at(-1)
+  const isLive = !folded && status === 'running'
   const isExpanded = expanded ?? internalExpanded
   const [listHeight, setListHeight] = useState(() => Math.max(steps.length * 46, 44))
 
   const waveform = useMemo(() => buildWaveform(steps, trace?.endedAt), [steps, trace?.endedAt])
+
+  // Detect live-thinking -> folded transition so the pill compresses in from the wide matrix.
+  useEffect(() => {
+    if (isLive) {
+      wasLiveRef.current = true
+      return
+    }
+    if (wasLiveRef.current) {
+      wasLiveRef.current = false
+      setFromLive(true)
+    }
+  }, [isLive])
 
   useLayoutEffect(() => {
     if (!isExpanded) return
@@ -115,13 +134,52 @@ export function ReplyTrace({
     return () => observer.disconnect()
   }, [isExpanded, steps.length])
 
-  if (!folded && status === 'running') {
+  // One-shot top-to-bottom accent scan across the vertical pixel waveform as it settles into expanded state.
+  useEffect(() => {
+    if (!isExpanded || reduced) return
+    let raf = 0
+    let startAt = 0
+    const delayMs = 110
+    const durationMs = 520
+    const stepFrame = (now: number) => {
+      if (!startAt) startAt = now
+      const elapsed = now - startAt
+      if (elapsed < delayMs) {
+        raf = window.requestAnimationFrame(stepFrame)
+        return
+      }
+      const progress = (elapsed - delayMs) / durationMs
+      if (progress >= 1) {
+        setSweepCol(null)
+        return
+      }
+      setSweepCol(-3 + progress * (WAVE_COLS + 6))
+      raf = window.requestAnimationFrame(stepFrame)
+    }
+    raf = window.requestAnimationFrame(stepFrame)
+    return () => {
+      window.cancelAnimationFrame(raf)
+    }
+  }, [isExpanded, reduced])
+
+  // Subtle pixel ripple only while the pointer actively hovers the collapsed pill or an expanded step.
+  const activeRipple = !reduced && ((!isExpanded && pillHovered) || (isExpanded && hoveredStep !== null))
+  useEffect(() => {
+    if (!activeRipple) return
+    const timer = window.setInterval(() => setHoverTick((prev) => prev + 1), 95)
+    return () => window.clearInterval(timer)
+  }, [activeRipple])
+
+  if (isLive) {
     return <LiveThinkingTrace steps={steps} reduced={reduced} />
   }
 
   const toggle = () => {
     const next = !isExpanded
-    if (!next) setHoveredStep(null)
+    if (!next) {
+      setHoveredStep(null)
+      setSweepCol(null)
+    }
     if (expanded === undefined) setInternalExpanded(next)
     onExpandedChange?.(next)
   }
@@ -163,21 +221,39 @@ export function ReplyTrace({
         scaleY: COLLAPSED_H / baseH,
       }
 
+  const pillEnter = fromLive && !reduced
+    ? {
+        initial: { opacity: 0.72, scaleX: 1.18, x: 6 },
+        animate: { opacity: 1, scaleX: 1, x: 0 },
+        transition: { duration: 0.42, ease: EASE_OUT },
+      }
+    : { initial: false as const }
+
   return (
-    <div className="relative flex w-full flex-col items-start">
+    <motion.div
+      {...pillEnter}
+      style={{ transformOrigin: 'left center' }}
+      className="relative flex w-full flex-col items-start"
+    >
       <div className="flex items-center gap-2">
         <button
           type="button"
           aria-expanded={isExpanded}
           aria-controls={panelId}
           onClick={toggle}
+          onPointerEnter={(e) => {
+            if (e.pointerType === 'mouse') setPillHovered(true)
+          }}
+          onPointerLeave={(e) => {
+            if (e.pointerType === 'mouse') setPillHovered(false)
+          }}
           className="inline-flex h-9 cursor-pointer items-center rounded-[14px] border border-border-subtle bg-surface-muted/85 px-3 text-label font-medium text-text-primary transition-colors duration-150 select-none hover:border-border-strong hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-brand"
         >
           <motion.span
             aria-hidden
             initial={false}
             animate={{ width: isExpanded ? 0 : COLLAPSED_W + 10 }}
-            transition={reduced ? { duration: 0 } : { duration: 0.28, ease: EASE_OUT }}
+            transition={reduced ? { duration: 0 } : { duration: 0.42, ease: EASE_OUT }}
             className="block h-5 shrink-0"
           />
           <Summary text={summary} status={status} />
@@ -185,7 +261,7 @@ export function ReplyTrace({
             aria-hidden
             initial={false}
             animate={{ rotate: isExpanded ? 90 : 0 }}
-            transition={reduced ? { duration: 0 } : { duration: 0.22, ease: EASE_OUT }}
+            transition={reduced ? { duration: 0 } : { duration: 0.34, ease: EASE_OUT }}
             className="ml-1.5 inline-flex shrink-0 text-text-secondary"
           >
             <ChevronRight size={14} />
@@ -194,7 +270,7 @@ export function ReplyTrace({
         {onResume ? <ResumeButton status={status} onResume={onResume} /> : null}
       </div>
 
-      {/* Single pixel waveform that physically rotates +90° out of the pill into the left gutter. */}
+      {/* Single pixel waveform that physically peels out of the pill and rotates +90° into the left gutter. */}
       <motion.div
         aria-hidden
         data-testid="trace-waveform"
@@ -217,6 +293,9 @@ export function ReplyTrace({
           width={baseW}
           height={baseH}
           activeStep={isExpanded ? hoveredStep : null}
+          sweepCol={isExpanded && !reduced ? sweepCol : null}
+          pillHoverTick={!isExpanded && pillHovered && !reduced ? hoverTick : null}
+          stepHoverTick={isExpanded && hoveredStep !== null && !reduced ? hoverTick : null}
         />
       </motion.div>
 
@@ -228,7 +307,7 @@ export function ReplyTrace({
             initial={reduced ? { opacity: 0 } : { height: 0, opacity: 0 }}
             animate={reduced ? { opacity: 1 } : { height: 'auto', opacity: 1 }}
             exit={reduced ? { opacity: 0 } : { height: 0, opacity: 0 }}
-            transition={reduced ? { duration: 0.14 } : { duration: 0.28, ease: EASE_OUT }}
+            transition={reduced ? { duration: 0.14 } : { duration: 0.42, ease: EASE_OUT }}
             className="w-full overflow-hidden"
           >
             <div className="pt-3">
@@ -241,8 +320,11 @@ export function ReplyTrace({
                     const duration = end && !interrupted ? secondsBetween(step.at, end) : null
                     const isHovered = hoveredStep === i
                     return (
-                      <li
+                      <motion.li
                         key={step.phase + step.at}
+                        initial={reduced ? false : { y: 8 }}
+                        animate={{ y: 0 }}
+                        transition={reduced ? { duration: 0 } : { duration: 0.34, delay: i * 0.045, ease: EASE_OUT }}
                         onPointerEnter={(e) => {
                           if (e.pointerType === 'mouse') setHoveredStep(i)
                         }}
@@ -267,17 +349,25 @@ export function ReplyTrace({
                             {status === 'error' ? t('failedPlain') : t('stoppedPlain')}
                           </span>
                         ) : null}
-                      </li>
+                      </motion.li>
                     )
                   })}
                 </ol>
               </div>
-              {trace?.verification ? <Verification data={trace.verification} /> : null}
+              {trace?.verification ? (
+                <motion.div
+                  initial={reduced ? false : { y: 6 }}
+                  animate={{ y: 0 }}
+                  transition={reduced ? { duration: 0 } : { duration: 0.3, delay: steps.length * 0.045, ease: EASE_OUT }}
+                >
+                  <Verification data={trace.verification} />
+                </motion.div>
+              ) : null}
             </div>
           </motion.div>
         ) : null}
       </AnimatePresence>
-    </div>
+    </motion.div>
   )
 
   function summarize(): string {
@@ -300,11 +390,17 @@ function WaveformSvg({
   width,
   height,
   activeStep,
+  sweepCol,
+  pillHoverTick,
+  stepHoverTick,
 }: {
   columns: WaveColumn[]
   width: number
   height: number
   activeStep: number | null
+  sweepCol: number | null
+  pillHoverTick: number | null
+  stepHoverTick: number | null
 }) {
   const dx = width / columns.length
   const dy = height / WAVE_ROWS
@@ -312,6 +408,8 @@ function WaveformSvg({
   const cellH = Math.max(1.8, dy * 0.68)
   const padX = (dx - cellW) / 2
   const padY = (dy - cellH) / 2
+
+  const pillGlimmerCol = pillHoverTick !== null ? (pillHoverTick * 2) % (columns.length + 6) - 3 : null
 
   return (
     <svg
@@ -321,8 +419,19 @@ function WaveformSvg({
       className="block overflow-visible"
     >
       {columns.map((col, ci) => {
-        const highlighted = activeStep !== null && col.stepIndex === activeStep
+        const isHoveredSlice = activeStep !== null && col.stepIndex === activeStep
+        const isSwept = sweepCol !== null && Math.abs(ci - sweepCol) <= 2.6
+        const isPillGlimmer = pillGlimmerCol !== null && Math.abs(ci - pillGlimmerCol) <= 1.8
+        const highlighted = isHoveredSlice || isSwept || isPillGlimmer
+
+        const delta = isHoveredSlice && stepHoverTick !== null
+          ? Math.round(Math.sin(ci * 0.85 - stepHoverTick * 0.65))
+          : pillHoverTick !== null
+            ? Math.round(Math.sin(ci * 0.55 - pillHoverTick * 0.55) * 0.85)
+            : 0
+        const barHeight = Math.max(1, Math.min(WAVE_ROWS, col.height + delta))
         const x = ci * dx + padX
+
         return (
           <g
             key={ci}
@@ -330,7 +439,7 @@ function WaveformSvg({
               highlighted ? 'fill-accent-brand' : 'fill-text-primary'
             }`}
           >
-            {Array.from({ length: col.height }, (_, ri) => {
+            {Array.from({ length: barHeight }, (_, ri) => {
               const y = height - (ri + 1) * dy + padY
               return <rect key={ri} x={x} y={y} width={cellW} height={cellH} rx={0.55} />
             })}
