@@ -109,5 +109,5 @@ it('容器在键盘聚焦输入框时显示外扩描边', () => {
   const wrapper = screen.getByRole('textbox').parentElement!
   expect(wrapper.className).toContain('has-[textarea:focus-visible]:outline-2')
   expect(wrapper.className).toContain('has-[textarea:focus-visible]:outline-offset-2')
-  expect(wrapper.className).toContain('has-[textarea:focus-visible]:outline-trip-ink')
+  expect(wrapper.className).toContain('has-[textarea:focus-visible]:outline-text-primary')
 })

@@ -126,7 +126,7 @@ export const MessageBubble = memo(function MessageBubble({
           <div
             data-bubble
             style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}
-            className="max-w-[80%] rounded-trip-sm rounded-br-trip-tail bg-trip-fill px-4 py-[11px] text-[15px]"
+            className="max-w-[80%] rounded-trip-sm rounded-br-trip-tail bg-surface-muted px-4 py-[11px] text-body text-text-primary"
           >
             {content}
           </div>
@@ -146,7 +146,7 @@ export const MessageBubble = memo(function MessageBubble({
         <div
           ref={bubbleRef}
           data-bubble
-          className={`flex flex-col gap-3 rounded-trip-sm rounded-bl-trip-tail bg-white px-4 py-[11px] text-[15px] empty:hidden ${
+          className={`flex flex-col gap-3 rounded-trip-sm rounded-bl-trip-tail border border-border-subtle bg-surface-card px-4 py-[11px] text-body text-text-primary empty:hidden ${
             components.length ? 'max-w-[88%]' : 'max-w-[80%]'
           }`}
         >

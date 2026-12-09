@@ -259,19 +259,19 @@
 
 @layer base {
   body {
-    background: var(--color-paper);
-    color: var(--color-ink);
-    font-family: var(--font-sans);
+    background: var(--surface-canvas);
+    color: var(--text-primary);
+    font-family: var(--font-trip);
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-trip-ink);
+    outline: 2px solid var(--text-primary);
     outline-offset: 2px;
   }
 
   /* HeroUI 的聚焦环读取 --focus */
   :root {
-    --focus: var(--color-trip-ink);
+    --focus: var(--text-primary);
   }
 
   [data-on-ink] {
@@ -286,7 +286,7 @@
   h1,
   h2,
   h3 {
-    letter-spacing: -0.04em;
+    letter-spacing: -0.03em;
   }
 
   html:lang(zh) h1,
@@ -297,13 +297,13 @@
 }
 
 @layer components {
-  /* The phase a reply is in right now: a light band sweeps across the ink text. */
+  /* The phase a reply is in right now: a light band sweeps across the primary text. */
   .trace-shimmer {
     background: linear-gradient(
         90deg,
-        color-mix(in srgb, var(--color-trip-ink) 45%, transparent) 30%,
-        var(--color-trip-ink) 50%,
-        color-mix(in srgb, var(--color-trip-ink) 45%, transparent) 70%
+        color-mix(in srgb, var(--text-primary) 42%, transparent) 30%,
+        var(--text-primary) 50%,
+        color-mix(in srgb, var(--text-primary) 42%, transparent) 70%
       )
       0 0 / 250% 100%;
     background-clip: text;
@@ -315,7 +315,7 @@
     .trace-shimmer {
       animation: none;
       background: none;
-      color: var(--color-trip-ink);
+      color: var(--text-primary);
     }
   }
 
@@ -328,14 +328,14 @@
     }
   }
 
-  /* HeroUI controls in the trip form (incl. its portalled popovers) use the trip screen's ink instead of HeroUI blue. */
+  /* HeroUI controls in the trip form (incl. its portalled popovers) adapt to light and dark theme tokens. */
   .trip-form {
-    --accent: var(--color-trip-ink);
-    --accent-foreground: var(--color-white);
-    --accent-hover: color-mix(in srgb, var(--color-trip-ink) 85%, var(--color-white));
-    --accent-soft: var(--color-trip-fill);
-    --accent-soft-foreground: var(--color-trip-ink);
-    --accent-soft-hover: var(--color-trip-line);
+    --accent: var(--accent-primary);
+    --accent-foreground: var(--text-on-accent);
+    --accent-hover: color-mix(in srgb, var(--accent-primary) 85%, var(--surface-card));
+    --accent-soft: var(--surface-muted);
+    --accent-soft-foreground: var(--text-primary);
+    --accent-soft-hover: var(--border-strong);
   }
 
   /* Travelers stepper drawn as a trip-form chip: replaces HeroUI's field box and 3-column grid. */
@@ -344,20 +344,20 @@
     align-items: center;
     gap: 0.125rem;
     height: auto;
-    min-height: 2.75rem;
+    min-height: 2.5rem;
     padding: 0 0.25rem 0 0.875rem;
-    border: 1px solid var(--color-trip-line);
+    border: 1px solid var(--border-strong);
     border-radius: 9999px;
-    background: var(--color-white);
+    background: var(--surface-card);
     box-shadow: none;
-    color: var(--color-trip-ink);
+    color: var(--text-primary);
     font-size: 0.875rem;
     font-weight: 600;
   }
 
   .trip-form .number-field__group.trip-stepper[data-missing] {
     border-style: dashed;
-    border-color: color-mix(in srgb, var(--color-trip-muted) 50%, transparent);
+    border-color: color-mix(in srgb, var(--text-secondary) 55%, transparent);
   }
 
   .trip-form .trip-stepper .number-field__input {

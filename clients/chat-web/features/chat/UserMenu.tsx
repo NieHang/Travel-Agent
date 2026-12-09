@@ -1,18 +1,26 @@
 'use client'
 
-import { Popover } from '@heroui/react'
 import { useQueryClient } from '@tanstack/react-query'
+import { X } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useState } from 'react'
+import {
+  GlassPopover,
+  GlassPopoverClose,
+  GlassPopoverContent,
+  GlassPopoverTrigger,
+} from '@/components/liquid-glass/glass-popover'
 import { Avatar } from '@/components/ui/Avatar'
 import { LocaleSwitch } from '@/components/ui/LocaleSwitch'
 import { PillButton } from '@/components/ui/PillButton'
+import { ThemeSwitch } from '@/components/ui/ThemeSwitch'
 import { markSignOutIntent } from '@/features/auth/AuthGate'
 import { useAuth } from '@/features/auth/auth-store'
 import { logout } from '@/features/auth/session'
 
 export function UserMenu() {
   const t = useTranslations('chat')
+  const tc = useTranslations('common')
   const auth = useAuth()
   const queryClient = useQueryClient()
   const [signingOut, setSigningOut] = useState(false)
@@ -27,28 +35,37 @@ export function UserMenu() {
   }
 
   return (
-    <Popover>
-      <Popover.Trigger
+    <GlassPopover from="top">
+      <GlassPopoverTrigger
         aria-label={t('accountMenu')}
-        className="inline-flex size-11 cursor-pointer items-center justify-center rounded-full"
+        className="!h-10 !w-10 !p-0"
       >
-        <Avatar name={user?.nickname ?? ''} size={44} />
-      </Popover.Trigger>
-      <Popover.Content
-        placement="bottom end"
-        className="rounded-trip-md bg-white font-trip text-trip-ink shadow-trip-card"
-      >
-        <Popover.Dialog aria-label={t('accountMenu')} className="flex w-64 flex-col gap-4 p-4">
+        <Avatar name={user?.nickname ?? ''} size={32} />
+      </GlassPopoverTrigger>
+      <GlassPopoverContent over="edge" side="bottom" align="end" className="w-72">
+        <div className="flex items-start justify-between gap-2 px-1">
           <div className="min-w-0">
-            <p className="truncate text-base font-bold">{user?.nickname}</p>
-            <p className="truncate text-[13px] text-trip-muted">{user?.email}</p>
+            <p className="truncate text-base font-bold text-text-primary">{user?.nickname}</p>
+            <p className="truncate text-label text-text-secondary">{user?.email}</p>
           </div>
+          <GlassPopoverClose aria-label={tc('close')} className="!h-8 !w-8 !px-0">
+            <X size={16} aria-hidden />
+          </GlassPopoverClose>
+        </div>
+        <div className="flex flex-col gap-2">
           <LocaleSwitch />
-          <PillButton variant="trip-outline" size="sm" loading={signingOut} onClick={signOut}>
-            {t('signOut')}
-          </PillButton>
-        </Popover.Dialog>
-      </Popover.Content>
-    </Popover>
+          <ThemeSwitch variant="segmented" />
+        </div>
+        <PillButton
+          variant="secondary"
+          size="sm"
+          block
+          loading={signingOut}
+          onClick={signOut}
+        >
+          {t('signOut')}
+        </PillButton>
+      </GlassPopoverContent>
+    </GlassPopover>
   )
 }

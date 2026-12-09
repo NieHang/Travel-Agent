@@ -61,7 +61,7 @@ export function ReplyTrace({
       {detail ? (
         <Disclosure isExpanded={expanded} onExpandedChange={onExpandedChange} className="min-w-0 flex-1">
           <Disclosure.Heading>
-            <Disclosure.Trigger className="flex items-center gap-1 text-[13px] text-trip-muted hover:text-trip-ink">
+            <Disclosure.Trigger className="flex items-center gap-1 text-label text-text-secondary hover:text-text-primary">
               <Summary text={summary} status={status} />
               <Disclosure.Indicator className="ms-0" />
             </Disclosure.Trigger>
@@ -86,12 +86,12 @@ export function ReplyTrace({
           </Disclosure.Content>
         </Disclosure>
       ) : (
-        <span className="min-w-0 flex-1 text-[13px] text-trip-muted">
+        <span className="min-w-0 flex-1 text-label text-text-secondary">
           <Summary text={summary} status={status} />
         </span>
       )}
       {onResume ? (
-        <Button size="sm" variant="ghost" onPress={onResume} className="shrink-0 text-trip-ink">
+        <Button size="sm" variant="ghost" onPress={onResume} className="shrink-0 text-text-primary">
           {status === 'error' ? t('retry') : t('resume')}
         </Button>
       ) : null}
@@ -120,7 +120,7 @@ function secondsBetween(from: string, to: string): number {
 }
 
 function Summary({ text, status }: { text: string; status: ReplyStatus }) {
-  return <span className={status === 'running' ? 'trace-shimmer' : status === 'error' ? 'text-danger' : undefined}>{text}</span>
+  return <span className={status === 'running' ? 'trace-shimmer' : status === 'error' ? 'text-accent-danger' : undefined}>{text}</span>
 }
 
 function StepRow({ step, next, endedAt, active, interrupted = false, animateIn, reduced }: {
@@ -137,21 +137,21 @@ function StepRow({ step, next, endedAt, active, interrupted = false, animateIn, 
   const duration = !active && end ? secondsBetween(step.at, end) : null
   const mark = active ? 'spin' : interrupted ? 'stop' : 'done'
   return (
-    <motion.li {...(animateIn ? enter(0, reduced) : {})} className="flex items-center gap-2 text-[13px]">
+    <motion.li {...(animateIn ? enter(0, reduced) : {})} className="flex items-center gap-2 text-label">
       <span className="grid size-4 shrink-0 place-items-center" aria-hidden>
         <IconSwap swapKey={mark}>
           {mark === 'spin' ? (
-            <span className="block size-3.5 animate-spin rounded-full border-2 border-trip-line border-t-trip-ink motion-reduce:animate-none" />
+            <span className="block size-3.5 animate-spin rounded-full border-2 border-border-subtle border-t-text-primary motion-reduce:animate-none" />
           ) : mark === 'stop' ? (
-            <span className="block size-2.5 rounded-xs bg-trip-muted" />
+            <span className="block size-2.5 rounded-xs bg-text-secondary" />
           ) : (
             <Check draw={animateIn && !reduced} />
           )}
         </IconSwap>
       </span>
-      <span className={active ? 'trace-shimmer' : 'text-trip-muted'}>{t(`phase.${step.phase}`)}</span>
+      <span className={active ? 'trace-shimmer' : 'text-text-secondary'}>{t(`phase.${step.phase}`)}</span>
       {duration !== null && !interrupted ? (
-        <span className="text-xs text-trip-muted tabular-nums">
+        <span className="text-caption text-text-secondary tabular-nums">
           {t('seconds', { n: duration })}
         </span>
       ) : null}
@@ -161,7 +161,7 @@ function StepRow({ step, next, endedAt, active, interrupted = false, animateIn, 
 
 function Check({ draw }: { draw: boolean }) {
   return (
-    <svg viewBox="0 0 16 16" className="size-4 text-trip-ink">
+    <svg viewBox="0 0 16 16" className="size-4 text-text-primary">
       <motion.path
         d="M3.5 8.5l3 3 6-7"
         fill="none"
@@ -187,14 +187,14 @@ function Verification({ data }: { data: TraceVerification }) {
   const titles = data.reading.slice(0, READING_SHOWN).map((page) => page.title)
   const hidden = data.reading.length - titles.length
   return (
-    <div className="mt-3 flex flex-col gap-1 border-t border-trip-line pt-3 text-[13px]">
-      <span className="text-xs font-semibold text-trip-muted">{t('verification')}</span>
-      <ul className="flex flex-col gap-1 text-trip-muted">
+    <div className="mt-3 flex flex-col gap-1 border-t border-border-subtle pt-3 text-label">
+      <span className="text-caption font-semibold text-text-secondary">{t('verification')}</span>
+      <ul className="flex flex-col gap-1 text-text-secondary">
         {titles.length ? (
           <li>{t('reading', { pages: format.list(hidden ? [...titles, t('readingMore', { n: hidden })] : titles) })}</li>
         ) : null}
         {data.lookups.map((lookup, i) => (
-          <li key={i} className={lookup.ok ? undefined : 'text-danger'}>
+          <li key={i} className={lookup.ok ? undefined : 'text-accent-danger'}>
             {t('lookup', {
               subject: lookup.subject ?? lookup.tool,
               time: format.dateTime(new Date(lookup.at), { hour: '2-digit', minute: '2-digit' }),

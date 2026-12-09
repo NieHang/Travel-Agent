@@ -211,10 +211,10 @@ export const MessageList = memo(function MessageList({
         {loadingMore ? <SkeletonBubbles count={1} /> : null}
         {loadMoreFailed && !loadingMore ? (
           <div className="flex items-center justify-center gap-3">
-            <span className="text-[13px] font-semibold">
+            <span className="text-label font-semibold text-text-primary">
               {tc('loadFailed')}
             </span>
-            <PillButton variant="trip-ink" size="sm" onClick={retryLoadMore}>
+            <PillButton variant="primary" size="sm" onClick={retryLoadMore}>
               {tc('retry')}
             </PillButton>
           </div>

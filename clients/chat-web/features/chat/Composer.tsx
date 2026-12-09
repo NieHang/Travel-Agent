@@ -13,8 +13,8 @@ import { PillButton } from '@/components/ui/PillButton'
 
 const INPUT_MAX_LENGTH = 4000
 const COUNTER_FROM = 3800
-// 24px 行高 × 5 行 + 上下内边距各 12px
-const MAX_HEIGHT_PX = 24 * 5 + 24
+// 24px 行高 × 5 行 + 上下内边距各 8px
+const MAX_HEIGHT_PX = 24 * 5 + 16
 
 export function Composer({
   value,
@@ -57,12 +57,12 @@ export function Composer({
   return (
     <div className="flex flex-col gap-2">
       {rateLimitSeconds > 0 ? (
-        <p role="status" className="px-4 text-[13px] font-semibold">
+        <p role="status" className="px-4 text-label font-semibold text-accent-danger">
           {t('rateLimited', { n: rateLimitSeconds })}
         </p>
       ) : null}
-      {/* 30px = the 48px send button's radius plus the 6px around it, so the corners stay concentric. */}
-      <div className="relative flex items-end gap-2.5 rounded-[30px] bg-white py-1.5 pr-1.5 pl-[22px] has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-trip-ink">
+      {/* 28px = 40px button radius (20px) + 8px padding around it, keeping corners concentric. */}
+      <div className="relative flex items-end gap-2 rounded-[28px] border border-border-subtle bg-surface-card p-2 pl-5 shadow-elev-card has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-text-primary">
         <textarea
           ref={inner}
           rows={1}
@@ -73,25 +73,26 @@ export function Composer({
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={onKeyDown}
           style={{ maxHeight: MAX_HEIGHT_PX }}
-          className="min-h-12 flex-1 resize-none self-center overflow-y-auto bg-transparent py-3 text-[15px] leading-6 text-trip-ink outline-none placeholder:text-trip-muted"
+          className="min-h-10 flex-1 resize-none self-center overflow-y-auto bg-transparent py-2 text-body leading-6 text-text-primary outline-none placeholder:text-text-secondary"
         />
         {generating ? (
-          <PillButton variant="trip-soft" iconOnly aria-label={t('stop')} onClick={onStop}>
-            <Square size={16} fill="currentColor" aria-hidden />
+          <PillButton variant="primary" size="md" iconOnly aria-label={t('stop')} onClick={onStop}>
+            <Square size={14} fill="currentColor" aria-hidden />
           </PillButton>
         ) : (
           <PillButton
-            variant="trip-soft"
+            variant={canSend ? 'primary' : 'secondary'}
+            size="md"
             iconOnly
             aria-label={t('send')}
             disabled={!canSend}
             onClick={onSend}
           >
-            <ArrowUp size={20} aria-hidden />
+            <ArrowUp size={18} aria-hidden />
           </PillButton>
         )}
         {value.length >= COUNTER_FROM ? (
-          <span className="pointer-events-none absolute right-16 bottom-0.5 text-xs font-semibold text-trip-muted">
+          <span className="pointer-events-none absolute right-14 bottom-1 text-caption font-semibold text-text-secondary tabular-nums">
             {value.length} / {INPUT_MAX_LENGTH}
           </span>
         ) : null}
