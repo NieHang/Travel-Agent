@@ -75,8 +75,8 @@ function Brief({ data, conversationId, onOpenChecklist, draft, markPlayed }: {
   return (
     <>
       {data.tip ? (
-        <motion.p {...entrance(0)} className="flex items-center gap-2 text-[13px] lg:gap-2.5 lg:text-[15px]">
-          <Leaf size={20} aria-hidden className="shrink-0 text-trip-accent" />
+        <motion.p {...entrance(0)} className="flex items-center gap-2 text-label lg:gap-2.5 lg:text-body">
+          <Leaf size={20} aria-hidden className="shrink-0 text-accent-brand" />
           {data.tip}
         </motion.p>
       ) : null}
@@ -106,8 +106,8 @@ function DayBody({ data, day, selected, draft, markPlayed }: {
   return (
     <>
       <motion.div {...entrance(0)} className="flex flex-col gap-0.5 lg:gap-1">
-        <span className="text-[13px] text-trip-muted">{t('kicker', { n: day + 1, pace: selected.pace ?? 'none' })}</span>
-        <h2 className="text-2xl font-bold tracking-[-0.2px]">{selected.heading}</h2>
+        <span className="text-label text-text-secondary tabular-nums">{t('kicker', { n: day + 1, pace: selected.pace ?? 'none' })}</span>
+        <h2 className="text-heading font-bold tracking-[-0.2px]">{selected.heading}</h2>
       </motion.div>
       <div className="@container flex flex-wrap gap-5 lg:gap-8">
         <ol className="flex min-w-0 flex-[1_1_380px] flex-col">
@@ -132,7 +132,7 @@ function DaySkeleton({ day }: { day: number }) {
   return (
     <div aria-busy className="flex flex-col gap-5 lg:gap-7">
       <div className="flex flex-col gap-0.5 lg:gap-1">
-        <span className="text-[13px] text-trip-muted">{t('kicker', { n: day + 1, pace: 'none' })}</span>
+        <span className="text-label text-text-secondary tabular-nums">{t('kicker', { n: day + 1, pace: 'none' })}</span>
         <Skeleton className="h-8 w-3/5" />
       </div>
       <div className="@container flex flex-wrap gap-5 lg:gap-8">
@@ -260,14 +260,14 @@ function DayPicker({ data, count, day, onDay }: { data: TripView; count: number;
               ref={(el) => { buttonRefs.current[i] = el }}
               id={String(i)}
               aria-label={date ? `${t('day', { n: i + 1 })} · ${format.dateTime(date, { month: 'long', day: 'numeric', weekday: 'short', timeZone: 'UTC' })}` : t('day', { n: i + 1 })}
-              className="group h-auto min-h-[60px] w-full flex-col gap-px rounded-trip-sm bg-trip-tile px-1 text-trip-ink active:scale-100 data-[pressed=true]:scale-100 lg:min-h-[72px] lg:gap-0.5"
+              className="group h-auto min-h-[60px] w-full flex-col gap-px rounded-trip-sm bg-surface-tile px-1 text-text-primary active:scale-100 data-[pressed=true]:scale-100 lg:min-h-[72px] lg:gap-0.5"
             >
               {date ? (
-                <span className="text-[13px] font-normal text-trip-muted">
+                <span className="text-label font-normal text-text-secondary">
                   {format.dateTime(date, { weekday: 'short', timeZone: 'UTC' })}
                 </span>
               ) : null}
-              <span className="text-lg leading-[1.1] font-bold lg:text-2xl">
+              <span className="text-title leading-[1.1] font-bold tabular-nums lg:text-heading">
                 {date ? date.getUTCDate() : i + 1}
               </span>
             </ToggleButton>
@@ -277,7 +277,7 @@ function DayPicker({ data, count, day, onDay }: { data: TripView; count: number;
           aria-hidden
           data-testid="day-picker-indicator"
           style={{ x, width, opacity: overlayOpacity }}
-          className="pointer-events-none absolute inset-y-0 left-0 overflow-hidden rounded-trip-sm bg-white ring-2 ring-inset ring-trip-ink lg:bg-trip-ink lg:ring-0"
+          className="pointer-events-none absolute inset-y-0 left-0 overflow-hidden rounded-trip-sm border border-border-subtle bg-surface-card ring-2 ring-inset ring-accent-primary lg:border-0 lg:bg-accent-primary lg:ring-0"
         >
           <motion.div
             style={{ x: inverseX, width: trackWidth }}
@@ -286,14 +286,14 @@ function DayPicker({ data, count, day, onDay }: { data: TripView; count: number;
             {dates.map((date, i) => (
               <div
                 key={i}
-                className="flex min-h-[60px] flex-col items-center justify-center gap-px px-1 text-trip-ink lg:min-h-[72px] lg:gap-0.5 lg:text-white"
+                className="flex min-h-[60px] flex-col items-center justify-center gap-px px-1 text-text-primary lg:min-h-[72px] lg:gap-0.5 lg:text-text-on-accent"
               >
                 {date ? (
-                  <span className="text-[13px] font-normal text-trip-muted lg:text-white">
+                  <span className="text-label font-normal text-text-secondary lg:text-text-on-accent">
                     {format.dateTime(date, { weekday: 'short', timeZone: 'UTC' })}
                   </span>
                 ) : null}
-                <span className="text-lg leading-[1.1] font-bold lg:text-2xl">
+                <span className="text-title leading-[1.1] font-bold tabular-nums lg:text-heading">
                   {date ? date.getUTCDate() : i + 1}
                 </span>
               </div>
@@ -313,27 +313,27 @@ function StopRow({ stop, index, last, entrance }: { stop: Stop; index: number; l
   return (
     <motion.li {...entrance} className="flex items-stretch gap-3 lg:gap-4">
       <div className="flex w-14 shrink-0 flex-col items-center lg:w-16">
-        <span className={`flex size-14 shrink-0 flex-col items-center justify-center rounded-full border-[3px] border-white leading-[1.15] shadow-trip-pin lg:size-16 ${hue.tint}`}>
-          {mark.kind === 'clock' ? <span className={`text-[13px] font-medium ${hue.tone}`}>{t(`period.${mark.period}`)}</span> : null}
-          <span className={`font-bold ${small ? 'line-clamp-2 px-1 text-center text-xs break-all' : 'text-[15px]'}`}>
+        <span className={`flex size-14 shrink-0 flex-col items-center justify-center rounded-full border-[3px] border-surface-card leading-[1.15] text-text-primary shadow-elev-pin lg:size-16 ${hue.tint}`}>
+          {mark.kind === 'clock' ? <span className={`text-label font-medium ${hue.tone}`}>{t(`period.${mark.period}`)}</span> : null}
+          <span className={`font-bold tabular-nums ${small ? 'line-clamp-2 px-1 text-center text-caption break-all' : 'text-body'}`}>
             {mark.kind === 'ordinal' ? mark.n : mark.text}
           </span>
         </span>
-        {last ? null : <span aria-hidden className="min-h-3.5 w-0.5 flex-1 bg-trip-line" />}
+        {last ? null : <span aria-hidden className="min-h-3.5 w-0.5 flex-1 bg-border-strong" />}
       </div>
       <div className={`flex min-w-0 flex-1 flex-col gap-2 ${last ? '' : 'pb-3.5'}`}>
-        <div className="flex min-h-14 flex-col justify-center gap-[3px] rounded-trip-md bg-white py-2.5 pr-2.5 pl-4 shadow-trip-card lg:min-h-16">
-          <span className="text-[15px] leading-[1.3] font-bold lg:text-lg">{stop.name}</span>
-          {stop.note ? <span className="text-[13px] leading-normal text-trip-muted">{stop.note}</span> : null}
+        <div className="flex min-h-14 flex-col justify-center gap-[3px] rounded-trip-md border border-border-subtle bg-surface-card py-2.5 pr-2.5 pl-4 shadow-elev-card lg:min-h-16">
+          <span className="text-body leading-[1.3] font-bold lg:text-title">{stop.name}</span>
+          {stop.note ? <span className="text-label leading-normal text-text-secondary">{stop.note}</span> : null}
           {stop.hours ? (
-            <span className={`flex items-center gap-[5px] pt-0.5 text-[13px] font-medium ${stop.hours.late ? 'text-trip-accent' : 'text-trip-muted'}`}>
+            <span className={`flex items-center gap-[5px] pt-0.5 text-label font-medium tabular-nums ${stop.hours.late ? 'text-accent-brand' : 'text-text-secondary'}`}>
               <Clock size={16} aria-hidden className="shrink-0" />
               {stop.hours.late ? `${stop.hours.text} · ${t('late')}` : stop.hours.text}
             </span>
           ) : null}
         </div>
         {stop.transit ? (
-          <span className="flex items-center gap-1.5 pl-4 text-[13px] text-trip-muted">
+          <span className="flex items-center gap-1.5 pl-4 text-label text-text-secondary">
             <ArrowDown size={16} aria-hidden className="shrink-0" />
             {stop.transit}
           </span>

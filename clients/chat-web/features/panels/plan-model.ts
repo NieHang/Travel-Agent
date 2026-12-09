@@ -103,9 +103,9 @@ export function stayRun(view: TripView, dayIndex: number): StayRun | null {
 
 /** Stops cycle through three hues; a stop's time circle and its map label share one. */
 const STOP_HUES = [
-  { tint: 'bg-tint-violet', tone: 'text-tone-violet', solid: 'bg-tone-violet' },
-  { tint: 'bg-tint-apricot', tone: 'text-tone-apricot', solid: 'bg-tone-apricot' },
-  { tint: 'bg-tint-sky', tone: 'text-tone-sky', solid: 'bg-tone-sky' },
+  { tint: 'bg-hue-tint-violet', tone: 'text-hue-tone-violet', solid: 'bg-hue-tone-violet' },
+  { tint: 'bg-hue-tint-apricot', tone: 'text-hue-tone-apricot', solid: 'bg-hue-tone-apricot' },
+  { tint: 'bg-hue-tint-sky', tone: 'text-hue-tone-sky', solid: 'bg-hue-tone-sky' },
 ] as const
 
 export function stopHue(index: number) {

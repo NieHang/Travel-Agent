@@ -5,6 +5,7 @@ import { Tooltip } from '@heroui/react'
 import { useFormatter, useTranslations } from 'next-intl'
 import { ArrowUpRight, Building2, MapPin, Star } from 'lucide-react'
 import type { LocalizedText, ResultItem } from '@autix/contracts'
+import { GlassCard } from '@/components/liquid-glass/glass-card'
 import { PillLink } from '@/components/ui/PillButton'
 import { amenityIcon } from './amenity-icon'
 
@@ -27,7 +28,7 @@ export function Banner({ item, className }: { item: ResultItem; className: strin
           className="size-full object-cover"
         />
       ) : (
-        <div data-testid="image-placeholder" className="flex size-full items-center justify-center bg-trip-tile text-trip-muted">
+        <div data-testid="image-placeholder" className="flex size-full items-center justify-center bg-surface-tile text-text-secondary">
           <Building2 size={24} aria-hidden />
         </div>
       )}
@@ -85,19 +86,19 @@ export function ResultCard({
         onPointerDown={(e: PointerEvent<HTMLDivElement>) => {
           if (e.pointerType === 'touch') setOpenSpanningCard(!open)
         }}
-        className="flex w-fit flex-wrap gap-1.5 rounded-trip-xs outline-none focus-visible:ring-2 focus-visible:ring-trip-ink"
+        className="flex w-fit flex-wrap gap-1.5 rounded-trip-xs outline-none focus-visible:ring-2 focus-visible:ring-text-primary"
       >
         {item.amenities.slice(0, FACE_AMENITIES).map((a) => {
           const Icon = amenityIcon(a.original)
           return (
-            <span key={a.original} className="inline-flex items-center gap-1 rounded-full bg-trip-fill px-2.5 py-1 text-xs font-semibold text-trip-ink">
+            <span key={a.original} className="inline-flex items-center gap-1 rounded-full bg-surface-muted px-2.5 py-1 text-caption font-semibold text-text-primary">
               <Icon size={16} aria-hidden />
               {a.translation ?? a.original}
             </span>
           )
         })}
         {item.amenities.length > FACE_AMENITIES ? (
-          <span className="rounded-full bg-trip-fill px-2.5 py-1 text-xs font-semibold text-trip-ink">
+          <span className="rounded-full bg-surface-muted px-2.5 py-1 text-caption font-semibold text-text-primary tabular-nums">
             {t('more', { count: item.amenities.length - FACE_AMENITIES })}
           </span>
         ) : null}
@@ -107,17 +108,17 @@ export function ResultCard({
         offset={8}
         crossOffset={span.crossOffset}
         style={{ width: span.width }}
-        className="max-w-none break-normal rounded-trip-xs bg-trip-ink p-3 font-trip text-white shadow-trip-card"
+        className="max-w-none break-normal rounded-trip-xs border border-border-subtle bg-accent-primary p-3 font-trip text-text-on-accent shadow-elev-card"
       >
-        <p className="mb-1 text-xs font-semibold text-white">{t('amenities', { count: item.amenities.length })}</p>
+        <p className="mb-1 text-caption font-semibold">{t('amenities', { count: item.amenities.length })}</p>
         <ul className="grid gap-1">
           {item.amenities.map((a) => {
             const Icon = amenityIcon(a.original)
             return (
               <li key={a.original} className="grid grid-cols-[20px_1fr] gap-x-2 text-sm font-semibold">
-                <Icon size={16} className="mt-0.5 text-white" aria-hidden />
+                <Icon size={16} className="mt-0.5" aria-hidden />
                 <span>{a.translation ?? a.original}</span>
-                {a.translation ? <span className="col-start-2 text-xs font-medium text-white">{a.original}</span> : null}
+                {a.translation ? <span className="col-start-2 text-caption font-medium opacity-75">{a.original}</span> : null}
               </li>
             )
           })}
@@ -126,13 +127,14 @@ export function ResultCard({
     </Tooltip>
   ) : null
 
-  const title = <Text text={item.title} main="block font-bold leading-tight" sub="block text-xs font-medium text-trip-muted" />
+  const title = <Text text={item.title} main="block font-bold leading-tight" sub="block text-caption font-medium text-text-secondary" />
+  const hasPhoto = Boolean(item.image?.startsWith('https:'))
 
   if (variant === 'compact')
     return (
       <article
         ref={cardRef}
-        className={`relative grid grid-cols-[96px_minmax(0,1fr)] items-center gap-3 rounded-trip-md bg-white p-3 text-trip-ink shadow-trip-card outline-none ring-2 ${selected ? 'ring-trip-ink' : 'ring-transparent'}`}
+        className={`relative grid grid-cols-[96px_minmax(0,1fr)] items-center gap-3 rounded-trip-md border bg-surface-card p-3 text-text-primary shadow-elev-card outline-none transition-colors ${selected ? 'border-accent-primary ring-2 ring-accent-primary' : 'border-border-subtle ring-2 ring-transparent hover:border-border-strong'}`}
       >
         <Banner item={item} className="aspect-[4/3] rounded-[calc(var(--radius-trip-md)-12px)]" />
         <div className="min-w-0 text-sm">
@@ -143,30 +145,42 @@ export function ResultCard({
     )
 
   return (
-    <article ref={cardRef} className="relative text-trip-ink outline-none">
+    <article ref={cardRef} className="relative rounded-trip-md border border-border-subtle bg-surface-card p-3 text-text-primary shadow-elev-card outline-none">
       <div className="relative">
-        <Banner item={item} className="aspect-video rounded-[max(8px,calc(var(--radius-trip-sm)_-_16px))]" />
+        <Banner item={item} className="aspect-video rounded-[calc(var(--radius-trip-md)-12px)]" />
         {item.rating !== null ? (
-          <span className="absolute left-2 top-2 inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-xs font-semibold">
-            <Star size={16} aria-hidden />{item.rating}
-          </span>
+          hasPhoto ? (
+            <GlassCard
+              blur={8}
+              tint={0.65}
+              className="absolute top-2 left-2 z-10 isolate inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-caption font-semibold tabular-nums"
+            >
+              <Star size={14} aria-hidden className="fill-current text-accent-brand" />
+              {item.rating}
+            </GlassCard>
+          ) : (
+            <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-full border border-border-subtle bg-surface-card px-2.5 py-1 text-caption font-semibold text-text-primary tabular-nums shadow-elev-label">
+              <Star size={14} aria-hidden className="fill-current text-accent-brand" />
+              {item.rating}
+            </span>
+          )
         ) : null}
       </div>
-      <div className="mt-2.5 text-[17px]">{title}</div>
+      <div className="mt-2.5 text-title">{title}</div>
       {item.address ? (
-        <p className="mt-1.5 text-xs font-medium">
-          <MapPin size={16} className="mr-1 inline" aria-hidden />
-          <Text text={item.address} main="" sub="ml-1 text-trip-muted" />
+        <p className="mt-1.5 text-caption font-medium text-text-primary">
+          <MapPin size={16} className="mr-1 inline text-text-secondary" aria-hidden />
+          <Text text={item.address} main="" sub="ml-1 text-text-secondary" />
         </p>
       ) : null}
-      {item.summary ? <p className="mt-1.5 text-xs" title={t('aiNote')}>{item.summary}</p> : null}
+      {item.summary ? <p className="mt-1.5 text-caption text-text-secondary" title={t('aiNote')}>{item.summary}</p> : null}
       {chips ? <div className="my-2.5">{chips}</div> : null}
       <div className="mt-2 flex items-center justify-between gap-2">
         {price ? (
-          <p><span className="text-2xl font-bold">{price}</span><span className="text-xs text-trip-muted"> {t('fromPerNight')}</span></p>
+          <p><span className="text-heading font-bold tabular-nums">{price}</span><span className="text-caption text-text-secondary"> {t('fromPerNight')}</span></p>
         ) : <span />}
         {item.url ? (
-          <PillLink href={item.url} variant="trip-soft" size="sm">
+          <PillLink href={item.url} variant="secondary" size="sm">
             {t('book')}<ArrowUpRight size={16} aria-hidden />
           </PillLink>
         ) : null}
