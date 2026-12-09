@@ -204,7 +204,7 @@ export const MessageList = memo(function MessageList({
       ref={scrollRef}
       data-testid="message-scroll"
       style={{ overflowAnchor: 'none' }}
-      className="@container min-h-0 flex-1 overflow-y-auto px-1"
+      className="@container min-h-0 flex-1 overflow-y-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
       <div className="flex min-h-full flex-col gap-3 py-4">
         <div ref={sentinel} aria-hidden className="h-px shrink-0" />

@@ -2,9 +2,9 @@
 
 import { useReducedMotion } from '@/lib/use-reduced-motion'
 
-import { Modal } from '@heroui/react'
+import { Drawer } from '@heroui/react'
 import { MessagesSquare, SearchX, X } from 'lucide-react'
-import { AnimatePresence, motion } from 'motion/react'
+import { AnimatePresence, motion, useIsPresent } from 'motion/react'
 import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { useEffect, useRef, useState, type RefObject } from 'react'
@@ -12,7 +12,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { PillButton } from '@/components/ui/PillButton'
 import { Skeleton } from '@/components/ui/Skeleton'
-import { springs } from '@/lib/motion'
+import { springs, tweens } from '@/lib/motion'
 import { ConversationItem } from './ConversationItem'
 import { useConversations, useDeleteConversation } from './queries'
 
@@ -64,7 +64,12 @@ function DrawerContent({ onClose, activeId, isBlankNewChat }: Omit<Props, 'open'
         {search ? <PillButton variant="trip-quiet" size="sm" iconOnly aria-label={t('clear')}
           onClick={() => { setSearch(''); input.current?.focus() }}><X size={20} aria-hidden /></PillButton> : null}
       </div>
-      <div ref={root} className="min-h-0 flex-1 overflow-y-auto">
+      <div
+        ref={root}
+        data-slot="drawer-body"
+        style={{ touchAction: 'pan-y' }}
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+      >
         <ul aria-label={t('search')} className="flex flex-col gap-2">
           <AnimatePresence initial={false}>
             {items.map((conversation, index) => <ConversationItem key={conversation.id} conversation={conversation}
@@ -98,31 +103,70 @@ function DrawerContent({ onClose, activeId, isBlankNewChat }: Omit<Props, 'open'
   )
 }
 
-export function HistoryDrawer({ open, onClose, returnFocusRef, ...props }: Props) {
+function DrawerLayer({ onClose, ...props }: Omit<Props, 'open' | 'returnFocusRef'>) {
   const t = useTranslations('chat')
   const tc = useTranslations('common')
   const reduced = useReducedMotion()
+  const isPresent = useIsPresent()
+
+  return (
+    <Drawer.Backdrop
+      isOpen={isPresent}
+      isExiting={!isPresent}
+      onOpenChange={(next) => { if (!next) onClose() }}
+      isDismissable
+      variant="transparent"
+      className={`z-50 opacity-100 transition-none ${isPresent ? '' : 'pointer-events-none'}`}
+    >
+      <motion.div
+        data-testid="drawer-scrim"
+        aria-hidden
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={tweens.fade}
+        className="fixed inset-0 bg-trip-scrim"
+      />
+      <Drawer.Content placement="left" className="z-50">
+        <motion.div
+          initial={reduced ? { opacity: 0 } : { x: '-100%' }}
+          animate={reduced ? { opacity: 1 } : { x: 0 }}
+          exit={reduced ? { opacity: 0, transition: tweens.fade } : { x: '-100%', transition: tweens.fade }}
+          transition={reduced ? tweens.fade : springs.drawer}
+          className="h-full w-full lg:max-w-[360px]"
+        >
+          <Drawer.Dialog
+            aria-label={t('history')}
+            className="h-full w-full max-w-none translate-none gap-4 rounded-none bg-trip-panel p-4 font-trip text-trip-ink shadow-trip-panel outline-none transition-none"
+          >
+            <div
+              ref={(element) => {
+                // React Aria 省略 aria-modal；Drawer.Dialog 仍负责完整的焦点管理。
+                element?.closest('[role="dialog"]')?.setAttribute('aria-modal', 'true')
+              }}
+              className="flex justify-end"
+            >
+              <PillButton variant="trip-quiet" iconOnly aria-label={tc('close')} onClick={onClose}>
+                <X size={20} aria-hidden />
+              </PillButton>
+            </div>
+            <DrawerContent {...props} onClose={onClose} />
+          </Drawer.Dialog>
+        </motion.div>
+      </Drawer.Content>
+    </Drawer.Backdrop>
+  )
+}
+
+export function HistoryDrawer({ open, onClose, returnFocusRef, ...props }: Props) {
   const wasOpen = useRef(false)
   useEffect(() => {
     if (!open && wasOpen.current) returnFocusRef.current?.focus()
     wasOpen.current = open
   }, [open, returnFocusRef])
   return (
-    <Modal.Backdrop isOpen={open} onOpenChange={(next) => { if (!next) onClose() }} isDismissable
-      data-testid="drawer-scrim" className="!fixed !inset-y-0 !left-0 !right-auto !z-50 !w-full !justify-start !bg-trip-scrim">
-      <Modal.Container className="!m-0 !p-0 !h-full !max-h-none !w-full lg:!max-w-[360px] !rounded-none !bg-trip-panel">
-        <Modal.Dialog aria-label={t('history')} className="!h-full !p-0 !outline-none">
-          <motion.div initial={{ x: reduced ? 0 : -360, opacity: 0 }} animate={{ x: 0, opacity: 1 }}
-            ref={(element) => {
-              // React Aria省略 aria-modal；Modal.Dialog 仍负责完整的焦点管理。
-              element?.closest('[role="dialog"]')?.setAttribute('aria-modal', 'true')
-            }}
-            transition={springs.drawer} className="flex h-full flex-col gap-4 p-4 font-trip text-trip-ink">
-            <div className="flex justify-end"><PillButton variant="trip-quiet" iconOnly aria-label={tc('close')} onClick={onClose}><X size={20} aria-hidden /></PillButton></div>
-            <DrawerContent {...props} onClose={onClose} />
-          </motion.div>
-        </Modal.Dialog>
-      </Modal.Container>
-    </Modal.Backdrop>
+    <AnimatePresence>
+      {open ? <DrawerLayer key="history-drawer" {...props} onClose={onClose} /> : null}
+    </AnimatePresence>
   )
 }

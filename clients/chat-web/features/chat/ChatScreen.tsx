@@ -336,7 +336,7 @@ export function ChatScreen(): ReactNode {
   }
 
   return (
-    <div data-testid="chat-screen" className="flex h-dvh flex-col bg-trip-ground font-trip text-trip-ink">
+    <div data-testid="chat-screen" className="flex h-dvh flex-col overflow-hidden bg-trip-ground font-trip text-trip-ink">
       <TopBar
         center={topBarCenter}
         right={topBarRight}
@@ -408,7 +408,7 @@ export function ChatScreen(): ReactNode {
           />
         </section>
         {isDesktop ? (
-          <aside aria-label={tp('live.title')} className="min-h-0 min-w-0 flex-[2_1_560px] overflow-y-auto rounded-trip-panel bg-trip-panel shadow-trip-panel">
+          <aside aria-label={tp('live.title')} className="min-h-0 min-w-0 flex-[2_1_560px] overflow-x-hidden overflow-y-auto rounded-trip-panel bg-trip-panel shadow-trip-panel [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <LiveTripPanels
               key={viewId ?? 'new'}
               tab={shownTab}

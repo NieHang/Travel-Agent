@@ -4,7 +4,7 @@ import type { Message, TraceVerification } from '@autix/contracts'
 import { AnimatePresence, motion } from 'motion/react'
 import { useFormatter, useTranslations } from 'next-intl'
 import { IconSwap } from '@/components/ui/IconSwap'
-import { enter, springs, tweens } from '@/lib/motion'
+import { enter, tweens } from '@/lib/motion'
 import { useReducedMotion } from '@/lib/use-reduced-motion'
 import type { TraceStep } from '@/stores/ai-ui.store'
 
@@ -26,11 +26,15 @@ export function ReplyTrace({
   trace,
   status,
   folded,
+  expanded,
+  onExpandedChange,
   onResume,
 }: {
   trace: ReplyTraceData | null
   status: ReplyStatus
   folded: boolean
+  expanded?: boolean
+  onExpandedChange?: (expanded: boolean) => void
   onResume?: () => void
 }) {
   const t = useTranslations('chat.trace')
@@ -53,16 +57,24 @@ export function ReplyTrace({
   const summary = summarize()
   const detail = steps.length > 1 || trace?.verification
   return (
-    <motion.div layout={!reduced} transition={springs.smooth} className="flex items-center gap-2">
+    <div className="flex items-center gap-2">
       {detail ? (
-        <Disclosure className="min-w-0 flex-1">
+        <Disclosure isExpanded={expanded} onExpandedChange={onExpandedChange} className="min-w-0 flex-1">
           <Disclosure.Heading>
             <Disclosure.Trigger className="flex items-center gap-1 text-[13px] text-trip-muted hover:text-trip-ink">
               <Summary text={summary} status={status} />
               <Disclosure.Indicator className="ms-0" />
             </Disclosure.Trigger>
           </Disclosure.Heading>
-          <Disclosure.Content>
+          <Disclosure.Content
+            style={
+              reduced
+                ? { transition: 'opacity 150ms ease-out' }
+                : expanded
+                  ? { transition: 'height 250ms cubic-bezier(0.23, 1, 0.32, 1), opacity 150ms ease-out 80ms' }
+                  : { transition: 'height 200ms cubic-bezier(0.23, 1, 0.32, 1), opacity 120ms ease-out' }
+            }
+          >
             <Disclosure.Body className="px-0 pt-2 pb-0">
               <ol className="flex flex-col gap-1">
                 {steps.map((step, i) => (
@@ -83,7 +95,7 @@ export function ReplyTrace({
           {status === 'error' ? t('retry') : t('resume')}
         </Button>
       ) : null}
-    </motion.div>
+    </div>
   )
 
   function summarize(): string {
