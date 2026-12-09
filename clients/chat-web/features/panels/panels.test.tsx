@@ -6,6 +6,7 @@ import { Toaster } from '@/components/ui/toast'
 import { createAIUIStore } from '@/stores/ai-ui.store'
 import { makeMessage, makeTripView } from '@/test/fixtures'
 import { renderWithProviders } from '@/test/render'
+import { cityMotif } from './DayMap'
 import { LiveTripPanels } from './LiveTripPanels'
 import { MobileTrip } from './MobileTrip'
 import { panelTabs } from './tabs'
@@ -492,4 +493,20 @@ it('路线页的结果可用键盘选择，价格随所选结果变化', async (
   expect(radios[1]).toHaveAttribute('aria-checked', 'true')
   expect(screen.getByText('€240')).toBeInTheDocument()
   expect(screen.queryByText('€118')).toBeNull()
+})
+
+it('地图按目的地匹配对应的城市装饰图案', () => {
+  expect(cityMotif('京都')).toBe('maple')
+  expect(cityMotif('Tokyo')).toBe('sakura')
+  expect(cityMotif('北海道札幌')).toBe('snow')
+  expect(cityMotif('冲绳那霸')).toBe('coastal')
+  expect(cityMotif('北京')).toBe('ginkgo')
+  expect(cityMotif('Paris')).toBe('metro')
+  expect(cityMotif('里斯本')).toBe('compass')
+  expect(cityMotif(null)).toBe('compass')
+
+  const { rerender } = renderWithProviders(<LiveTripPanels tab="plan" data={kyoto} conversationId="c-motif" />)
+  expect(screen.getByTestId('day-map')).toHaveAttribute('data-motif', 'maple')
+  rerender(<LiveTripPanels tab="plan" data={{ ...kyoto, destination: '东京' }} conversationId="c-motif" />)
+  expect(screen.getByTestId('day-map')).toHaveAttribute('data-motif', 'sakura')
 })

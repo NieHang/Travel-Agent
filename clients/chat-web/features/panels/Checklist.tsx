@@ -5,9 +5,11 @@ import { ToggleButton } from '@heroui/react'
 import {
   ChevronRight, Clock, CreditCard, ImageIcon, MapPin, SquareCheckBig, Ticket, type LucideIcon,
 } from 'lucide-react'
+import { motion } from 'motion/react'
 import { useTranslations } from 'next-intl'
-import { useId, useRef } from 'react'
-import { useGlassCap } from '@/components/liquid-glass/controls/Checkbox'
+import { useId, useState } from 'react'
+import { springs } from '@/lib/motion'
+import { useReducedMotion } from '@/lib/use-reduced-motion'
 import { useChecklistDone } from './checklist-done'
 
 /** Icon per checklist item kind; its tag text is `panels.plan.todoKind.<kind>`. */
@@ -41,47 +43,32 @@ export function Checklist({ todos, conversationId }: { todos: Todo[]; conversati
   )
 }
 
-function GlassCheckVisual({ checked, pressedRef }: { checked: boolean; pressedRef: { current: boolean } }) {
-  const box = 22
-  const canvas = useGlassCap({
-    box,
-    radius: 50,
-    on: checked,
-    pressed: () => pressedRef.current,
-    swell: 1.18,
-    drawMark(ctx, progress, cx, cy, b) {
-      if (progress <= 0.02) return
-      const pts = [
-        [-0.27, 0.02],
-        [-0.08, 0.2],
-        [0.29, -0.2],
-      ].map(([px, py]) => [cx + px * b, cy + py * b])
-      const l1 = Math.hypot(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1])
-      const l2 = Math.hypot(pts[2][0] - pts[1][0], pts[2][1] - pts[1][1])
-      ctx.save()
-      ctx.strokeStyle = '#ffffff'
-      ctx.lineWidth = b * 0.13
-      ctx.lineCap = 'round'
-      ctx.lineJoin = 'round'
-      ctx.setLineDash([l1 + l2, l1 + l2])
-      ctx.lineDashOffset = (l1 + l2) * (1 - progress)
-      ctx.beginPath()
-      ctx.moveTo(pts[0][0], pts[0][1])
-      ctx.lineTo(pts[1][0], pts[1][1])
-      ctx.lineTo(pts[2][0], pts[2][1])
-      ctx.stroke()
-      ctx.restore()
-    },
-  })
-
+function CheckIndicator({ checked, pressed }: { checked: boolean; pressed: boolean }) {
+  const reduced = useReducedMotion()
   return (
-    <span
+    <motion.span
       aria-hidden
-      className="relative shrink-0 rounded-full"
-      style={{ width: box, height: box }}
+      animate={reduced ? undefined : { scale: pressed ? 0.9 : 1 }}
+      transition={springs.snappy}
+      className={`grid size-[22px] shrink-0 place-items-center rounded-full border-[1.5px] transition-colors duration-150 ${
+        checked
+          ? 'border-accent-brand bg-accent-brand text-text-on-brand shadow-check-active'
+          : 'border-border-strong bg-check-surface shadow-check group-hover:border-accent-brand/60'
+      }`}
     >
-      {canvas}
-    </span>
+      <svg viewBox="0 0 16 16" fill="none" className="size-3.5">
+        <motion.path
+          d="M3.5 8.2 6.6 11.3 12.6 5.1"
+          stroke="currentColor"
+          strokeWidth={2.2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          initial={false}
+          animate={{ pathLength: checked ? 1 : 0, opacity: checked ? 1 : 0 }}
+          transition={reduced ? { duration: 0 } : { duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+        />
+      </svg>
+    </motion.span>
   )
 }
 
@@ -89,16 +76,16 @@ function TodoRow({ todo, done, onToggle }: { todo: Todo; done: boolean; onToggle
   const t = useTranslations('panels.plan')
   const Icon = KIND_ICONS[todo.kind]
   const tag = t(`todoKind.${todo.kind}`)
-  const pressedRef = useRef(false)
+  const [pressed, setPressed] = useState(false)
   return (
     <ToggleButton
       isSelected={done}
       onChange={onToggle}
-      onPointerDown={() => { pressedRef.current = true }}
-      onPointerUp={() => { pressedRef.current = false }}
-      onPointerLeave={() => { pressedRef.current = false }}
-      onPointerCancel={() => { pressedRef.current = false }}
-      className="h-auto min-h-[64px] w-full justify-start gap-3 overflow-visible rounded-[16px] border border-border-subtle bg-surface-muted/65 px-3.5 py-3 text-left whitespace-normal text-text-primary transition-colors duration-150 hover:bg-surface-muted"
+      onPointerDown={() => setPressed(true)}
+      onPointerUp={() => setPressed(false)}
+      onPointerLeave={() => setPressed(false)}
+      onPointerCancel={() => setPressed(false)}
+      className="group h-auto min-h-[64px] w-full justify-start gap-3 overflow-visible rounded-[16px] border border-border-subtle bg-surface-muted/65 px-3.5 py-3 text-left whitespace-normal text-text-primary transition-colors duration-150 hover:bg-surface-muted"
     >
       <span className="grid size-10 shrink-0 place-items-center rounded-full bg-surface-card text-accent-brand shadow-[0_1px_2px_rgb(0_0_0/0.04)]">
         <Icon aria-hidden className="m-0 size-[18px]" />
@@ -110,7 +97,7 @@ function TodoRow({ todo, done, onToggle }: { todo: Todo; done: boolean; onToggle
           {todo.note ? ` · ${todo.note}` : null}
         </span>
       </span>
-      <GlassCheckVisual checked={done} pressedRef={pressedRef} />
+      <CheckIndicator checked={done} pressed={pressed} />
     </ToggleButton>
   )
 }

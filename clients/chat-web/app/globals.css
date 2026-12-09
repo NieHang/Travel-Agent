@@ -16,6 +16,11 @@
   --text-primary: #0b0b0c;
   --text-secondary: #66666e;
   --text-on-accent: #ffffff;
+  --text-on-brand: #ffffff;
+
+  --check-surface: #ffffff;
+  --check-shadow: inset 0 1px 1px rgb(255 255 255 / 0.9), 0 1px 2px rgb(0 0 0 / 0.06);
+  --check-active-shadow: inset 0 1px 1px rgb(255 255 255 / 0.35), 0 2px 8px rgb(0 122 255 / 0.28);
 
   --accent-brand: #007aff;
   --accent-primary: #0b0b0c;
@@ -43,6 +48,21 @@
   --theme-map-road: #ffffff;
   --theme-map-maple: #007aff;
 
+  --motif-maple-a: #e0533c;
+  --motif-maple-b: #f08a4b;
+  --motif-sakura-a: #f2a2b8;
+  --motif-sakura-b: #f8c4d2;
+  --motif-snow-a: #6eb5ff;
+  --motif-snow-b: #a8d4ff;
+  --motif-coastal-a: #2ca8a8;
+  --motif-coastal-b: #5cc4c4;
+  --motif-ginkgo-a: #e6b33d;
+  --motif-ginkgo-b: #f2cf66;
+  --motif-metro-a: #64748b;
+  --motif-metro-b: #94a3b8;
+  --motif-compass-a: #4d9eff;
+  --motif-compass-b: #9ec8ff;
+
   --ambient-chrome: none;
 
   --elev-panel: 0 1px 2px rgb(0 0 0 / 0.04);
@@ -67,6 +87,11 @@
   --text-primary: #f5f5f7;
   --text-secondary: #8e8e93;
   --text-on-accent: #0b0b0c;
+  --text-on-brand: #ffffff;
+
+  --check-surface: #242429;
+  --check-shadow: inset 0 1px 1px rgb(255 255 255 / 0.14), 0 1px 2px rgb(0 0 0 / 0.35);
+  --check-active-shadow: inset 0 1px 1px rgb(255 255 255 / 0.28), 0 2px 10px rgb(10 132 255 / 0.36);
 
   --accent-brand: #0a84ff;
   --accent-primary: #f5f5f7;
@@ -92,6 +117,21 @@
   --theme-map-rail: #27272d;
   --theme-map-road: #1f1f25;
   --theme-map-maple: #0a84ff;
+
+  --motif-maple-a: #c94b38;
+  --motif-maple-b: #d67a42;
+  --motif-sakura-a: #c97b92;
+  --motif-sakura-b: #a86479;
+  --motif-snow-a: #5a9ee6;
+  --motif-snow-b: #3d75b3;
+  --motif-coastal-a: #2b8f8f;
+  --motif-coastal-b: #3b7f9e;
+  --motif-ginkgo-a: #c79a34;
+  --motif-ginkgo-b: #a8822a;
+  --motif-metro-a: #7c8ca3;
+  --motif-metro-b: #5a687d;
+  --motif-compass-a: #4a8ce0;
+  --motif-compass-b: #3462a3;
 
   --ambient-chrome: none;
 
@@ -142,6 +182,8 @@
   --color-text-primary: var(--text-primary);
   --color-text-secondary: var(--text-secondary);
   --color-text-on-accent: var(--text-on-accent);
+  --color-text-on-brand: var(--text-on-brand);
+  --color-check-surface: var(--check-surface);
 
   --color-accent-brand: var(--accent-brand);
   --color-accent-primary: var(--accent-primary);
@@ -166,6 +208,24 @@
   --color-theme-map-rail: var(--theme-map-rail);
   --color-theme-map-road: var(--theme-map-road);
   --color-theme-map-maple: var(--theme-map-maple);
+
+  --color-motif-maple-a: var(--motif-maple-a);
+  --color-motif-maple-b: var(--motif-maple-b);
+  --color-motif-sakura-a: var(--motif-sakura-a);
+  --color-motif-sakura-b: var(--motif-sakura-b);
+  --color-motif-snow-a: var(--motif-snow-a);
+  --color-motif-snow-b: var(--motif-snow-b);
+  --color-motif-coastal-a: var(--motif-coastal-a);
+  --color-motif-coastal-b: var(--motif-coastal-b);
+  --color-motif-ginkgo-a: var(--motif-ginkgo-a);
+  --color-motif-ginkgo-b: var(--motif-ginkgo-b);
+  --color-motif-metro-a: var(--motif-metro-a);
+  --color-motif-metro-b: var(--motif-metro-b);
+  --color-motif-compass-a: var(--motif-compass-a);
+  --color-motif-compass-b: var(--motif-compass-b);
+
+  --shadow-check: var(--check-shadow);
+  --shadow-check-active: var(--check-active-shadow);
 
   --shadow-elev-panel: var(--elev-panel);
   --shadow-elev-card: var(--elev-card);

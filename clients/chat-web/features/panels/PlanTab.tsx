@@ -115,7 +115,7 @@ function DayBody({ data, day, selected, draft, markPlayed }: {
             <StopRow key={i} stop={stop} index={i} last={i === stops - 1} entrance={entrance(i + 1)} />
           ))}
         </ol>
-        <DayMap stops={selected.stops} day={day} entrance={entrance(stops + 1)} />
+        <DayMap stops={selected.stops} day={day} destination={data.destination} entrance={entrance(stops + 1)} />
       </div>
       {selected.stay ? (
         <motion.div {...entrance(stops + 2)}>
@@ -165,61 +165,69 @@ function DayPicker({ data, count, day, onDay }: { data: TripView; count: number;
     onDay(next)
   }
 
-  return (
-    <div className="-mx-4 -my-2 overflow-x-auto overflow-y-visible px-4 py-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-      <div
-        role="radiogroup"
-        aria-label={t('pickDay')}
-        data-glass-host=""
-        className="relative isolate grid w-fit min-w-full auto-cols-[minmax(64px,1fr)] grid-flow-col gap-1 rounded-full bg-surface-muted p-1"
-      >
-        <GlassLens value={String(day)} />
-        {dates.map((date, i) => {
-          const selected = i === day
-          const ariaLabel = date
-            ? `${t('day', { n: i + 1 })} · ${format.dateTime(date, { month: 'long', day: 'numeric', weekday: 'short', timeZone: 'UTC' })}`
-            : t('day', { n: i + 1 })
-          return (
-            <button
-              key={i}
-              ref={(el) => {
-                refs.current[i] = el
-              }}
-              type="button"
-              role="radio"
-              aria-checked={selected}
-              aria-label={ariaLabel}
-              tabIndex={selected ? 0 : -1}
-              onClick={() => {
-                if (!selected) onDay(i)
-              }}
-              onKeyDown={(e) => onKeyDown(e, i)}
-              className={`relative flex min-h-[52px] cursor-pointer flex-col items-center justify-center gap-px rounded-full px-3 select-none lg:min-h-[58px] lg:gap-0.5 ${
-                selected
-                  ? 'text-text-primary [[data-glass-traveling]_&]:text-text-secondary'
-                  : 'text-text-secondary hover:text-text-primary'
-              }`}
-            >
-              {selected ? (
-                <span
-                  aria-hidden
-                  data-glass-highlight=""
-                  data-testid="day-picker-indicator"
-                  className="absolute inset-0 rounded-full bg-surface-elevated shadow-sm [[data-glass-moving]_&]:opacity-0"
-                />
-              ) : null}
-              {date ? (
-                <span className="relative z-20 text-caption font-medium">
-                  {format.dateTime(date, { weekday: 'short', timeZone: 'UTC' })}
-                </span>
-              ) : null}
-              <span className="relative z-20 text-body leading-[1.1] font-bold tabular-nums lg:text-title">
-                {date ? date.getUTCDate() : i + 1}
+  const scrollable = dates.length > 7
+  const group = (
+    <div
+      role="radiogroup"
+      aria-label={t('pickDay')}
+      data-glass-host=""
+      className={`pointer-events-auto relative isolate grid grid-flow-col gap-1 rounded-full bg-surface-muted p-1 ${
+        scrollable ? 'w-fit min-w-full auto-cols-[minmax(64px,1fr)]' : 'w-full auto-cols-[minmax(0,1fr)]'
+      }`}
+    >
+      <GlassLens value={String(day)} />
+      {dates.map((date, i) => {
+        const selected = i === day
+        const ariaLabel = date
+          ? `${t('day', { n: i + 1 })} · ${format.dateTime(date, { month: 'long', day: 'numeric', weekday: 'short', timeZone: 'UTC' })}`
+          : t('day', { n: i + 1 })
+        return (
+          <button
+            key={i}
+            ref={(el) => {
+              refs.current[i] = el
+            }}
+            type="button"
+            role="radio"
+            aria-checked={selected}
+            aria-label={ariaLabel}
+            tabIndex={selected ? 0 : -1}
+            onClick={() => {
+              if (!selected) onDay(i)
+            }}
+            onKeyDown={(e) => onKeyDown(e, i)}
+            className={`relative flex min-h-[52px] cursor-pointer flex-col items-center justify-center gap-px rounded-full px-3 select-none lg:min-h-[58px] lg:gap-0.5 ${
+              selected
+                ? 'text-text-primary [[data-glass-traveling]_&]:text-text-secondary'
+                : 'text-text-secondary hover:text-text-primary'
+            }`}
+          >
+            {selected ? (
+              <span
+                aria-hidden
+                data-glass-highlight=""
+                data-testid="day-picker-indicator"
+                className="absolute inset-0 rounded-full bg-surface-elevated shadow-sm [[data-glass-moving]_&]:opacity-0"
+              />
+            ) : null}
+            {date ? (
+              <span className="relative z-20 text-caption font-medium">
+                {format.dateTime(date, { weekday: 'short', timeZone: 'UTC' })}
               </span>
-            </button>
-          )
-        })}
-      </div>
+            ) : null}
+            <span className="relative z-20 text-body leading-[1.1] font-bold tabular-nums lg:text-title">
+              {date ? date.getUTCDate() : i + 1}
+            </span>
+          </button>
+        )
+      })}
+    </div>
+  )
+
+  if (!scrollable) return group
+  return (
+    <div className="pointer-events-none -mx-4 -my-8 overflow-x-auto overflow-y-hidden px-4 py-8 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      {group}
     </div>
   )
 }
