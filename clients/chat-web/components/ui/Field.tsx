@@ -10,6 +10,7 @@ import {
   type ReactNode,
   type Ref,
 } from 'react'
+import { GlassInput } from '@/components/liquid-glass/glass-input'
 
 export function Field({
   label,
@@ -72,63 +73,63 @@ export function Field({
     else if (ref) ref.current = el
   }
 
+  const passwordToggle = isPassword ? (
+    <button
+      type="button"
+      aria-label={revealed ? t('hidePassword') : t('showPassword')}
+      aria-pressed={revealed}
+      // 点击时不抢走输入框的焦点
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={() => {
+        const el = inputRef.current
+        caret.current = el ? [el.selectionStart, el.selectionEnd] : null
+        setRevealed((v) => !v)
+      }}
+      className="-mr-2 inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full text-text-primary transition-colors hover:bg-surface-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-primary"
+    >
+      {revealed ? (
+        <EyeOff aria-hidden className="size-5" />
+      ) : (
+        <Eye aria-hidden className="size-5" />
+      )}
+    </button>
+  ) : undefined
+
   return (
     <div className="flex flex-col gap-2">
-      <label htmlFor={id} className="text-sm font-bold text-white">
+      <label htmlFor={id} className="text-label font-semibold text-text-primary">
         {label}
       </label>
-      <div
-        data-on-ink
-        className="flex items-center rounded-full border border-white/40 bg-ink px-5 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-lime"
-      >
-        <input
-          ref={setRefs}
-          id={id}
-          name={name}
-          type={isPassword && revealed ? 'text' : type}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          onBlur={onBlur}
-          autoComplete={autoComplete}
-          autoFocus={autoFocus}
-          maxLength={maxLength}
-          aria-invalid={hasError || undefined}
-          aria-describedby={describedBy}
-          className="min-h-12 min-w-0 flex-1 bg-transparent text-base text-white outline-none focus-visible:outline-none"
-        />
-        {isPassword ? (
-          <button
-            type="button"
-            aria-label={revealed ? t('hidePassword') : t('showPassword')}
-            aria-pressed={revealed}
-            // 点击时不抢走输入框的焦点
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => {
-              const el = inputRef.current
-              caret.current = el ? [el.selectionStart, el.selectionEnd] : null
-              setRevealed((v) => !v)
-            }}
-            className="-mr-3 inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-white"
-          >
-            {revealed ? (
-              <EyeOff aria-hidden className="size-5" />
-            ) : (
-              <Eye aria-hidden className="size-5" />
-            )}
-          </button>
-        ) : null}
-      </div>
+      <GlassInput
+        ref={setRefs}
+        id={id}
+        name={name}
+        size="lg"
+        clearable={false}
+        shake={false}
+        type={isPassword && revealed ? 'text' : type}
+        value={value}
+        onValueChange={onChange}
+        onBlur={onBlur}
+        autoComplete={autoComplete}
+        autoFocus={autoFocus}
+        maxLength={maxLength}
+        aria-invalid={hasError || undefined}
+        aria-describedby={describedBy}
+        end={passwordToggle}
+        className={`w-full has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-text-primary ${hasError ? 'ring-1 ring-accent-danger/60' : ''}`}
+      />
       {hasError ? (
         <p
           id={errorId}
-          className="flex items-center gap-1.5 text-sm font-bold text-white"
+          className="flex items-center gap-1.5 text-label font-medium text-text-primary"
         >
-          <AlertCircle aria-hidden className="size-4 shrink-0 text-danger" />
+          <AlertCircle aria-hidden className="size-4 shrink-0 text-accent-danger" />
           <span>{error}</span>
         </p>
       ) : null}
       {hint ? (
-        <p id={hintId} className="text-xs text-white">
+        <p id={hintId} className="text-caption text-text-secondary">
           {hint}
         </p>
       ) : null}

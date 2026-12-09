@@ -1,7 +1,5 @@
 'use client'
 
-import { useReducedMotion } from '@/lib/use-reduced-motion'
-
 import { AlertCircle } from 'lucide-react'
 import {
   motion,
@@ -10,12 +8,14 @@ import {
 } from 'motion/react'
 import { useTranslations } from 'next-intl'
 import { useEffect, type ReactNode } from 'react'
+import { GlassCard } from '@/components/liquid-glass/glass-card'
 import { enter, springs } from '@/lib/motion'
+import { useReducedMotion } from '@/lib/use-reduced-motion'
 import { truncatePrompt, type PendingPrompt } from './pending-prompt'
 
 const SHAKE_OFFSET = 10
 
-/** ink 色面板：440px，窄屏占满；gentle 入场；shakeKey 变化时水平晃动一次（减弱动效时跳过）。 */
+/** 居中磨砂液态玻璃面板：440px，窄屏占满；gentle 入场；shakeKey 变化时水平晃动一次（减弱动效时跳过）。 */
 export function AuthPanel({
   shakeKey = 0,
   children,
@@ -44,13 +44,18 @@ export function AuthPanel({
   }, [shakeKey, reduced, animate, scope])
 
   return (
-    <motion.div {...(enter(0, Boolean(reduced)) as MotionProps)} className="w-full max-w-110">
-      <div
-        ref={scope}
-        data-on-ink
-        className="rounded-panel bg-ink p-6 text-white shadow-float sm:p-10"
-      >
-        {children}
+    <motion.div
+      {...(enter(0, Boolean(reduced)) as MotionProps)}
+      className="w-full max-w-[440px]"
+    >
+      <div ref={scope}>
+        <GlassCard
+          tint={0.62}
+          blur={10}
+          className="relative w-full max-w-[440px] rounded-[38px] p-7 text-text-primary sm:p-8"
+        >
+          {children}
+        </GlassCard>
       </div>
     </motion.div>
   )
@@ -59,8 +64,11 @@ export function AuthPanel({
 /** A6：表单级错误。 */
 export function FormError({ children }: { children: ReactNode }) {
   return (
-    <p role="alert" className="flex items-center gap-2 text-sm font-bold text-white">
-      <AlertCircle aria-hidden className="size-4 shrink-0 text-danger" />
+    <p
+      role="alert"
+      className="flex items-center gap-2 rounded-2xl border border-accent-danger/25 bg-accent-danger/10 px-3.5 py-2.5 text-label font-semibold text-text-primary"
+    >
+      <AlertCircle aria-hidden className="size-4 shrink-0 text-accent-danger" />
       <span>{children}</span>
     </p>
   )
@@ -78,10 +86,12 @@ export function PanelNotices({
   return (
     <>
       {sessionEnded ? (
-        <p className="text-sm text-white">{t('errors.sessionEnded')}</p>
+        <p className="rounded-2xl border border-border-subtle bg-surface-muted/70 px-3.5 py-2.5 text-label text-text-primary">
+          {t('errors.sessionEnded')}
+        </p>
       ) : null}
       {pending ? (
-        <p className="text-sm text-white">
+        <p className="rounded-2xl border border-border-subtle bg-surface-muted/70 px-3.5 py-2.5 text-label text-text-secondary">
           {t('auth.pendingHint', { prompt: truncatePrompt(pending.prompt) })}
         </p>
       ) : null}

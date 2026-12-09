@@ -39,16 +39,19 @@ describe('Field', () => {
     expect(getByLabelText('邮箱')).not.toHaveAttribute('aria-invalid', 'true')
   })
 
-  it('密码显隐：点击后 type 变为 text、按钮标签变为「隐藏密码」，值不变', async () => {
+  it('密码显隐：点击后 type 变为 text、按钮标签变为「隐藏密码」，值与光标选区不变', async () => {
     const { user, getByLabelText, getByRole } = renderWithProviders(
       <Harness type="password" />,
     )
     const input = getByLabelText('邮箱') as HTMLInputElement
     await user.type(input, 'secret1')
+    input.setSelectionRange(2, 4)
     expect(input).toHaveAttribute('type', 'password')
     await user.click(getByRole('button', { name: '显示密码' }))
     expect(input).toHaveAttribute('type', 'text')
     expect(input.value).toBe('secret1')
+    expect(input.selectionStart).toBe(2)
+    expect(input.selectionEnd).toBe(4)
     expect(getByRole('button', { name: '隐藏密码' })).toHaveAttribute(
       'aria-pressed',
       'true',

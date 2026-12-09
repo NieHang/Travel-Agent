@@ -118,7 +118,7 @@ export function LoginForm() {
   return (
     <AuthPanel shakeKey={shakeKey}>
       <form noValidate onSubmit={onSubmit} className="flex flex-col gap-5">
-        <h1 className="text-3xl font-extrabold">{t('auth.loginTitle')}</h1>
+        <h1 className="text-display font-bold text-text-primary">{t('auth.loginTitle')}</h1>
         <PanelNotices
           pending={pending}
           sessionEnded={auth.status === 'guest' && auth.reason === 'reused'}
@@ -151,8 +151,9 @@ export function LoginForm() {
         {formError ? <FormError>{formError}</FormError> : null}
         <PillButton
           type="submit"
-          variant="lime"
+          variant="primary"
           size="lg"
+          block
           loading={submitting}
           disabled={limited}
         >
@@ -160,7 +161,7 @@ export function LoginForm() {
         </PillButton>
         <Link
           href={registerHref}
-          className="inline-flex min-h-11 items-center justify-center text-sm font-bold text-lime underline"
+          className="inline-flex min-h-11 items-center justify-center text-label font-semibold text-text-primary underline decoration-border-strong underline-offset-4 transition-colors hover:decoration-text-primary"
         >
           {t('auth.toRegister')}
         </Link>
