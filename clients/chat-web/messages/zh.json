@@ -93,6 +93,7 @@
         "organizing": "更新行程面板"
       },
       "took": "用时 {duration}",
+      "thinking": "思考中 {duration}",
       "seconds": "{n} 秒",
       "stopped": "已停止 · {phase}",
       "stoppedPlain": "已停止",

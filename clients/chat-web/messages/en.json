@@ -93,6 +93,7 @@
         "organizing": "Updating trip panels"
       },
       "took": "Took {duration}",
+      "thinking": "Thinking {duration}",
       "seconds": "{n}s",
       "stopped": "Stopped · {phase}",
       "stoppedPlain": "Stopped",
