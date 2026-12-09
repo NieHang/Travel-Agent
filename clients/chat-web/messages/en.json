@@ -8,6 +8,14 @@
     "retry": "Retry",
     "loadFailed": "Couldn't load"
   },
+  "theme": {
+    "label": "Theme",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System",
+    "switchToDark": "Switch to dark mode",
+    "switchToLight": "Switch to light mode"
+  },
   "errors": {
     "generic": "Something went wrong. Try again",
     "network": "Something went wrong. Try again",

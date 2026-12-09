@@ -8,6 +8,14 @@
     "retry": "重试",
     "loadFailed": "加载失败"
   },
+  "theme": {
+    "label": "外观",
+    "light": "浅色",
+    "dark": "深色",
+    "system": "跟随系统",
+    "switchToDark": "切换到深色模式",
+    "switchToLight": "切换到浅色模式"
+  },
   "errors": {
     "generic": "出了点问题，请重试",
     "network": "网络异常，请重试",

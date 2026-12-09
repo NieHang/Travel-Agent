@@ -42,3 +42,5 @@ if (!globalThis.ResizeObserver) {
 }
 Element.prototype.scrollTo = () => {}
 window.scrollTo = () => {}
+// jsdom logs "Not implemented" on canvas.getContext(); returning null exercises Liquid Glass's CSS fallback cleanly.
+HTMLCanvasElement.prototype.getContext = (() => null) as typeof HTMLCanvasElement.prototype.getContext

@@ -34,14 +34,16 @@ These apply to new and changed code. Do not rewrite untouched code just to match
 
 ## UI
 
-- **Read `clients/chat-web/DESIGN.md` before changing UI.** It holds the tokens, component choices, motion patterns and the acceptance checklist; the rules below are its summary.
-- **Reuse HeroUI before building UI.** Before you create or change a React component, check whether HeroUI already provides it, and use that instead of writing your own.
+- **Read `clients/chat-web/DESIGN.md` before changing UI.** It holds the Liquid Glass tokens, light/dark rules, component choices, motion patterns, and the acceptance checklist; the rules below are its summary.
+- **Use Liquid Glass UI for controls and keep `components/liquid-glass/` verbatim.** Buttons, toolbars, tabs, inputs, dialogs, popovers, dropdown menus, and toasts come from `components/liquid-glass/`. Never edit shader constants, spring values, or engine code inside `components/liquid-glass/`; customize through props, classes, and `--glass-tint`. Use HeroUI only for complex non-glass controls (`RangeCalendar`, `NumberField`, `Drawer`, `Modal`, `Tooltip`, `Disclosure`).
+- **Put glass on controls, plain panels for layout.** Sidebars, drawers, chat columns, and reading cards stay plain themed panels. Use `material="clear"` only over real DOM visuals (photography, gradients, SVG map, scrolling lists); use `material="tinted"` with an explicit `bg-*` class over flat backgrounds.
+- **Support light and dark themes everywhere.** Use semantic theme tokens from `app/globals.css` (`surface-*`, `text-*`, `border-*`, `accent-*`), never hardcoded `bg-white`, `text-white`, or raw hex values in components.
 - **Let the layout do the explaining.** Avoid unnecessary secondary labels and descriptions.
-- **Manage UI as components backed by design tokens.** Build UI from components, and define style and color as a system of variables (design tokens) so the look stays consistent across the product.
-- **Choose components by semantics.** Model the component library's semantics on mature industry libraries, and keep Do / Don't examples. Pick each component for its correct meaning and use case, and replace components in the current product that are used for the wrong purpose.
-- **Manage corner radii with global variables.** Use one set of global radius variables and keep nested radii concentric (inner radius = outer radius − inset). Where supported and cheap enough to render, use continuous (squircle) corners.
-- **Use a global spacing scale in multiples of 4.** Assign spacing by how elements nest logically: tighter inside a group, wider between groups. When one element is nested in another, keep the padding equal on all four sides where the case calls for it.
-- **Remove unnecessary UX copy.** First decide what the page is for, then keep only the core heading and the key label–value text. Descriptive text follows formal written style, not marketing or conversational tone. Based on how often users are likely to need it, fold it into a tooltip, alert or similar instead of showing it permanently.
+- **Manage UI as components backed by design tokens.** Build UI from components, and define style and color as a system of variables (design tokens) so the look stays consistent across light and dark modes.
+- **Choose components by semantics.** Pick each component for its correct meaning and use case, keep one row height (`sm` = 32 px, `md` = 40 px, `lg` = 48 px) per control row, and keep at least 8 px (`gap-2`) between separate glass buttons.
+- **Manage corner radii with global variables.** Use one set of global radius variables and keep nested radii concentric (inner radius = outer radius − inset).
+- **Use a global spacing scale in multiples of 4.** Assign spacing by how elements nest logically: tighter inside a group, wider between groups.
+- **Remove unnecessary UX copy.** Keep only the core heading and key label-value text. Fold optional explanations into tooltips or popovers.
 
 <!-- BEGIN:turborepo-agent-rules -->
 

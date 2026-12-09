@@ -10,7 +10,8 @@
     "lint": "oxlint --type-aware",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "perf:probe": "bun run e2e/perf-probe.ts"
   },
   "dependencies": {
     "@autix/contracts": "workspace:*",
@@ -19,6 +20,8 @@
     "@internationalized/date": "3.12.4",
     "@microsoft/fetch-event-source": "^2.0.1",
     "@tanstack/react-query": "^5.104.1",
+    "@ui-sdk/core": "0.1.0-beta.13",
+    "@ui-sdk/react": "0.1.0-beta.13",
     "lucide-react": "^1.51.0",
     "motion": "^14.0.0",
     "next": "16.3.6",

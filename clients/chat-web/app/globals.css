@@ -1,4 +1,192 @@
 @import "@heroui/styles";
+@custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
+
+:root {
+  --surface-canvas: #f4f2ee;
+  --surface-panel: #faf8f5;
+  --surface-card: #ffffff;
+  --surface-muted: #ece7e1;
+  --surface-tile: #f5e9e5;
+  --surface-scrim: rgb(18 14 12 / 0.48);
+
+  --border-subtle: rgb(24 24 27 / 0.08);
+  --border-strong: rgb(24 24 27 / 0.16);
+
+  --text-primary: #18181b;
+  --text-secondary: #5e5a5c;
+  --text-on-accent: #ffffff;
+
+  --accent-brand: #d94e28;
+  --accent-primary: #18181b;
+  --accent-success: #2f8f36;
+  --accent-danger: #d9383e;
+  --glass-tint: #ffffff;
+
+  --hue-tint-rose: #ffe4ec;
+  --hue-tone-rose: #b52058;
+  --hue-tint-violet: #efe9ff;
+  --hue-tone-violet: #5538cc;
+  --hue-tint-sky: #e1f0ff;
+  --hue-tone-sky: #155cb8;
+  --hue-tint-apricot: #ffebdc;
+  --hue-tone-apricot: #a84a08;
+  --hue-tint-olive: #e8f4cc;
+  --hue-tone-olive: #3b650a;
+
+  --theme-map-ground: #efeae3;
+  --theme-map-park: #dce8ce;
+  --theme-map-block: #e6dfd6;
+  --theme-map-water: #cae0f0;
+  --theme-map-rail: #d2c8bf;
+  --theme-map-road: #ffffff;
+  --theme-map-maple: #e88220;
+
+  --ambient-chrome:
+    radial-gradient(60% 140% at 15% 0%, rgb(255 184 136 / 0.22), transparent 70%),
+    radial-gradient(50% 120% at 85% 0%, rgb(138 192 255 / 0.20), transparent 70%);
+
+  --elev-panel: 0 24px 60px rgb(24 20 16 / 0.10);
+  --elev-card: 0 8px 24px rgb(24 20 16 / 0.08);
+  --elev-pin: 0 6px 14px rgb(24 20 16 / 0.16);
+  --elev-label: 0 4px 10px rgb(24 20 16 / 0.18);
+}
+
+.dark,
+[data-theme="dark"] {
+  --surface-canvas: #0a0b0e;
+  --surface-panel: #12141a;
+  --surface-card: #181b22;
+  --surface-muted: #222631;
+  --surface-tile: #241d20;
+  --surface-scrim: rgb(0 0 0 / 0.68);
+
+  --border-subtle: rgb(255 255 255 / 0.10);
+  --border-strong: rgb(255 255 255 / 0.18);
+
+  --text-primary: #f4f4f6;
+  --text-secondary: #a1a3ad;
+  --text-on-accent: #0f1115;
+
+  --accent-brand: #ff6e47;
+  --accent-primary: #f4f4f6;
+  --accent-success: #4ade80;
+  --accent-danger: #ff5c62;
+  --glass-tint: #16181f;
+
+  --hue-tint-rose: #3a1926;
+  --hue-tone-rose: #ff85b3;
+  --hue-tint-violet: #241d3d;
+  --hue-tone-violet: #b8a4ff;
+  --hue-tint-sky: #16293f;
+  --hue-tone-sky: #7cc0ff;
+  --hue-tint-apricot: #3b2415;
+  --hue-tone-apricot: #ffad70;
+  --hue-tint-olive: #213015;
+  --hue-tone-olive: #a7dc63;
+
+  --theme-map-ground: #14171f;
+  --theme-map-park: #1b2b22;
+  --theme-map-block: #1d222d;
+  --theme-map-water: #15283b;
+  --theme-map-rail: #2d3342;
+  --theme-map-road: #282e3b;
+  --theme-map-maple: #f59e3f;
+
+  --ambient-chrome:
+    radial-gradient(60% 140% at 15% 0%, rgb(255 110 71 / 0.18), transparent 70%),
+    radial-gradient(50% 120% at 85% 0%, rgb(82 130 255 / 0.22), transparent 70%);
+
+  --elev-panel: 0 24px 64px rgb(0 0 0 / 0.45);
+  --elev-card: 0 8px 24px rgb(0 0 0 / 0.35);
+  --elev-pin: 0 6px 14px rgb(0 0 0 / 0.45);
+  --elev-label: 0 4px 10px rgb(0 0 0 / 0.50);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --surface-panel: #ffffff;
+    --surface-card: #ffffff;
+    --border-subtle: rgb(24 24 27 / 0.16);
+  }
+  .dark,
+  [data-theme="dark"] {
+    --surface-panel: #12141a;
+    --surface-card: #1a1d26;
+    --border-subtle: rgb(255 255 255 / 0.20);
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --border-subtle: rgb(24 24 27 / 0.28);
+    --border-strong: rgb(24 24 27 / 0.45);
+  }
+  .dark,
+  [data-theme="dark"] {
+    --border-subtle: rgb(255 255 255 / 0.30);
+    --border-strong: rgb(255 255 255 / 0.48);
+  }
+}
+
+@theme inline {
+  --color-surface-canvas: var(--surface-canvas);
+  --color-surface-panel: var(--surface-panel);
+  --color-surface-card: var(--surface-card);
+  --color-surface-muted: var(--surface-muted);
+  --color-surface-tile: var(--surface-tile);
+  --color-surface-scrim: var(--surface-scrim);
+
+  --color-border-subtle: var(--border-subtle);
+  --color-border-strong: var(--border-strong);
+
+  --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-on-accent: var(--text-on-accent);
+
+  --color-accent-brand: var(--accent-brand);
+  --color-accent-primary: var(--accent-primary);
+  --color-accent-success: var(--accent-success);
+  --color-accent-danger: var(--accent-danger);
+
+  --color-hue-tint-rose: var(--hue-tint-rose);
+  --color-hue-tone-rose: var(--hue-tone-rose);
+  --color-hue-tint-violet: var(--hue-tint-violet);
+  --color-hue-tone-violet: var(--hue-tone-violet);
+  --color-hue-tint-sky: var(--hue-tint-sky);
+  --color-hue-tone-sky: var(--hue-tone-sky);
+  --color-hue-tint-apricot: var(--hue-tint-apricot);
+  --color-hue-tone-apricot: var(--hue-tone-apricot);
+  --color-hue-tint-olive: var(--hue-tint-olive);
+  --color-hue-tone-olive: var(--hue-tone-olive);
+
+  --color-theme-map-ground: var(--theme-map-ground);
+  --color-theme-map-park: var(--theme-map-park);
+  --color-theme-map-block: var(--theme-map-block);
+  --color-theme-map-water: var(--theme-map-water);
+  --color-theme-map-rail: var(--theme-map-rail);
+  --color-theme-map-road: var(--theme-map-road);
+  --color-theme-map-maple: var(--theme-map-maple);
+
+  --shadow-elev-panel: var(--elev-panel);
+  --shadow-elev-card: var(--elev-card);
+  --shadow-elev-pin: var(--elev-pin);
+  --shadow-elev-label: var(--elev-label);
+
+  --text-hero: 2.75rem;
+  --text-hero--line-height: 1.05;
+  --text-display: 2rem;
+  --text-display--line-height: 1.1;
+  --text-heading: 1.5rem;
+  --text-heading--line-height: 1.2;
+  --text-title: 1.125rem;
+  --text-title--line-height: 1.3;
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.5;
+  --text-label: 0.8125rem;
+  --text-label--line-height: 1.4;
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1.35;
+}
 
 @theme static {
   --color-ink: #1b1535;
