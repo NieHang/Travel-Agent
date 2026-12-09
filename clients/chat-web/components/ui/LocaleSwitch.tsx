@@ -2,6 +2,10 @@
 
 import { useLocale, useTranslations } from 'next-intl'
 import type { Locale } from '@autix/contracts'
+import {
+  GlassButtonGroup,
+  GlassButtonGroupItem,
+} from '@/components/liquid-glass/glass-button-group'
 import { useSetLocale } from '@/features/auth/use-set-locale'
 
 export function LocaleSwitch() {
@@ -13,25 +17,26 @@ export function LocaleSwitch() {
     { locale: 'en', label: t('localeEn') },
   ]
   return (
-    <div className="inline-flex gap-1 rounded-full bg-trip-fill p-1">
+    <GlassButtonGroup size="sm" material="clear" aria-label={t('language')}>
       {segments.map(({ locale, label }) => {
         const selected = locale === current
         return (
-          <button
+          <GlassButtonGroupItem
             key={locale}
-            type="button"
             aria-pressed={selected}
             onClick={() => {
               if (!selected) setLocale(locale)
             }}
-            className={`inline-flex min-h-11 min-w-11 items-center justify-center rounded-full px-3 text-[13px] font-medium ${
-              selected ? 'cursor-default bg-white text-trip-ink' : 'cursor-pointer text-trip-muted'
-            }`}
+            className={
+              selected
+                ? 'font-semibold opacity-100'
+                : 'font-medium opacity-60 hover:opacity-100'
+            }
           >
             {label}
-          </button>
+          </GlassButtonGroupItem>
         )
       })}
-    </div>
+    </GlassButtonGroup>
   )
 }

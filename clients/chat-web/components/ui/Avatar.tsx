@@ -6,7 +6,7 @@ export function Avatar({ name, size = 40 }: { name: string; size?: number }) {
   return (
     <span
       aria-hidden
-      className="inline-flex shrink-0 items-center justify-center rounded-full bg-trip-fill font-bold text-trip-ink select-none"
+      className="inline-flex shrink-0 items-center justify-center rounded-full bg-surface-muted font-semibold text-text-primary select-none"
       style={{ width: size, height: size, fontSize: Math.round(size * 0.34) }}
     >
       {first}

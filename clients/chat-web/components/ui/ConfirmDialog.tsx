@@ -1,8 +1,14 @@
 'use client'
 
-import { AlertDialog } from '@heroui/react'
 import { useEffect, useRef } from 'react'
-import { PillButton } from './PillButton'
+import {
+  GlassDialog,
+  GlassDialogClose,
+  GlassDialogContent,
+  GlassDialogDescription,
+  GlassDialogFooter,
+  GlassDialogTitle,
+} from '@/components/liquid-glass/glass-dialog'
 
 export function ConfirmDialog({
   open,
@@ -24,37 +30,31 @@ export function ConfirmDialog({
   const cancelRef = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (!open) return
-    // 菜单关闭与嵌套模态框都会恢复焦点；最后把焦点放在安全的取消操作上。
+    // Keep initial focus on the safe cancel button even when opening right after a menu closes.
     const timer = setTimeout(() => cancelRef.current?.focus(), 0)
     return () => clearTimeout(timer)
   }, [open])
+
   return (
-    <AlertDialog.Backdrop
-      isOpen={open}
-      isKeyboardDismissDisabled={false}
-      className="!bg-trip-scrim"
+    <GlassDialog
+      alert
+      open={open}
       onOpenChange={(next) => {
         if (!next) onCancel()
       }}
     >
-      <AlertDialog.Container>
-        <AlertDialog.Dialog className="rounded-trip-md bg-white font-trip text-trip-ink">
-          <AlertDialog.Header>
-            <AlertDialog.Heading>{title}</AlertDialog.Heading>
-          </AlertDialog.Header>
-          <AlertDialog.Body>
-            <p>{body}</p>
-          </AlertDialog.Body>
-          <AlertDialog.Footer className="flex justify-end gap-2">
-            <PillButton ref={cancelRef} variant="trip-outline" size="sm" autoFocus onClick={onCancel}>
-              {cancelLabel}
-            </PillButton>
-            <PillButton variant="danger" size="sm" onClick={onConfirm}>
-              {confirmLabel}
-            </PillButton>
-          </AlertDialog.Footer>
-        </AlertDialog.Dialog>
-      </AlertDialog.Container>
-    </AlertDialog.Backdrop>
+      <GlassDialogContent>
+        <GlassDialogTitle>{title}</GlassDialogTitle>
+        <GlassDialogDescription>{body}</GlassDialogDescription>
+        <GlassDialogFooter>
+          <GlassDialogClose ref={cancelRef} autoFocus onClick={onCancel}>
+            {cancelLabel}
+          </GlassDialogClose>
+          <GlassDialogClose variant="solid" onClick={onConfirm}>
+            {confirmLabel}
+          </GlassDialogClose>
+        </GlassDialogFooter>
+      </GlassDialogContent>
+    </GlassDialog>
   )
 }

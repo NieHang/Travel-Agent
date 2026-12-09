@@ -1,12 +1,15 @@
 {
   "common": {
     "brand": "Hilda",
+    "language": "Language",
     "localeZh": "中",
     "localeEn": "EN",
     "cancel": "Cancel",
     "close": "Close",
     "retry": "Retry",
-    "loadFailed": "Couldn't load"
+    "loadFailed": "Couldn't load",
+    "showLess": "Show less",
+    "clearAll": "Clear"
   },
   "theme": {
     "label": "Theme",

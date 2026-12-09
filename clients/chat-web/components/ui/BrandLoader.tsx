@@ -1,10 +1,9 @@
 'use client'
 
-import { useReducedMotion } from '@/lib/use-reduced-motion'
-
 import { motion } from 'motion/react'
 import { useTranslations } from 'next-intl'
 import { loops } from '@/lib/motion'
+import { useReducedMotion } from '@/lib/use-reduced-motion'
 import { LogoDot } from './Logo'
 
 export function BrandLoader() {
@@ -14,7 +13,7 @@ export function BrandLoader() {
     <div
       role="status"
       aria-label={t('brand')}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-stage-yellow"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-surface-canvas"
     >
       <motion.span
         aria-hidden
@@ -22,7 +21,7 @@ export function BrandLoader() {
         animate={reduced ? { opacity: [1, 0.5, 1] } : { scale: [1, 1.5, 1] }}
         transition={loops.pulse}
       >
-        <LogoDot className="size-6 bg-lime" />
+        <LogoDot className="size-6 bg-accent-brand" />
       </motion.span>
     </div>
   )

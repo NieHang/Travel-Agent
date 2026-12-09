@@ -1,12 +1,15 @@
 {
   "common": {
     "brand": "Hilda",
+    "language": "语言",
     "localeZh": "中",
     "localeEn": "EN",
     "cancel": "取消",
     "close": "关闭",
     "retry": "重试",
-    "loadFailed": "加载失败"
+    "loadFailed": "加载失败",
+    "showLess": "收起",
+    "clearAll": "清空"
   },
   "theme": {
     "label": "外观",
