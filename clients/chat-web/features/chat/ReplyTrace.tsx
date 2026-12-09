@@ -18,21 +18,20 @@ export type ReplyTraceData = {
 
 export type ReplyStatus = Message['status'] | 'running'
 
-const WAVE_COLS = 30
-const WAVE_ROWS = 8
-const HALF_PI = Math.PI / 2
+const ROPE_NODES = 30
+const WAVE_ROWS = 9
 
-// Collapsed horizontal anchor inside the 36px pill (baseline at y=27, 18px peaks pointing up to y=9).
-const PILL_ANCHOR_X = 12
-const PILL_ANCHOR_Y = 27
-const COLLAPSED_W = 64
-const COLLAPSED_THICK = 18
+// Collapsed pill geometry (36px tall pill, 76px horizontal pixel pocket on the left).
+const PILL_LEFT_X = 12
+const PILL_POCKET_W = 76
+const PILL_RIGHT_X = PILL_LEFT_X + PILL_POCKET_W
+const PILL_BASELINE_Y = 27
 
-// Expanded vertical gutter anchor below the 36px pill + 12px gap (baseline at x=1, 25px peaks pointing right).
-const GUTTER_W = 28
-const GUTTER_ANCHOR_X = 1
-const GUTTER_ANCHOR_Y = 48
-const EXPANDED_THICK = 25
+// Expanded vertical gutter geometry: spine rests at x=11 (aligned under pill inner text),
+// leaving [0..11px] on the left for the Frame-2 tail whip without clipping.
+const GUTTER_W = 44
+const REST_X = 11
+const REST_TOP_Y = 50
 
 const EASE_OUT = [0.22, 1, 0.36, 1] as const
 
@@ -41,54 +40,41 @@ type WaveColumn = {
   stepIndex: number
 }
 
-type ChainPhysics = {
-  initialized: boolean
-  ax: number
-  vax: number
-  ay: number
-  vay: number
-  len: number
-  vlen: number
-  thick: number
-  vthick: number
-  theta: Float64Array
-  omega: Float64Array
+type RopeSim = {
+  mode: 'collapsed' | 'expanding' | 'expanded' | 'collapsing'
+  elapsed: number
+  x: Float64Array
+  y: Float64Array
+  vx: Float64Array
+  vy: Float64Array
 }
 
-function createChainPhysics(expanded: boolean, expandedLen: number): ChainPhysics {
-  const theta = new Float64Array(WAVE_COLS)
-  if (expanded) theta.fill(HALF_PI)
+function createRopeSim(expanded: boolean, expandedLen: number): RopeSim {
+  const x = new Float64Array(ROPE_NODES)
+  const y = new Float64Array(ROPE_NODES)
+  for (let i = 0; i < ROPE_NODES; i++) {
+    const u = i / (ROPE_NODES - 1)
+    if (expanded) {
+      x[i] = REST_X
+      y[i] = REST_TOP_Y + u * expandedLen
+    } else {
+      // Node 0 sits beside the pill label on the right; node N-1 sits at the pill's left end.
+      x[i] = PILL_RIGHT_X - u * PILL_POCKET_W
+      y[i] = PILL_BASELINE_Y
+    }
+  }
   return {
-    initialized: true,
-    ax: expanded ? GUTTER_ANCHOR_X : PILL_ANCHOR_X,
-    vax: 0,
-    ay: expanded ? GUTTER_ANCHOR_Y : PILL_ANCHOR_Y,
-    vay: 0,
-    len: expanded ? expandedLen : COLLAPSED_W,
-    vlen: 0,
-    thick: expanded ? EXPANDED_THICK : COLLAPSED_THICK,
-    vthick: 0,
-    theta,
-    omega: new Float64Array(WAVE_COLS),
+    mode: expanded ? 'expanded' : 'collapsed',
+    elapsed: 1,
+    x,
+    y,
+    vx: new Float64Array(ROPE_NODES),
+    vy: new Float64Array(ROPE_NODES),
   }
-}
-
-function restingColumnTransform(colIndex: number, expanded: boolean, expandedLen: number): string {
-  if (!expanded) {
-    const seg = COLLAPSED_W / WAVE_COLS
-    const mx = PILL_ANCHOR_X + (colIndex + 0.5) * seg
-    const my = PILL_ANCHOR_Y
-    return `translate(${mx.toFixed(2)} ${my.toFixed(2)}) rotate(0) scale(${seg.toFixed(3)} ${COLLAPSED_THICK})`
-  }
-  const seg = expandedLen / WAVE_COLS
-  const mx = GUTTER_ANCHOR_X
-  const my = GUTTER_ANCHOR_Y + (colIndex + 0.5) * seg
-  return `translate(${mx.toFixed(2)} ${my.toFixed(2)}) rotate(90) scale(${seg.toFixed(3)} ${EXPANDED_THICK})`
 }
 
 /**
- * Maps each recorded phase duration into a contiguous cluster of pixel-bar heights.
- * Longer phases produce taller peaks so the horizontal and hanging vertical chains reflect real timing.
+ * Maps each recorded phase duration into a contiguous cluster of pixel-bar heights (2..9 squares).
  */
 function buildWaveform(steps: TraceStep[], endedAt?: string): WaveColumn[] {
   const count = Math.max(steps.length, 1)
@@ -101,27 +87,156 @@ function buildWaveform(steps: TraceStep[], endedAt?: string): WaveColumn[] {
   const maxDuration = Math.max(...durations, 0.5)
 
   const columns: WaveColumn[] = []
-  for (let col = 0; col < WAVE_COLS; col++) {
-    const stepIndex = Math.min(count - 1, Math.floor((col * count) / WAVE_COLS))
-    const sliceStart = Math.floor((stepIndex * WAVE_COLS) / count)
-    const sliceEnd = Math.max(sliceStart + 1, Math.floor(((stepIndex + 1) * WAVE_COLS) / count))
+  for (let col = 0; col < ROPE_NODES; col++) {
+    const stepIndex = Math.min(count - 1, Math.floor((col * count) / ROPE_NODES))
+    const sliceStart = Math.floor((stepIndex * ROPE_NODES) / count)
+    const sliceEnd = Math.max(sliceStart + 1, Math.floor(((stepIndex + 1) * ROPE_NODES) / count))
     const localPos = (col - sliceStart + 0.5) / (sliceEnd - sliceStart)
 
     const ratio = (durations[stepIndex] ?? 1) / maxDuration
-    const peak = 3 + Math.round(5 * Math.pow(ratio, 0.5))
+    const peak = 3 + Math.round(6 * Math.pow(ratio, 0.5))
     const bell = Math.sin(localPos * Math.PI)
-    const ripple = Math.sin((col * 1.9 + stepIndex * 1.3) * 1.1) * 0.65
-    const height = Math.max(2, Math.min(WAVE_ROWS, Math.round(1.5 + bell * (peak - 1.5) + ripple)))
+    const ripple = Math.sin((col * 1.85 + stepIndex * 1.3) * 1.05) * 0.7
+    const height = Math.max(2, Math.min(WAVE_ROWS, Math.round(1.8 + bell * (peak - 1.8) + ripple)))
     columns.push({ height, stepIndex })
   }
   return columns
 }
 
 /**
- * Thinking-state visualizer and expandable reasoning trace inside an assistant message.
- * When expanded, the 30-column pixel waveform unfastens on the right and drops like a flexible
- * chain under gravity around its left anchor until it hangs vertically beside the step timeline.
+ * Draws the 30-node Verlet pixel rope onto a crisp DPR-scaled integer pixel grid.
+ * Every pixel is rendered as an upright axis-aligned square (never rotated or skewed).
  */
+function drawPixelRope(
+  canvas: HTMLCanvasElement,
+  sim: RopeSim,
+  columns: WaveColumn[],
+  expandedLen: number,
+  opts: {
+    activeStep: number | null
+    sweepCol: number | null
+    pillHoverTick: number | null
+    stepHoverTick: number | null
+  },
+) {
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+
+  const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1
+  const cssW = 160
+  const cssH = Math.max(140, REST_TOP_Y + expandedLen + 48)
+  const targetW = Math.round(cssW * dpr)
+  const targetH = Math.round(cssH * dpr)
+  if (canvas.width !== targetW || canvas.height !== targetH) {
+    canvas.width = targetW
+    canvas.height = targetH
+    canvas.style.width = `${cssW}px`
+    canvas.style.height = `${cssH}px`
+  }
+
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+  ctx.clearRect(0, 0, cssW, cssH)
+
+  const rootStyle = getComputedStyle(document.documentElement)
+  const inkColor = rootStyle.getPropertyValue('--text-primary').trim() || '#0b0b0c'
+  const accentColor = rootStyle.getPropertyValue('--accent-brand').trim() || '#007aff'
+
+  const pillGlimmer =
+    opts.pillHoverTick !== null ? ((opts.pillHoverTick * 2) % (columns.length + 6)) - 3 : null
+
+  // Exact collapsed horizontal state: draw crisp 2x2 pixel columns rising upward inside the pill pocket.
+  if (sim.mode === 'collapsed') {
+    const colPitch = PILL_POCKET_W / ROPE_NODES
+    const rowPitch = 2.35
+    const cellW = Math.max(1.6, colPitch - 0.85)
+    const cellH = 1.65
+    for (let i = 0; i < ROPE_NODES; i++) {
+      // Display left-to-right in step order while collapsed; node 0 is near right, so mirror index cleanly or map consistently.
+      const col = columns[i]
+      const isGlimmer = pillGlimmer !== null && Math.abs(i - pillGlimmer) <= 1.8
+      const delta =
+        opts.pillHoverTick !== null ? Math.round(Math.sin(i * 0.55 - opts.pillHoverTick * 0.55) * 0.85) : 0
+      const h = Math.max(1, Math.min(WAVE_ROWS, col.height + delta))
+      ctx.fillStyle = isGlimmer ? accentColor : inkColor
+      const x = Math.round((sim.x[i] - cellW * 0.5) * 2) / 2
+      for (let r = 0; r < h; r++) {
+        const y = Math.round((sim.y[i] - (r + 1) * rowPitch) * 2) / 2
+        ctx.fillRect(x, y, cellW, cellH)
+      }
+    }
+    return
+  }
+
+  // Mid-flight (U-loop / whip / reel-in) & settled vertical state:
+  // Rasterize upright square pixels onto a uniform 4px horizontal x segPitch vertical grid with cell deduplication.
+  const morphProgress =
+    sim.mode === 'expanded'
+      ? 1
+      : sim.mode === 'expanding'
+        ? Math.min(1, sim.elapsed / 0.13)
+        : Math.max(0, 1 - sim.elapsed / 0.24)
+
+  const alpha = morphProgress * (Math.PI / 2)
+  const dirX = Math.sin(alpha)
+  const dirY = -Math.cos(alpha)
+
+  const pitchX = 2.6 + 1.4 * morphProgress // 2.6px -> 4.0px
+  const segExpanded = expandedLen / Math.max(1, ROPE_NODES - 1)
+  const gridY = sim.mode === 'expanded' ? segExpanded : 3.8 + (segExpanded - 3.8) * morphProgress
+  const cellW = Math.round((1.8 + 1.2 * morphProgress) * 2) / 2 // 1.8px -> 3.0px upright square
+  const cellH = cellW
+
+  // Deduplicate grid cells so curved U-loop bends pack cleanly on the integer lattice without overlapping or skipping rows.
+  const occupied = new Map<string, boolean>()
+  const stampNode = (sx: number, sy: number, h: number, highlighted: boolean, rowIdx?: number) => {
+    for (let r = 0; r < h; r++) {
+      const px = sx + r * pitchX * dirX
+      const py = sy + r * pitchX * dirY
+      const gx = Math.round(px / pitchX)
+      const drawX = Math.round(gx * pitchX)
+      const drawY =
+        rowIdx !== undefined
+          ? Math.round(REST_TOP_Y + rowIdx * segExpanded)
+          : Math.round(REST_TOP_Y + Math.round((py - REST_TOP_Y) / gridY) * gridY)
+      const key = `${drawX},${drawY}`
+      const prev = occupied.get(key)
+      if (prev === undefined || (!prev && highlighted)) {
+        occupied.set(key, highlighted)
+      }
+    }
+  }
+
+  for (let i = 0; i < ROPE_NODES; i++) {
+    const col = columns[i]
+    const isHoveredSlice = opts.activeStep !== null && col.stepIndex === opts.activeStep
+    const isSwept = opts.sweepCol !== null && Math.abs(i - opts.sweepCol) <= 2.6
+    const highlighted = isHoveredSlice || isSwept
+
+    const delta =
+      isHoveredSlice && opts.stepHoverTick !== null
+        ? Math.round(Math.sin(i * 0.85 - opts.stepHoverTick * 0.65))
+        : 0
+    const h = Math.max(1, Math.min(WAVE_ROWS, col.height + delta))
+
+    stampNode(sim.x[i], sim.y[i], h, highlighted, sim.mode === 'expanded' ? i : undefined)
+
+    // Sub-sample curving segments in flight so deep U-bends never skip a lattice cell.
+    if (sim.mode !== 'expanded' && i < ROPE_NODES - 1) {
+      const nextH = columns[i + 1].height
+      const midH = Math.max(1, Math.round((h + nextH) * 0.5))
+      stampNode((sim.x[i] + sim.x[i + 1]) * 0.5, (sim.y[i] + sim.y[i + 1]) * 0.5, midH, highlighted)
+    }
+  }
+
+  for (const [key, highlighted] of occupied) {
+    const comma = key.indexOf(',')
+    const dx = Number(key.slice(0, comma))
+    const dy = Number(key.slice(comma + 1))
+    ctx.fillStyle = highlighted ? accentColor : inkColor
+    ctx.fillRect(dx, dy, cellW, cellH)
+  }
+}
+
 export function ReplyTrace({
   trace,
   status,
@@ -144,9 +259,25 @@ export function ReplyTrace({
   const [pillHovered, setPillHovered] = useState(false)
   const [sweepCol, setSweepCol] = useState<number | null>(null)
   const [hoverTick, setHoverTick] = useState(0)
+  const [themeVer, setThemeVer] = useState(0)
   const listRef = useRef<HTMLOListElement>(null)
-  const colRefs = useRef<(SVGGElement | null)[]>([])
-  const simRef = useRef<ChainPhysics | null>(null)
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const simRef = useRef<RopeSim | null>(null)
+  const liveDrawRef = useRef<{
+    hoveredStep: number | null
+    sweepCol: number | null
+    pillHovered: boolean
+    hoverTick: number
+  }>({
+    hoveredStep: null,
+    sweepCol: null,
+    pillHovered: false,
+    hoverTick: 0,
+  })
+  useEffect(() => {
+    liveDrawRef.current = { hoveredStep, sweepCol, pillHovered, hoverTick }
+  }, [hoveredStep, sweepCol, pillHovered, hoverTick])
+  const prevExpandedRef = useRef<boolean | null>(null)
   const wasLiveRef = useRef(!folded && status === 'running')
   const [fromLive, setFromLive] = useState(false)
   const panelId = useId()
@@ -155,8 +286,8 @@ export function ReplyTrace({
   const last = steps.at(-1)
   const isLive = !folded && status === 'running'
   const isExpanded = expanded ?? internalExpanded
-  const [listHeight, setListHeight] = useState(() => Math.max(steps.length * 46, 44))
-  const expandedLen = Math.max(listHeight, 44)
+  const [listHeight, setListHeight] = useState(() => Math.max(steps.length * 46, 148))
+  const expandedLen = Math.max(listHeight - 6, 140)
 
   const waveform = useMemo(() => buildWaveform(steps, trace?.endedAt), [steps, trace?.endedAt])
 
@@ -170,6 +301,14 @@ export function ReplyTrace({
       setFromLive(true)
     }
   }, [isLive])
+
+  // Repaint canvas immediately whenever <html> theme class/attribute changes.
+  useEffect(() => {
+    if (typeof MutationObserver === 'undefined') return
+    const mo = new MutationObserver(() => setThemeVer((v) => v + 1))
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-theme'] })
+    return () => mo.disconnect()
+  }, [])
 
   useLayoutEffect(() => {
     if (!isExpanded) return
@@ -186,130 +325,236 @@ export function ReplyTrace({
     return () => observer.disconnect()
   }, [isExpanded, steps.length])
 
-  // Flexible 30-link hanging-chain physics loop: updates the 30 SVG <g> transforms directly at 60-120fps.
+  // 2D Verlet U-loop -> whip -> vertical spine physics simulation.
   useEffect(() => {
     if (isLive) return
+    const canvas = canvasRef.current
+    if (!canvas) return
+
     if (!simRef.current) {
-      simRef.current = createChainPhysics(isExpanded, expandedLen)
+      simRef.current = createRopeSim(isExpanded, expandedLen)
+      prevExpandedRef.current = isExpanded
     }
     const sim = simRef.current
 
-    const writeDom = () => {
-      const seg = sim.len / WAVE_COLS
-      let cx = sim.ax
-      let cy = sim.ay
-      for (let i = 0; i < WAVE_COLS; i++) {
-        const angle = sim.theta[i]
-        const nx = cx + seg * Math.cos(angle)
-        const ny = cy + seg * Math.sin(angle)
-        const mx = (cx + nx) * 0.5
-        const my = (cy + ny) * 0.5
-        const deg = (angle * 180) / Math.PI
-        const el = colRefs.current[i]
-        if (el) {
-          el.setAttribute(
-            'transform',
-            `translate(${mx.toFixed(2)} ${my.toFixed(2)}) rotate(${deg.toFixed(2)}) scale(${seg.toFixed(3)} ${sim.thick.toFixed(2)})`,
-          )
+    if (prevExpandedRef.current !== isExpanded) {
+      prevExpandedRef.current = isExpanded
+      sim.elapsed = 0
+      sim.vx.fill(0)
+      sim.vy.fill(0)
+      sim.mode = reduced ? (isExpanded ? 'expanded' : 'collapsed') : isExpanded ? 'expanding' : 'collapsing'
+    }
+
+    const snapToRest = (exp: boolean) => {
+      sim.mode = exp ? 'expanded' : 'collapsed'
+      sim.vx.fill(0)
+      sim.vy.fill(0)
+      for (let i = 0; i < ROPE_NODES; i++) {
+        const u = i / (ROPE_NODES - 1)
+        if (exp) {
+          sim.x[i] = REST_X
+          sim.y[i] = REST_TOP_Y + u * expandedLen
+        } else {
+          sim.x[i] = PILL_RIGHT_X - u * PILL_POCKET_W
+          sim.y[i] = PILL_BASELINE_Y
         }
-        cx = nx
-        cy = ny
       }
     }
 
-    const targetAx = isExpanded ? GUTTER_ANCHOR_X : PILL_ANCHOR_X
-    const targetAy = isExpanded ? GUTTER_ANCHOR_Y : PILL_ANCHOR_Y
-    const targetLen = isExpanded ? expandedLen : COLLAPSED_W
-    const targetThick = isExpanded ? EXPANDED_THICK : COLLAPSED_THICK
-    const targetAngle = isExpanded ? HALF_PI : 0
-
-    if (reduced) {
-      sim.ax = targetAx
-      sim.ay = targetAy
-      sim.len = targetLen
-      sim.thick = targetThick
-      sim.vax = sim.vay = sim.vlen = sim.vthick = 0
-      sim.theta.fill(targetAngle)
-      sim.omega.fill(0)
-      writeDom()
+    if (reduced || sim.mode === 'collapsed' || sim.mode === 'expanded') {
+      snapToRest(isExpanded)
+      const cur = liveDrawRef.current
+      drawPixelRope(canvas, sim, waveform, expandedLen, {
+        activeStep: isExpanded ? cur.hoveredStep : null,
+        sweepCol: isExpanded && !reduced ? cur.sweepCol : null,
+        pillHoverTick: !isExpanded && cur.pillHovered && !reduced ? cur.hoverTick : null,
+        stepHoverTick: isExpanded && cur.hoveredStep !== null && !reduced ? cur.hoverTick : null,
+      })
       return
     }
 
     let raf = 0
-    let prevTime = 0
+    let prevNow = 0
     const subDt = 1 / 240
 
-    const stepScalar = (x: number, v: number, target: number, wn: number, zeta: number, dt: number): [number, number] => {
-      const a = wn * wn * (target - x) - 2 * zeta * wn * v
-      const nv = v + a * dt
-      return [x + nv * dt, nv]
-    }
+    const stepPhysics = (dt: number) => {
+      sim.elapsed += dt
+      const t = sim.elapsed
+      const segCollapse = PILL_POCKET_W / (ROPE_NODES - 1)
+      const segExpanded = expandedLen / (ROPE_NODES - 1)
 
-    const frame = (now: number) => {
-      const rawDt = prevTime ? Math.min(0.05, (now - prevTime) / 1000) : 1 / 60
-      prevTime = now
-      const stepsCount = Math.max(1, Math.round(rawDt / subDt))
-      const dt = rawDt / stepsCount
+      if (sim.mode === 'expanding') {
+        // Stage 1 (0..115ms): Right anchor holds beside pill text while left end guides down 32px -> deep U-shaped loop (Ref Frame 1).
+        // Stage 2 (115..280ms): Left end releases while right anchor slides left with pill text -> whips straight down (Ref Frame 2).
+        const p0 = Math.max(0, Math.min(1, (t - 0.11) / 0.165))
+        const e0 = p0 * p0 * (3 - 2 * p0)
+        const ax0 = PILL_RIGHT_X + (REST_X - PILL_RIGHT_X) * e0
+        const ay0 = PILL_BASELINE_Y + (REST_TOP_Y - PILL_BASELINE_Y) * Math.max(0, Math.min(1, (t - 0.05) / 0.18))
 
-      for (let s = 0; s < stepsCount; s++) {
-        ;[sim.ax, sim.vax] = stepScalar(sim.ax, sim.vax, targetAx, 22, 0.95, dt)
-        ;[sim.ay, sim.vay] = stepScalar(sim.ay, sim.vay, targetAy, 22, 0.95, dt)
-        ;[sim.len, sim.vlen] = stepScalar(sim.len, sim.vlen, targetLen, isExpanded ? 15 : 20, 0.92, dt)
-        ;[sim.thick, sim.vthick] = stepScalar(sim.thick, sim.vthick, targetThick, 18, 0.95, dt)
+        const holdLeft = t < 0.115
+        const leftPinX = PILL_LEFT_X + 2
+        const leftPinY = PILL_BASELINE_Y + Math.min(1, t / 0.085) * 34
 
-        for (let i = 0; i < WAVE_COLS; i++) {
-          const u = i / (WAVE_COLS - 1)
-          // Expanding: upper links drop into vertical fast while lower links drape in a catenary arc and sway gently at the tip.
-          // Collapsing: chain reels smoothly up onto the horizontal pill shelf without overshooting above the pill.
-          const wn = isExpanded ? 17.5 - u * 9 : 21 - u * 7.5
-          const zeta = isExpanded ? 0.78 - u * 0.23 : 0.92
-          const accel = wn * wn * (targetAngle - sim.theta[i]) - 2 * zeta * wn * sim.omega[i]
-          sim.omega[i] += accel * dt
-          sim.theta[i] += sim.omega[i] * dt
-        }
-      }
+        const lp = Math.min(1, t / 0.09)
+        const segLen = segCollapse + (segExpanded - segCollapse) * (1 - Math.pow(1 - lp, 2))
 
-      writeDom()
+        const prevX = Float64Array.from(sim.x)
+        const prevY = Float64Array.from(sim.y)
 
-      let settled =
-        Math.abs(sim.ax - targetAx) < 0.05 &&
-        Math.abs(sim.ay - targetAy) < 0.05 &&
-        Math.abs(sim.len - targetLen) < 0.1 &&
-        Math.abs(sim.thick - targetThick) < 0.05
-      if (settled) {
-        for (let i = 0; i < WAVE_COLS; i++) {
-          if (Math.abs(sim.theta[i] - targetAngle) > 0.0025 || Math.abs(sim.omega[i]) > 0.02) {
-            settled = false
-            break
+        const gravity = 13200
+        const drag = Math.exp(-10.5 * dt)
+        const plumbK = t < 0.18 ? 0 : Math.min(1, (t - 0.18) / 0.18) * 190
+
+        for (let i = 1; i < ROPE_NODES; i++) {
+          const plumbAx = (REST_X - sim.x[i]) * plumbK
+          sim.vx[i] = (sim.vx[i] + plumbAx * dt) * drag
+          sim.vy[i] = (sim.vy[i] + gravity * dt) * drag
+          sim.x[i] += sim.vx[i] * dt
+          sim.y[i] += sim.vy[i] * dt
+          if (sim.x[i] < 1) {
+            sim.x[i] = 1 + (sim.x[i] - 1) * 0.2
+            sim.vx[i] *= 0.25
           }
         }
+
+        for (let iter = 0; iter < 22; iter++) {
+          sim.x[0] = ax0
+          sim.y[0] = ay0
+          if (holdLeft) {
+            sim.x[ROPE_NODES - 1] = leftPinX
+            sim.y[ROPE_NODES - 1] = leftPinY
+          }
+          for (let i = 0; i < ROPE_NODES - 1; i++) {
+            const dx = sim.x[i + 1] - sim.x[i]
+            const dy = sim.y[i + 1] - sim.y[i]
+            const dist = Math.hypot(dx, dy) || 1e-6
+            const diff = (dist - segLen) / dist
+            const w1 = i === 0 ? 0 : 0.46
+            const w2 = holdLeft && i + 1 === ROPE_NODES - 1 ? 0 : 1 - w1
+            const sum = w1 + w2 || 1
+            sim.x[i] += dx * diff * (w1 / sum)
+            sim.y[i] += dy * diff * (w1 / sum)
+            sim.x[i + 1] -= dx * diff * (w2 / sum)
+            sim.y[i + 1] -= dy * diff * (w2 / sum)
+          }
+        }
+
+        for (let i = 1; i < ROPE_NODES; i++) {
+          sim.vx[i] = (sim.x[i] - prevX[i]) / dt
+          sim.vy[i] = (sim.y[i] - prevY[i]) / dt
+        }
+        sim.vx[0] = 0
+        sim.vy[0] = 0
+
+        if (t > 0.56) {
+          snapToRest(true)
+          return true
+        }
+        return false
       }
 
-      if (settled) {
-        sim.ax = targetAx
-        sim.ay = targetAy
-        sim.len = targetLen
-        sim.thick = targetThick
-        sim.vax = sim.vay = sim.vlen = sim.vthick = 0
-        sim.theta.fill(targetAngle)
-        sim.omega.fill(0)
-        writeDom()
-        return
+      // Collapsing: right anchor glides back right beside pill text while left tip lifts back into the pill pocket via reverse U-curve.
+      const p = Math.min(1, t / 0.28)
+      const e = p * p * (3 - 2 * p)
+      const ax0 = REST_X + (PILL_RIGHT_X - REST_X) * e
+      const ay0 = REST_TOP_Y + (PILL_BASELINE_Y - REST_TOP_Y) * e
+      const axLast = REST_X + (PILL_LEFT_X - REST_X) * e
+      const ayLast = REST_TOP_Y + expandedLen + (PILL_BASELINE_Y - (REST_TOP_Y + expandedLen)) * Math.pow(p, 0.8)
+      const segLen = segExpanded + (segCollapse - segExpanded) * e
+
+      const prevX = Float64Array.from(sim.x)
+      const prevY = Float64Array.from(sim.y)
+      const gravity = 4200 * (1 - e)
+      const drag = Math.exp(-14 * dt)
+
+      for (let i = 1; i < ROPE_NODES - 1; i++) {
+        const u = i / (ROPE_NODES - 1)
+        const targetX = ax0 + (axLast - ax0) * u
+        const targetY = PILL_BASELINE_Y
+        sim.vx[i] = (sim.vx[i] + (targetX - sim.x[i]) * 180 * e * dt) * drag
+        sim.vy[i] = (sim.vy[i] + (gravity + (targetY - sim.y[i]) * 220 * e) * dt) * drag
+        sim.x[i] += sim.vx[i] * dt
+        sim.y[i] += sim.vy[i] * dt
       }
-      raf = window.requestAnimationFrame(frame)
+
+      for (let iter = 0; iter < 20; iter++) {
+        sim.x[0] = ax0
+        sim.y[0] = ay0
+        sim.x[ROPE_NODES - 1] = axLast
+        sim.y[ROPE_NODES - 1] = ayLast
+        for (let i = 0; i < ROPE_NODES - 1; i++) {
+          const dx = sim.x[i + 1] - sim.x[i]
+          const dy = sim.y[i + 1] - sim.y[i]
+          const dist = Math.hypot(dx, dy) || 1e-6
+          const diff = (dist - segLen) / dist
+          const w1 = i === 0 ? 0 : 0.5
+          const w2 = i + 1 === ROPE_NODES - 1 ? 0 : 0.5
+          const sum = w1 + w2 || 1
+          sim.x[i] += dx * diff * (w1 / sum)
+          sim.y[i] += dy * diff * (w1 / sum)
+          sim.x[i + 1] -= dx * diff * (w2 / sum)
+          sim.y[i + 1] -= dy * diff * (w2 / sum)
+        }
+      }
+
+      for (let i = 1; i < ROPE_NODES - 1; i++) {
+        sim.vx[i] = (sim.x[i] - prevX[i]) / dt
+        sim.vy[i] = (sim.y[i] - prevY[i]) / dt
+      }
+
+      if (t >= 0.31) {
+        snapToRest(false)
+        return true
+      }
+      return false
     }
 
-    raf = window.requestAnimationFrame(frame)
-    return () => window.cancelAnimationFrame(raf)
-  }, [isExpanded, expandedLen, reduced, isLive])
+    const loop = (now: number) => {
+      const rawDt = prevNow ? Math.min(0.05, (now - prevNow) / 1000) : 1 / 60
+      prevNow = now
+      const subCount = Math.max(1, Math.round(rawDt / subDt))
+      const dt = rawDt / subCount
+      let done = false
+      for (let s = 0; s < subCount; s++) {
+        if (stepPhysics(dt)) {
+          done = true
+          break
+        }
+      }
+      drawPixelRope(canvas, sim, waveform, expandedLen, {
+        activeStep: isExpanded ? liveDrawRef.current.hoveredStep : null,
+        sweepCol: isExpanded && !reduced ? liveDrawRef.current.sweepCol : null,
+        pillHoverTick: null,
+        stepHoverTick: null,
+      })
+      if (!done) raf = window.requestAnimationFrame(loop)
+    }
 
-  // Top-to-bottom accent wave sweeping down the chain as it drapes into place.
+    raf = window.requestAnimationFrame(loop)
+    return () => window.cancelAnimationFrame(raf)
+  }, [isExpanded, expandedLen, reduced, isLive, waveform])
+
+  // Repaint resting canvas when hover/sweep/theme state changes without restarting physics.
+  useEffect(() => {
+    const canvas = canvasRef.current
+    const sim = simRef.current
+    if (!canvas || !sim || isLive) return
+    if (sim.mode === 'expanding' || sim.mode === 'collapsing') return
+    drawPixelRope(canvas, sim, waveform, expandedLen, {
+      activeStep: isExpanded ? hoveredStep : null,
+      sweepCol: isExpanded && !reduced ? sweepCol : null,
+      pillHoverTick: !isExpanded && pillHovered && !reduced ? hoverTick : null,
+      stepHoverTick: isExpanded && hoveredStep !== null && !reduced ? hoverTick : null,
+    })
+  }, [hoveredStep, sweepCol, hoverTick, pillHovered, isExpanded, expandedLen, waveform, reduced, isLive, themeVer])
+
+  // Stage 3 (Ref Frame 3): Once the U-loop uncurls into the vertical gutter (~310ms), sweep accent color down from the top!
   useEffect(() => {
     if (!isExpanded || reduced) return
     let raf = 0
     let startAt = 0
-    const delayMs = 90
-    const durationMs = 520
+    const delayMs = 310
+    const durationMs = 460
     const stepFrame = (now: number) => {
       if (!startAt) startAt = now
       const elapsed = now - startAt
@@ -322,7 +567,7 @@ export function ReplyTrace({
         setSweepCol(null)
         return
       }
-      setSweepCol(-3 + progress * (WAVE_COLS + 6))
+      setSweepCol(-2 + progress * (ROPE_NODES + 4))
       raf = window.requestAnimationFrame(stepFrame)
     }
     raf = window.requestAnimationFrame(stepFrame)
@@ -364,13 +609,14 @@ export function ReplyTrace({
     )
   }
 
-  const pillEnter = fromLive && !reduced
-    ? {
-        initial: { opacity: 0.72, scaleX: 1.18, x: 6 },
-        animate: { opacity: 1, scaleX: 1, x: 0 },
-        transition: { duration: 0.42, ease: EASE_OUT },
-      }
-    : { initial: false as const }
+  const pillEnter =
+    fromLive && !reduced
+      ? {
+          initial: { opacity: 0.72, scaleX: 1.18, x: 6 },
+          animate: { opacity: 1, scaleX: 1, x: 0 },
+          transition: { duration: 0.42, ease: EASE_OUT },
+        }
+      : { initial: false as const }
 
   return (
     <motion.div
@@ -392,11 +638,18 @@ export function ReplyTrace({
           }}
           className="inline-flex h-9 cursor-pointer items-center rounded-[14px] border border-border-subtle bg-surface-muted/85 px-3 text-label font-medium text-text-primary transition-colors duration-150 select-none hover:border-border-strong hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-brand"
         >
+          {/* Holds wide briefly (~110ms) on expand while U-loop drops below pill, then contracts smoothly in lockstep with node 0! */}
           <motion.span
             aria-hidden
             initial={false}
-            animate={{ width: isExpanded ? 0 : COLLAPSED_W + 10 }}
-            transition={reduced ? { duration: 0 } : { duration: 0.38, ease: EASE_OUT }}
+            animate={{ width: isExpanded ? 0 : PILL_POCKET_W + 10 }}
+            transition={
+              reduced
+                ? { duration: 0 }
+                : isExpanded
+                  ? { duration: 0.22, delay: 0.1, ease: EASE_OUT }
+                  : { duration: 0.28, ease: EASE_OUT }
+            }
             className="block h-5 shrink-0"
           />
           <Summary text={summary} status={status} />
@@ -404,7 +657,7 @@ export function ReplyTrace({
             aria-hidden
             initial={false}
             animate={{ rotate: isExpanded ? 90 : 0 }}
-            transition={reduced ? { duration: 0 } : { duration: 0.32, ease: EASE_OUT }}
+            transition={reduced ? { duration: 0 } : { duration: 0.24, ease: EASE_OUT }}
             className="ml-1.5 inline-flex shrink-0 text-text-secondary"
           >
             <ChevronRight size={14} />
@@ -413,25 +666,13 @@ export function ReplyTrace({
         {onResume ? <ResumeButton status={status} onResume={onResume} /> : null}
       </div>
 
-      {/* Flexible 30-link pixel chain overlay: each column <g> follows its own joint along the falling rope. */}
-      <svg
+      {/* Crisp DPR integer pixel-grid canvas rendering upright squares across pill, U-loop drop, and vertical timeline. */}
+      <canvas
+        ref={canvasRef}
         aria-hidden
         data-testid="trace-waveform"
-        width={GUTTER_W}
-        height={GUTTER_ANCHOR_Y + expandedLen}
-        className="pointer-events-none absolute top-0 left-0 z-10 block overflow-visible"
-      >
-        <ChainColumns
-          columns={waveform}
-          colRefs={colRefs}
-          isExpanded={isExpanded}
-          expandedLen={expandedLen}
-          activeStep={isExpanded ? hoveredStep : null}
-          sweepCol={isExpanded && !reduced ? sweepCol : null}
-          pillHoverTick={!isExpanded && pillHovered && !reduced ? hoverTick : null}
-          stepHoverTick={isExpanded && hoveredStep !== null && !reduced ? hoverTick : null}
-        />
-      </svg>
+        className="pointer-events-none absolute top-0 left-0 z-10 block"
+      />
 
       <AnimatePresence initial={false}>
         {isExpanded ? (
@@ -444,12 +685,15 @@ export function ReplyTrace({
             transition={
               reduced
                 ? { duration: 0.14 }
-                : { height: { duration: 0.42, ease: EASE_OUT }, opacity: { duration: 0.16 } }
+                : {
+                    height: { duration: 0.34, ease: EASE_OUT },
+                    opacity: { duration: 0.12 },
+                  }
             }
             className="w-full overflow-hidden"
           >
             <div className="pt-3">
-              <div className="grid grid-cols-[28px_minmax(0,1fr)] items-stretch gap-x-3.5">
+              <div className="grid grid-cols-[44px_minmax(0,1fr)] items-stretch gap-x-3">
                 <div aria-hidden style={{ width: GUTTER_W }} />
                 <ol ref={listRef} className="flex min-w-0 flex-col divide-y divide-border-subtle">
                   {steps.map((step, i) => {
@@ -460,14 +704,15 @@ export function ReplyTrace({
                     return (
                       <motion.li
                         key={step.phase + step.at}
-                        // Starts visually transparent (0.004 > 0 keeps synchronous DOM visibility checks valid)
-                        // and drops downward in sync as the falling chain passes each row.
-                        initial={reduced ? false : { opacity: 0.004, y: -6 }}
+                        // Stays visually blank (0.004 > 0 keeps synchronous Vitest toBeVisible() valid) during the
+                        // U-loop & whip stages (0..290ms), then fades in smoothly as the chain settles vertical (Ref Frame 3).
+                        initial={reduced ? false : { opacity: 0.004, y: -4 }}
                         animate={{ opacity: 1, y: 0 }}
+                        exit={reduced ? undefined : { opacity: 0, transition: { duration: 0.1 } }}
                         transition={
                           reduced
                             ? { duration: 0 }
-                            : { duration: 0.28, delay: 0.11 + i * 0.06, ease: EASE_OUT }
+                            : { duration: 0.26, delay: 0.29 + i * 0.045, ease: EASE_OUT }
                         }
                         onPointerEnter={(e) => {
                           if (e.pointerType === 'mouse') setHoveredStep(i)
@@ -500,12 +745,13 @@ export function ReplyTrace({
               </div>
               {trace?.verification ? (
                 <motion.div
-                  initial={reduced ? false : { opacity: 0.004, y: -5 }}
+                  initial={reduced ? false : { opacity: 0.004, y: -4 }}
                   animate={{ opacity: 1, y: 0 }}
+                  exit={reduced ? undefined : { opacity: 0, transition: { duration: 0.1 } }}
                   transition={
                     reduced
                       ? { duration: 0 }
-                      : { duration: 0.28, delay: 0.12 + steps.length * 0.06, ease: EASE_OUT }
+                      : { duration: 0.26, delay: 0.3 + steps.length * 0.045, ease: EASE_OUT }
                   }
                 >
                   <Verification data={trace.verification} />
@@ -531,73 +777,6 @@ export function ReplyTrace({
         return trace?.endedAt && steps[0] ? t('took', { duration: t('seconds', { n: secondsBetween(steps[0].at, trace.endedAt) }) }) : ''
     }
   }
-}
-
-function ChainColumns({
-  columns,
-  colRefs,
-  isExpanded,
-  expandedLen,
-  activeStep,
-  sweepCol,
-  pillHoverTick,
-  stepHoverTick,
-}: {
-  columns: WaveColumn[]
-  colRefs: { current: (SVGGElement | null)[] }
-  isExpanded: boolean
-  expandedLen: number
-  activeStep: number | null
-  sweepCol: number | null
-  pillHoverTick: number | null
-  stepHoverTick: number | null
-}) {
-  // Unit-space cell dimensions: each <g> is scaled by (segLen, thick) along the chain tangent & normal.
-  const unitW = 0.68
-  const rowStep = 1 / WAVE_ROWS
-  const unitH = rowStep * 0.68
-  const padY = (rowStep - unitH) / 2
-  const pillGlimmerCol = pillHoverTick !== null ? ((pillHoverTick * 2) % (columns.length + 6)) - 3 : null
-
-  return (
-    <>
-      {columns.map((col, ci) => {
-        const isHoveredSlice = activeStep !== null && col.stepIndex === activeStep
-        const isSwept = sweepCol !== null && Math.abs(ci - sweepCol) <= 2.6
-        const isPillGlimmer = pillGlimmerCol !== null && Math.abs(ci - pillGlimmerCol) <= 1.8
-        const highlighted = isHoveredSlice || isSwept || isPillGlimmer
-
-        const delta =
-          isHoveredSlice && stepHoverTick !== null
-            ? Math.round(Math.sin(ci * 0.85 - stepHoverTick * 0.65))
-            : pillHoverTick !== null
-              ? Math.round(Math.sin(ci * 0.55 - pillHoverTick * 0.55) * 0.85)
-              : 0
-        const barHeight = Math.max(1, Math.min(WAVE_ROWS, col.height + delta))
-
-        return (
-          <g
-            key={ci}
-            ref={(el) => {
-              colRefs.current[ci] = el
-              if (el && !el.hasAttribute('transform')) {
-                el.setAttribute('transform', restingColumnTransform(ci, isExpanded, expandedLen))
-              }
-            }}
-            className={`transition-colors duration-150 ${
-              highlighted ? 'fill-accent-brand' : 'fill-text-primary'
-            }`}
-          >
-            {Array.from({ length: barHeight }, (_, ri) => {
-              // Grow along -Y in local space: points UP when deg=0° (horizontal pill) and RIGHT when deg=90° (vertical chain).
-              const y = -(ri + 1) * rowStep + padY
-              return <rect key={ri} x={-unitW / 2} y={y} width={unitW} height={unitH} rx={0.08} />
-            })}
-          </g>
-        )
-      })}
-    </>
-  )
 }
 
 const LIVE_COLS = 34
