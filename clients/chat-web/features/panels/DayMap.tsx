@@ -4,17 +4,7 @@ import type { TripView } from '@autix/contracts'
 import { motion, type MotionProps } from 'motion/react'
 import Image from 'next/image'
 import { useState } from 'react'
-import { dayMap, stopHue, type MapPin } from './plan-model'
-
-const LEAF = 'M12 2l2.2 4.6 3.6-1.6-.9 4.4 4.6.4-3.3 3.2 2.3 2.8-4.4.6.3 3.6-4.4-2.4V22h-1v-4.4l-4.4 2.4.3-3.6-4.4-.6 2.3-2.8L1.5 9.8l4.6-.4-.9-4.4 3.6 1.6z'
-
-const LEAVES = [
-  { x: 9, y: 90, size: 32, tilt: -18, fill: 'fill-accent-brand' },
-  { x: 90, y: 78, size: 34, tilt: 10, fill: 'fill-accent-brand' },
-  { x: 50, y: 52, size: 24, tilt: 24, fill: 'fill-theme-map-maple' },
-  { x: 88, y: 10, size: 30, tilt: -12, fill: 'fill-theme-map-maple' },
-  { x: 10, y: 12, size: 26, tilt: 30, fill: 'fill-accent-brand' },
-]
+import { dayMap, type MapPin } from './plan-model'
 
 /** A pin with its photo is this tall; half of it is kept free above the first pin and below the last. */
 const PIN_HEIGHT = 128
@@ -22,8 +12,8 @@ const PIN_HEIGHT = 128
 const PIN_STEP = 64
 
 /**
- * A drawn town, not a real map: every stop of the day sits on it with its photo and name, joined by a
- * dotted route. It is as tall as the timeline beside it, and never too short for its pins.
+ * A minimalist architectural town map: every stop of the day sits on it with its photo and name,
+ * joined by a subtle dashed route. It is as tall as the timeline beside it, and never too short for its pins.
  */
 export function DayMap({ stops, day, entrance }: { stops: TripView['days'][number]['stops']; day: number; entrance: MotionProps }) {
   const { pins, route } = dayMap(stops, day)
@@ -33,42 +23,32 @@ export function DayMap({ stops, day, entrance }: { stops: TripView['days'][numbe
       aria-hidden
       data-testid="day-map"
       // The @3xl variant reads PlanTab's row: a column beside the timeline once both fit, else full width under it.
-      className="relative w-full shrink-0 overflow-hidden rounded-trip-lg border border-border-subtle bg-theme-map-ground @3xl:w-90"
+      className="relative w-full shrink-0 overflow-hidden rounded-[24px] border border-border-subtle bg-theme-map-ground @3xl:w-90"
       style={{ minHeight: PIN_HEIGHT + Math.max(1, pins.length - 1) * PIN_STEP }}
     >
       <svg viewBox="0 0 600 600" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 size-full">
         <Town />
       </svg>
-      {LEAVES.map((leaf, i) => (
-        <svg
-          key={i}
-          viewBox="0 0 24 24"
-          className="absolute -translate-1/2 drop-shadow-trip-leaf"
-          style={{ left: `${leaf.x}%`, top: `${leaf.y}%`, width: leaf.size, height: leaf.size, rotate: `${leaf.tilt}deg` }}
-        >
-          <path d={LEAF} strokeWidth={1.6} strokeLinejoin="round" className={`stroke-surface-card ${leaf.fill}`} />
-        </svg>
-      ))}
       <div className="absolute inset-x-0" style={{ top: PIN_HEIGHT / 2, bottom: PIN_HEIGHT / 2 }}>
         {route ? (
           <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible">
-            <path d={route} fill="none" strokeWidth={5} strokeDasharray="1 13" strokeLinecap="round" vectorEffect="non-scaling-stroke" className="stroke-text-primary" />
+            <path d={route} fill="none" strokeWidth={3} strokeDasharray="2 10" strokeLinecap="round" vectorEffect="non-scaling-stroke" className="stroke-text-primary/70" />
           </svg>
         ) : null}
         {pins.map((pin, i) => (
-          <Pin key={`${i}:${pin.name}`} pin={pin} index={i} />
+          <Pin key={`${i}:${pin.name}`} pin={pin} />
         ))}
       </div>
     </motion.div>
   )
 }
 
-function Pin({ pin, index }: { pin: MapPin; index: number }) {
+function Pin({ pin }: { pin: MapPin }) {
   const [failed, setFailed] = useState(false)
   return (
     <span
       className="absolute flex w-36 -translate-1/2 flex-col items-center"
-      style={{ left: `${pin.x}%`, top: `${pin.y}%`, rotate: index % 2 ? '3deg' : '-3deg' }}
+      style={{ left: `${pin.x}%`, top: `${pin.y}%` }}
     >
       {pin.image && !failed ? (
         <Image
@@ -77,10 +57,10 @@ function Pin({ pin, index }: { pin: MapPin; index: number }) {
           width={144}
           height={96}
           onError={() => setFailed(true)}
-          className="-mb-2.5 h-24 w-36 rounded-trip-xs border-[3px] border-surface-card object-cover shadow-elev-label"
+          className="-mb-2.5 h-24 w-36 rounded-[14px] border-2 border-surface-card object-cover shadow-elev-label"
         />
       ) : null}
-      <span className={`relative max-w-full truncate rounded-full border-[3px] border-surface-card px-[11px] py-[3px] text-label font-bold text-text-on-accent shadow-elev-label ${stopHue(index).solid}`}>
+      <span className="relative max-w-full truncate rounded-full border-2 border-surface-card bg-accent-primary px-3 py-1 text-caption font-semibold text-text-on-accent shadow-elev-label">
         {pin.name}
       </span>
     </span>

@@ -7,16 +7,18 @@ export function ChoiceCard({ component, onCommand }: {
   onCommand?: (command: Command) => void
 }) {
   return (
-    // The bubble hugs its content; a fixed width keeps single-column options from shrinking to their text.
-    <section aria-label={component.title} className="flex w-72 max-w-full flex-col gap-3 sm:w-auto">
-      <h3 className="text-label font-medium text-text-secondary">{component.title}</h3>
+    <section
+      aria-label={component.title}
+      className="flex w-full flex-col gap-3 rounded-[20px] border border-border-subtle bg-surface-card p-3.5"
+    >
+      <h3 className="px-0.5 text-label font-medium text-text-secondary">{component.title}</h3>
       <div className="grid gap-2 sm:grid-cols-2">
         {component.options.map((option) => (
           <button
             key={option.value}
             type="button"
             disabled={!onCommand}
-            className="min-h-11 rounded-[max(8px,calc(var(--radius-trip-sm)_-_16px))] border border-border-subtle bg-surface-card px-4 py-2.5 text-left text-body font-semibold text-text-primary transition-colors enabled:cursor-pointer enabled:hover:border-border-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-primary disabled:cursor-not-allowed disabled:opacity-40"
+            className="min-h-11 rounded-xl border border-border-subtle bg-surface-muted/40 px-3.5 py-2.5 text-left text-body font-semibold text-text-primary transition-colors enabled:cursor-pointer enabled:hover:border-border-strong enabled:hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-primary disabled:cursor-not-allowed disabled:opacity-40"
             onClick={() =>
               onCommand?.(
                 component.command === 'set_trip_type'

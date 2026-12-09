@@ -15,7 +15,7 @@ import { truncatePrompt, type PendingPrompt } from './pending-prompt'
 
 const SHAKE_OFFSET = 10
 
-/** 居中磨砂液态玻璃面板：440px，窄屏占满；gentle 入场；shakeKey 变化时水平晃动一次（减弱动效时跳过）。 */
+/** 居中磨砂液态玻璃面板：420px，窄屏占满；gentle 入场；shakeKey 变化时水平晃动一次（减弱动效时跳过）。 */
 export function AuthPanel({
   shakeKey = 0,
   children,
@@ -46,13 +46,13 @@ export function AuthPanel({
   return (
     <motion.div
       {...(enter(0, Boolean(reduced)) as MotionProps)}
-      className="w-full max-w-[440px]"
+      className="w-full max-w-[420px]"
     >
       <div ref={scope}>
         <GlassCard
-          tint={0.62}
+          tint={0.72}
           blur={10}
-          className="relative w-full max-w-[440px] rounded-[38px] p-7 text-text-primary sm:p-8"
+          className="relative w-full max-w-[420px] rounded-[34px] border border-border-subtle p-7 text-text-primary shadow-elev-card sm:p-8"
         >
           {children}
         </GlassCard>
@@ -66,7 +66,7 @@ export function FormError({ children }: { children: ReactNode }) {
   return (
     <p
       role="alert"
-      className="flex items-center gap-2 rounded-2xl border border-accent-danger/25 bg-accent-danger/10 px-3.5 py-2.5 text-label font-semibold text-text-primary"
+      className="flex items-center gap-2 rounded-2xl border border-accent-danger/30 bg-accent-danger/10 px-3.5 py-2.5 text-label font-medium text-text-primary"
     >
       <AlertCircle aria-hidden className="size-4 shrink-0 text-accent-danger" />
       <span>{children}</span>
@@ -86,12 +86,12 @@ export function PanelNotices({
   return (
     <>
       {sessionEnded ? (
-        <p className="rounded-2xl border border-border-subtle bg-surface-muted/70 px-3.5 py-2.5 text-label text-text-primary">
+        <p className="rounded-2xl border border-border-subtle bg-surface-muted/80 px-3.5 py-2.5 text-label text-text-primary">
           {t('errors.sessionEnded')}
         </p>
       ) : null}
       {pending ? (
-        <p className="rounded-2xl border border-border-subtle bg-surface-muted/70 px-3.5 py-2.5 text-label text-text-secondary">
+        <p className="rounded-2xl border border-border-subtle bg-surface-muted/80 px-3.5 py-2.5 text-label text-text-secondary">
           {t('auth.pendingHint', { prompt: truncatePrompt(pending.prompt) })}
         </p>
       ) : null}

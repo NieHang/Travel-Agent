@@ -16,6 +16,7 @@ import {
   type ReactNode,
 } from 'react'
 import { PillButton } from '@/components/ui/PillButton'
+import { StageGrid } from '@/components/ui/StageGrid'
 import { toast } from '@/components/ui/toast'
 import { ApiRequestError } from '@/features/auth/api-client'
 import { useAuth } from '@/features/auth/auth-store'
@@ -70,7 +71,7 @@ function SuggestionChips({ onPick }: { onPick: (text: string) => void }) {
       {Array.from({ length: CHIP_COUNT }, (_, i) => {
         const text = t(`chips.${i}`)
         return (
-          <PillButton key={i} variant="secondary" size="sm" onClick={() => onPick(text)}>
+          <PillButton key={i} variant="clear" size="sm" onClick={() => onPick(text)}>
             {text}
           </PillButton>
         )
@@ -326,8 +327,9 @@ export function ChatScreen(): ReactNode {
     )
   } else if (isNewChat) {
     body = (
-      <div className="m-auto flex flex-col items-center gap-6 text-center">
-        <h1 className="text-display font-bold tracking-[-0.5px] text-text-primary">
+      <div className="relative isolate m-auto flex w-full flex-col items-center gap-6 overflow-hidden px-2 py-12 text-center">
+        <StageGrid cols={11} rows={7} />
+        <h1 className="text-display font-bold tracking-[-0.03em] text-text-primary">
           {t('greeting', { nickname })}
         </h1>
         {input === '' && !generating ? <SuggestionChips onPick={pickChip} /> : null}
@@ -340,11 +342,6 @@ export function ChatScreen(): ReactNode {
       data-testid="chat-screen"
       className="relative grid h-dvh grid-rows-[auto_minmax(0,1fr)] overflow-hidden bg-surface-canvas text-text-primary"
     >
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 top-0 h-44"
-        style={{ backgroundImage: 'var(--ambient-chrome)' }}
-      />
       <TopBar
         center={topBarCenter}
         right={topBarRight}
@@ -361,10 +358,10 @@ export function ChatScreen(): ReactNode {
           returnFocusRef={drawerButtonRef}
         />
       ) : null}
-      <div className="relative flex min-h-0 gap-4 px-4 pb-4 lg:gap-6 lg:px-8 lg:pb-8">
+      <div className="relative flex min-h-0">
         <section
           aria-labelledby={chatLabelId}
-          className="flex min-h-0 w-full min-w-0 flex-col gap-3 rounded-[28px] border border-border-subtle bg-surface-panel p-3 shadow-elev-panel lg:max-w-[440px] lg:flex-[1_1_360px] lg:p-4"
+          className="flex min-h-0 w-full min-w-0 flex-col gap-3 bg-surface-canvas px-4 pt-3 pb-4 lg:max-w-[460px] lg:flex-[1_1_380px] lg:border-r lg:border-border-subtle lg:px-6 lg:pb-6"
         >
           <span id={chatLabelId} className="px-1 pt-0.5 text-label font-medium text-text-secondary">
             {t('conversation')}
@@ -422,7 +419,7 @@ export function ChatScreen(): ReactNode {
         {isDesktop ? (
           <aside
             aria-label={tp('live.title')}
-            className="min-h-0 min-w-0 flex-[2_1_560px] overflow-x-hidden overflow-y-auto rounded-[28px] border border-border-subtle bg-surface-panel shadow-elev-panel [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="min-h-0 min-w-0 flex-[2_1_560px] overflow-x-hidden overflow-y-auto bg-surface-panel [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             <LiveTripPanels
               key={viewId ?? 'new'}

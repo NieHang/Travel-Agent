@@ -93,7 +93,7 @@ export function DestinationEditor({ field, onCommit }: EditorProps<'destination'
       </div>
       <div className="flex gap-2">
         <TextField aria-label={field.label} value={text} onChange={setText} className="min-w-0 flex-1">
-          <Input autoFocus placeholder={field.placeholder ?? undefined} maxLength={200} className="border-border-strong bg-surface-muted text-text-primary placeholder:text-text-secondary" />
+          <Input autoFocus placeholder={field.placeholder ?? undefined} maxLength={200} className="border-border-strong bg-surface-muted/60 text-text-primary placeholder:text-text-secondary" />
         </TextField>
         <Button type="submit" isDisabled={!value} className="bg-accent-primary text-text-on-accent">{t('done')}</Button>
       </div>
@@ -144,7 +144,7 @@ export function PreferencesEditor({ field, onCommit }: EditorProps<'preferences'
         ))}
       </div>
       <TextField aria-label={field.label} value={text} onChange={setText}>
-        <TextArea rows={3} maxLength={4000} placeholder={field.placeholder ?? undefined} className="border-border-strong bg-surface-muted text-text-primary placeholder:text-text-secondary" />
+        <TextArea rows={3} maxLength={4000} placeholder={field.placeholder ?? undefined} className="border-border-strong bg-surface-muted/60 text-text-primary placeholder:text-text-secondary" />
       </TextField>
       <Button className="self-end bg-accent-primary text-text-on-accent" onPress={() => onCommit({ ...field, value: text.trim() })}>{t('done')}</Button>
     </div>
@@ -182,6 +182,6 @@ export const filledChip = 'border-border-strong bg-surface-card text-text-primar
 const pickClass = (on: boolean) =>
   `min-h-9 cursor-pointer rounded-full border px-3 text-sm font-semibold transition-colors ${
     on
-      ? 'border-accent-primary bg-accent-primary text-text-on-accent'
-      : 'border-border-strong bg-surface-card text-text-primary hover:border-accent-primary hover:bg-surface-muted'
+      ? 'border-accent-brand bg-accent-brand/10 text-accent-brand ring-1 ring-accent-brand/30'
+      : 'border-border-strong bg-surface-card text-text-primary hover:bg-surface-muted'
   }`

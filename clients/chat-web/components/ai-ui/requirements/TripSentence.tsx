@@ -46,18 +46,23 @@ export function TripSentence({ component, onCommand }: {
   function chip(field: FormField): ReactNode {
     const Icon = ICONS[field.name]
     const text = summary(field)
-    const look = `${chipBase} gap-1.5 px-3.5 ${text === null ? missingChip : filledChip}`
+    const active = open === field.name
+    const look = `${chipBase} gap-1.5 px-3.5 ${active ? 'border-accent-brand bg-accent-brand/10 text-accent-brand ring-1 ring-accent-brand/30' : text === null ? missingChip : filledChip}`
     const content = <><Icon size={16} aria-hidden="true" className="shrink-0" /><span className="max-w-56 truncate">{text ?? field.label}</span></>
     if (!live) return <span key={field.name} className={look}>{content}</span>
     if (field.name === 'travelers')
       return <TravelersStepper key={field.name} field={field} onChange={(f) => update(f, false)} />
     const commit = (f: FormField) => update(f, true)
     return (
-      <Popover.Root key={field.name} isOpen={open === field.name} onOpenChange={(isOpen) => setOpen(isOpen ? field.name : null)}>
-        <Button variant="ghost" aria-label={text ? `${field.label}: ${text}` : field.label} className={`${look} h-auto hover:border-accent-primary hover:bg-surface-muted`}>
+      <Popover.Root key={field.name} isOpen={active} onOpenChange={(isOpen) => setOpen(isOpen ? field.name : null)}>
+        <Button
+          variant="ghost"
+          aria-label={text ? `${field.label}: ${text}` : field.label}
+          className={`${look} h-auto ${active ? 'hover:bg-accent-brand/15' : 'hover:bg-surface-muted hover:text-text-primary'}`}
+        >
           {content}
         </Button>
-        <Popover.Content placement="bottom start" className="trip-form max-w-[calc(100vw-32px)] rounded-trip-md border border-border-subtle bg-surface-card font-trip text-text-primary shadow-elev-panel">
+        <Popover.Content placement="bottom start" className="trip-form max-w-[calc(100vw-32px)] rounded-[20px] border border-border-subtle bg-surface-card font-trip text-text-primary shadow-elev-card">
           <Popover.Dialog aria-label={field.label} className="p-3">
             {field.name === 'destination' ? <DestinationEditor field={field} onCommit={commit} />
               : field.name === 'dates' ? <DatesEditor field={field} onCommit={commit} />
@@ -71,7 +76,10 @@ export function TripSentence({ component, onCommand }: {
   // react-aria formats the calendar and stepper from its own locale, not next-intl's.
   return (
     <I18nProvider locale={locale}>
-    <section aria-label={component.title} className="trip-form flex flex-col gap-3">
+    <section
+      aria-label={component.title}
+      className="trip-form flex flex-col gap-3 rounded-[20px] border border-border-subtle bg-surface-card p-3.5"
+    >
       <h3 className="text-label font-medium text-text-secondary">{component.title}</h3>
       <div className="flex flex-wrap gap-2">{draft.map(chip)}</div>
       {live || sent ? (

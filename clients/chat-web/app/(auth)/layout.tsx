@@ -1,12 +1,12 @@
 'use client'
 
-import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { Suspense, useEffect, type ReactNode } from 'react'
 import { BrandLoader } from '@/components/ui/BrandLoader'
 import { LocaleSwitch } from '@/components/ui/LocaleSwitch'
 import { Logo } from '@/components/ui/Logo'
+import { StageGrid } from '@/components/ui/StageGrid'
 import { ThemeSwitch } from '@/components/ui/ThemeSwitch'
 import { useAuth } from '@/features/auth/auth-store'
 import { safeNext } from '@/features/auth/safe-next'
@@ -23,20 +23,10 @@ function AuthShell({ children }: { children: ReactNode }) {
 
   if (auth.status !== 'guest') return <BrandLoader />
   return (
-    <div className="relative flex min-h-dvh flex-col overflow-hidden bg-surface-canvas">
-      <div aria-hidden="true" className="pointer-events-none fixed inset-0">
-        <Image
-          src="/places/tokyo.webp"
-          alt=""
-          fill
-          priority
-          sizes="100vw"
-          className="object-cover"
-        />
-        <div className="absolute inset-0 bg-linear-to-b from-surface-canvas/80 via-surface-canvas/55 to-surface-canvas/75 dark:from-surface-canvas/82 dark:via-surface-canvas/64 dark:to-surface-canvas/80 contrast-more:bg-surface-canvas/90" />
-      </div>
-      <header className="relative z-10 flex items-center justify-between px-4 py-4 sm:px-8">
-        <Link href="/" className="inline-flex min-h-10 items-center">
+    <div className="relative isolate flex min-h-dvh flex-col overflow-hidden bg-surface-canvas text-text-primary">
+      <StageGrid cols={17} rows={11} />
+      <header className="relative z-10 mx-auto flex w-full max-w-6xl items-center justify-between px-5 py-4 sm:px-8">
+        <Link href="/" className="inline-flex h-10 items-center rounded-full">
           <Logo />
         </Link>
         <div className="flex items-center gap-2">

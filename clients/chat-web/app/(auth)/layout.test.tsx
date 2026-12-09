@@ -63,5 +63,6 @@ it('guest：渲染子内容与顶部品牌、语言、主题控件，不跳转',
   expect(screen.getByRole('link', { name: 'Hilda' })).toHaveAttribute('href', '/')
   expect(screen.getByRole('button', { name: 'EN' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: '切换到深色模式' })).toBeInTheDocument()
+  expect(document.querySelectorAll('img')).toHaveLength(0)
   expect(replace).not.toHaveBeenCalled()
 })

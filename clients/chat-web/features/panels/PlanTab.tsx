@@ -12,7 +12,7 @@ import { useReducedMotion } from '@/lib/use-reduced-motion'
 import type { EntrancePart, StreamDraft } from '@/stores/ai-ui.store'
 import { Checklist, ChecklistReminder } from './Checklist'
 import { DayMap } from './DayMap'
-import { dayDates, stopHue, timeMark } from './plan-model'
+import { dayDates, timeMark } from './plan-model'
 import { StayCard } from './StayCard'
 
 type Day = TripView['days'][number]
@@ -75,8 +75,8 @@ function Brief({ data, conversationId, onOpenChecklist, draft, markPlayed }: {
   return (
     <>
       {data.tip ? (
-        <motion.p {...entrance(0)} className="flex items-center gap-2 text-label lg:gap-2.5 lg:text-body">
-          <Leaf size={20} aria-hidden className="shrink-0 text-accent-brand" />
+        <motion.p {...entrance(0)} className="flex items-center gap-2 text-label text-text-secondary lg:gap-2.5 lg:text-body">
+          <Leaf size={18} aria-hidden className="shrink-0 text-text-secondary" />
           {data.tip}
         </motion.p>
       ) : null}
@@ -139,12 +139,12 @@ function DaySkeleton({ day }: { day: number }) {
         <div className="flex min-w-0 flex-[1_1_380px] flex-col gap-4">
           {[0, 1, 2].map((i) => (
             <div key={i} className="flex items-center gap-3 lg:gap-4">
-              <Skeleton className="size-14 shrink-0 lg:size-16" />
-              <Skeleton className="h-14 flex-1 rounded-trip-md! lg:h-16" />
+              <Skeleton className="h-12 w-14 shrink-0 rounded-full! lg:h-14 lg:w-16" />
+              <Skeleton className="h-16 flex-1 rounded-[20px]!" />
             </div>
           ))}
         </div>
-        <Skeleton className="h-64 w-full shrink-0 rounded-trip-lg! @3xl:w-90" />
+        <Skeleton className="h-64 w-full shrink-0 rounded-[24px]! @3xl:w-90" />
       </div>
     </div>
   )
@@ -241,65 +241,67 @@ function DayPicker({ data, count, day, onDay }: { data: TripView; count: number;
 
   return (
     <div className="-mx-4 overflow-x-auto overflow-y-hidden px-4 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-      <div ref={trackRef} className="relative w-fit min-w-full">
-        <ToggleButtonGroup
-          aria-label={t('pickDay')}
-          selectionMode="single"
-          disallowEmptySelection
-          isDetached
-          selectedKeys={[String(day)]}
-          onSelectionChange={(keys) => {
-            const [key] = keys
-            if (key !== undefined) onDay(Number(key))
-          }}
-          className="grid w-full auto-cols-[minmax(56px,1fr)] grid-flow-col gap-2 lg:gap-2.5"
-        >
-          {dates.map((date, i) => (
-            <ToggleButton
-              key={i}
-              ref={(el) => { buttonRefs.current[i] = el }}
-              id={String(i)}
-              aria-label={date ? `${t('day', { n: i + 1 })} · ${format.dateTime(date, { month: 'long', day: 'numeric', weekday: 'short', timeZone: 'UTC' })}` : t('day', { n: i + 1 })}
-              className="group h-auto min-h-[60px] w-full flex-col gap-px rounded-trip-sm bg-surface-tile px-1 text-text-primary active:scale-100 data-[pressed=true]:scale-100 lg:min-h-[72px] lg:gap-0.5"
-            >
-              {date ? (
-                <span className="text-label font-normal text-text-secondary">
-                  {format.dateTime(date, { weekday: 'short', timeZone: 'UTC' })}
-                </span>
-              ) : null}
-              <span className="text-title leading-[1.1] font-bold tabular-nums lg:text-heading">
-                {date ? date.getUTCDate() : i + 1}
-              </span>
-            </ToggleButton>
-          ))}
-        </ToggleButtonGroup>
-        <motion.div
-          aria-hidden
-          data-testid="day-picker-indicator"
-          style={{ x, width, opacity: overlayOpacity }}
-          className="pointer-events-none absolute inset-y-0 left-0 overflow-hidden rounded-trip-sm border border-border-subtle bg-surface-card ring-2 ring-inset ring-accent-primary lg:border-0 lg:bg-accent-primary lg:ring-0"
-        >
-          <motion.div
-            style={{ x: inverseX, width: trackWidth }}
-            className="grid h-full auto-cols-[minmax(56px,1fr)] grid-flow-col gap-2 lg:gap-2.5"
+      <div className="w-fit min-w-full rounded-full bg-surface-muted p-1">
+        <div ref={trackRef} className="relative w-full">
+          <ToggleButtonGroup
+            aria-label={t('pickDay')}
+            selectionMode="single"
+            disallowEmptySelection
+            isDetached
+            selectedKeys={[String(day)]}
+            onSelectionChange={(keys) => {
+              const [key] = keys
+              if (key !== undefined) onDay(Number(key))
+            }}
+            className="grid w-full auto-cols-[minmax(56px,1fr)] grid-flow-col gap-1"
           >
             {dates.map((date, i) => (
-              <div
+              <ToggleButton
                 key={i}
-                className="flex min-h-[60px] flex-col items-center justify-center gap-px px-1 text-text-primary lg:min-h-[72px] lg:gap-0.5 lg:text-text-on-accent"
+                ref={(el) => { buttonRefs.current[i] = el }}
+                id={String(i)}
+                aria-label={date ? `${t('day', { n: i + 1 })} · ${format.dateTime(date, { month: 'long', day: 'numeric', weekday: 'short', timeZone: 'UTC' })}` : t('day', { n: i + 1 })}
+                className="group h-auto min-h-[52px] w-full flex-col gap-px rounded-full bg-transparent px-2 text-text-secondary transition-colors hover:text-text-primary active:scale-100 data-[pressed=true]:scale-100 lg:min-h-[58px] lg:gap-0.5"
               >
                 {date ? (
-                  <span className="text-label font-normal text-text-secondary lg:text-text-on-accent">
+                  <span className="text-caption font-medium">
                     {format.dateTime(date, { weekday: 'short', timeZone: 'UTC' })}
                   </span>
                 ) : null}
-                <span className="text-title leading-[1.1] font-bold tabular-nums lg:text-heading">
+                <span className="text-body leading-[1.1] font-bold tabular-nums lg:text-title">
                   {date ? date.getUTCDate() : i + 1}
                 </span>
-              </div>
+              </ToggleButton>
             ))}
+          </ToggleButtonGroup>
+          <motion.div
+            aria-hidden
+            data-testid="day-picker-indicator"
+            style={{ x, width, opacity: overlayOpacity }}
+            className="pointer-events-none absolute inset-y-0 left-0 overflow-hidden rounded-full border border-border-subtle bg-surface-card shadow-sm"
+          >
+            <motion.div
+              style={{ x: inverseX, width: trackWidth }}
+              className="grid h-full auto-cols-[minmax(56px,1fr)] grid-flow-col gap-1"
+            >
+              {dates.map((date, i) => (
+                <div
+                  key={i}
+                  className="flex min-h-[52px] flex-col items-center justify-center gap-px px-2 text-text-primary lg:min-h-[58px] lg:gap-0.5"
+                >
+                  {date ? (
+                    <span className="text-caption font-medium text-accent-brand">
+                      {format.dateTime(date, { weekday: 'short', timeZone: 'UTC' })}
+                    </span>
+                  ) : null}
+                  <span className="text-body leading-[1.1] font-bold tabular-nums lg:text-title">
+                    {date ? date.getUTCDate() : i + 1}
+                  </span>
+                </div>
+              ))}
+            </motion.div>
           </motion.div>
-        </motion.div>
+        </div>
       </div>
     </div>
   )
@@ -308,33 +310,34 @@ function DayPicker({ data, count, day, onDay }: { data: TripView; count: number;
 function StopRow({ stop, index, last, entrance }: { stop: Stop; index: number; last: boolean; entrance: MotionProps }) {
   const t = useTranslations('panels.plan')
   const mark = timeMark(stop.time, index)
-  const hue = stopHue(index)
   const small = mark.kind === 'text' && mark.text.length > 3
   return (
     <motion.li {...entrance} className="flex items-stretch gap-3 lg:gap-4">
       <div className="flex w-14 shrink-0 flex-col items-center lg:w-16">
-        <span className={`flex size-14 shrink-0 flex-col items-center justify-center rounded-full border-[3px] border-surface-card leading-[1.15] text-text-primary shadow-elev-pin lg:size-16 ${hue.tint}`}>
-          {mark.kind === 'clock' ? <span className={`text-label font-medium ${hue.tone}`}>{t(`period.${mark.period}`)}</span> : null}
-          <span className={`font-bold tabular-nums ${small ? 'line-clamp-2 px-1 text-center text-caption break-all' : 'text-body'}`}>
+        <span className="flex min-h-12 w-full shrink-0 flex-col items-center justify-center rounded-full border border-border-subtle bg-surface-muted px-1.5 py-1.5 text-caption leading-[1.15] font-semibold text-text-primary tabular-nums lg:min-h-14">
+          {mark.kind === 'clock' ? (
+            <span className="text-[10px] font-medium text-text-secondary">{t(`period.${mark.period}`)}</span>
+          ) : null}
+          <span className={`font-semibold tabular-nums ${small ? 'line-clamp-2 text-center text-caption break-all' : 'text-caption lg:text-label'}`}>
             {mark.kind === 'ordinal' ? mark.n : mark.text}
           </span>
         </span>
-        {last ? null : <span aria-hidden className="min-h-3.5 w-0.5 flex-1 bg-border-strong" />}
+        {last ? null : <span aria-hidden className="min-h-4 w-px flex-1 bg-border-strong" />}
       </div>
       <div className={`flex min-w-0 flex-1 flex-col gap-2 ${last ? '' : 'pb-3.5'}`}>
-        <div className="flex min-h-14 flex-col justify-center gap-[3px] rounded-trip-md border border-border-subtle bg-surface-card py-2.5 pr-2.5 pl-4 shadow-elev-card lg:min-h-16">
-          <span className="text-body leading-[1.3] font-bold lg:text-title">{stop.name}</span>
+        <div className="flex min-h-14 flex-col justify-center gap-1 rounded-[20px] border border-border-subtle bg-surface-card p-4 lg:min-h-16">
+          <span className="text-body leading-[1.3] font-semibold text-text-primary lg:text-title">{stop.name}</span>
           {stop.note ? <span className="text-label leading-normal text-text-secondary">{stop.note}</span> : null}
           {stop.hours ? (
-            <span className={`flex items-center gap-[5px] pt-0.5 text-label font-medium tabular-nums ${stop.hours.late ? 'text-accent-brand' : 'text-text-secondary'}`}>
-              <Clock size={16} aria-hidden className="shrink-0" />
+            <span className={`flex items-center gap-1.5 pt-0.5 text-caption font-medium tabular-nums ${stop.hours.late ? 'text-accent-danger' : 'text-text-secondary'}`}>
+              <Clock size={14} aria-hidden className="shrink-0" />
               {stop.hours.late ? `${stop.hours.text} · ${t('late')}` : stop.hours.text}
             </span>
           ) : null}
         </div>
         {stop.transit ? (
-          <span className="flex items-center gap-1.5 pl-4 text-label text-text-secondary">
-            <ArrowDown size={16} aria-hidden className="shrink-0" />
+          <span className="flex items-center gap-1.5 pl-4 text-caption text-text-secondary">
+            <ArrowDown size={14} aria-hidden className="shrink-0" />
             {stop.transit}
           </span>
         ) : null}

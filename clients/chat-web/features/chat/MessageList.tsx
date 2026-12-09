@@ -40,7 +40,7 @@ export function SkeletonBubbles({ count }: { count: number }) {
       {Array.from({ length: count }, (_, i) => (
         <Skeleton
           key={i}
-          className={`h-14 rounded-trip-sm! ${i % 2 === 0 ? 'w-3/5 self-start' : 'w-2/5 self-end'}`}
+          className={`h-14 rounded-[20px]! ${i % 2 === 0 ? 'w-3/5 self-start' : 'w-2/5 self-end'}`}
         />
       ))}
     </div>
@@ -206,7 +206,7 @@ export const MessageList = memo(function MessageList({
       style={{ overflowAnchor: 'none' }}
       className="@container min-h-0 flex-1 overflow-y-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
-      <div className="flex min-h-full flex-col gap-3 py-4">
+      <div className="flex min-h-full flex-col gap-4 py-4">
         <div ref={sentinel} aria-hidden className="h-px shrink-0" />
         {loadingMore ? <SkeletonBubbles count={1} /> : null}
         {loadMoreFailed && !loadingMore ? (

@@ -86,7 +86,7 @@ export function ResultCard({
         onPointerDown={(e: PointerEvent<HTMLDivElement>) => {
           if (e.pointerType === 'touch') setOpenSpanningCard(!open)
         }}
-        className="flex w-fit flex-wrap gap-1.5 rounded-trip-xs outline-none focus-visible:ring-2 focus-visible:ring-text-primary"
+        className="flex w-fit flex-wrap gap-1.5 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-text-primary"
       >
         {item.amenities.slice(0, FACE_AMENITIES).map((a) => {
           const Icon = amenityIcon(a.original)
@@ -108,7 +108,7 @@ export function ResultCard({
         offset={8}
         crossOffset={span.crossOffset}
         style={{ width: span.width }}
-        className="max-w-none break-normal rounded-trip-xs border border-border-subtle bg-accent-primary p-3 font-trip text-text-on-accent shadow-elev-card"
+        className="max-w-none break-normal rounded-xl border border-border-subtle bg-accent-primary p-3 font-trip text-text-on-accent shadow-elev-card"
       >
         <p className="mb-1 text-caption font-semibold">{t('amenities', { count: item.amenities.length })}</p>
         <ul className="grid gap-1">
@@ -134,9 +134,9 @@ export function ResultCard({
     return (
       <article
         ref={cardRef}
-        className={`relative grid grid-cols-[96px_minmax(0,1fr)] items-center gap-3 rounded-trip-md border bg-surface-card p-3 text-text-primary shadow-elev-card outline-none transition-colors ${selected ? 'border-accent-primary ring-2 ring-accent-primary' : 'border-border-subtle ring-2 ring-transparent hover:border-border-strong'}`}
+        className={`relative grid grid-cols-[96px_minmax(0,1fr)] items-center gap-3 rounded-[20px] border bg-surface-card p-3 text-text-primary outline-none transition-colors ${selected ? 'border-accent-primary ring-2 ring-accent-brand' : 'border-border-subtle ring-2 ring-transparent hover:border-border-strong hover:bg-surface-muted'}`}
       >
-        <Banner item={item} className="aspect-[4/3] rounded-[calc(var(--radius-trip-md)-12px)]" />
+        <Banner item={item} className="aspect-[4/3] rounded-lg" />
         <div className="min-w-0 text-sm">
           {title}
           {chips ? <div className="mt-2">{chips}</div> : null}
@@ -145,9 +145,9 @@ export function ResultCard({
     )
 
   return (
-    <article ref={cardRef} className="relative rounded-trip-md border border-border-subtle bg-surface-card p-3 text-text-primary shadow-elev-card outline-none">
+    <article ref={cardRef} className="relative rounded-[20px] border border-border-subtle bg-surface-card p-3 text-text-primary outline-none transition-colors hover:border-border-strong">
       <div className="relative">
-        <Banner item={item} className="aspect-video rounded-[calc(var(--radius-trip-md)-12px)]" />
+        <Banner item={item} className="aspect-video rounded-lg" />
         {item.rating !== null ? (
           hasPhoto ? (
             <GlassCard
@@ -155,12 +155,12 @@ export function ResultCard({
               tint={0.65}
               className="absolute top-2 left-2 z-10 isolate inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-caption font-semibold tabular-nums"
             >
-              <Star size={14} aria-hidden className="fill-current text-accent-brand" />
+              <Star size={14} aria-hidden className="fill-current" />
               {item.rating}
             </GlassCard>
           ) : (
             <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded-full border border-border-subtle bg-surface-card px-2.5 py-1 text-caption font-semibold text-text-primary tabular-nums shadow-elev-label">
-              <Star size={14} aria-hidden className="fill-current text-accent-brand" />
+              <Star size={14} aria-hidden className="fill-current text-text-primary" />
               {item.rating}
             </span>
           )

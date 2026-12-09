@@ -115,7 +115,7 @@ describe('行程页', () => {
   it('到达时已过关门时间的开放时间用强调色并注明；交通写在卡片下方', () => {
     renderWithProviders(<LiveTripPanels tab="plan" data={kyoto} conversationId="c-hours" />)
     const late = screen.getByText('开放 6:20–16:30 · 到达时已到关门时间')
-    expect(late).toHaveClass('text-accent-brand')
+    expect(late).toHaveClass('text-accent-danger')
     const onTime = screen.getByText('营业至 22:00')
     expect(onTime).toHaveClass('text-text-secondary')
     expect(screen.getByText('步行回京都站')).toBeInTheDocument()

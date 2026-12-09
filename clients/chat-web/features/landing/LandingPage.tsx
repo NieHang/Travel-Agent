@@ -1,6 +1,5 @@
 'use client'
 
-import Image from 'next/image'
 import Link from 'next/link'
 import { motion } from 'motion/react'
 import { useLocale, useTranslations } from 'next-intl'
@@ -8,6 +7,7 @@ import { GlassButton } from '@/components/liquid-glass/glass-button'
 import { LocaleSwitch } from '@/components/ui/LocaleSwitch'
 import { Logo } from '@/components/ui/Logo'
 import { Skeleton } from '@/components/ui/Skeleton'
+import { StageGrid } from '@/components/ui/StageGrid'
 import { ThemeSwitch } from '@/components/ui/ThemeSwitch'
 import { useAuth } from '@/features/auth/auth-store'
 import { enter } from '@/lib/motion'
@@ -22,28 +22,10 @@ export function LandingPage() {
   const reduced = Boolean(useReducedMotion())
 
   return (
-    <div className="relative flex min-h-dvh flex-col overflow-hidden bg-surface-canvas text-text-primary">
-      {/* Real photography backdrop + adaptive light/dark luminance veil so clear glass refracts real imagery while hero copy stays >= 4.5:1 WCAG AA */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 select-none">
-        <Image
-          src="/places/kyoto.webp"
-          alt=""
-          fill
-          priority
-          sizes="100vw"
-          className="object-cover object-center"
-        />
-        <div className="absolute inset-0 bg-linear-to-b from-surface-canvas/80 via-surface-canvas/72 to-surface-canvas/88 dark:from-surface-canvas/74 dark:via-surface-canvas/66 dark:to-surface-canvas/88" />
-        <div
-          className="absolute inset-0"
-          style={{
-            background:
-              'radial-gradient(62% 52% at 50% 46%, color-mix(in srgb, var(--surface-canvas) 68%, transparent) 0%, transparent 100%)',
-          }}
-        />
-      </div>
+    <div className="relative isolate flex min-h-dvh flex-col overflow-hidden bg-surface-canvas text-text-primary">
+      <StageGrid cols={21} rows={13} />
 
-      <header className="relative z-10 flex items-center justify-between gap-2 p-4 sm:px-8 sm:py-6">
+      <header className="relative z-10 mx-auto flex w-full max-w-6xl items-center justify-between px-5 py-4 sm:px-8">
         <Link href="/" className="inline-flex h-10 items-center rounded-full">
           <Logo />
         </Link>
@@ -52,7 +34,7 @@ export function LandingPage() {
           <ThemeSwitch size="md" />
           {auth.status === 'loading' ? (
             <div data-testid="auth-entry-skeleton">
-              <Skeleton className="h-10 w-24" />
+              <Skeleton className="h-10 w-24 rounded-full" />
             </div>
           ) : (
             <GlassButton
@@ -69,27 +51,27 @@ export function LandingPage() {
         </div>
       </header>
 
-      <main className="relative z-10 m-auto flex w-full max-w-2xl flex-col items-center gap-6 px-4 py-12 text-center sm:py-16 lg:max-w-[54%] xl:max-w-2xl">
+      <main className="relative z-10 m-auto flex w-full max-w-2xl flex-col items-center gap-6 px-5 py-14 text-center sm:px-8 sm:py-20">
         <motion.p
           {...enter(0, reduced)}
-          className="inline-flex items-center gap-2 rounded-full border border-border-subtle bg-surface-card/75 px-4 py-1.5 text-label font-semibold text-text-primary shadow-elev-label backdrop-blur-md"
+          className="inline-flex items-center gap-2 rounded-full border border-border-subtle bg-surface-muted/80 px-3.5 py-1 text-caption font-medium text-text-secondary"
         >
-          <span aria-hidden="true" className="size-2 rounded-full bg-accent-brand" />
+          <span aria-hidden="true" className="size-1.5 rounded-full bg-accent-brand" />
           {t('badge')}
         </motion.p>
         <motion.h1
           {...enter(1, reduced)}
-          className="text-hero font-bold text-text-primary sm:text-[56px] sm:leading-[1.05]"
+          className="text-[42px] leading-[1.04] font-semibold tracking-[-0.04em] text-text-primary sm:text-[64px]"
         >
           {t('title')}
         </motion.h1>
         <motion.p
           {...enter(2, reduced)}
-          className="max-w-xl text-body text-text-secondary sm:text-title sm:font-normal"
+          className="max-w-lg text-body text-text-secondary sm:text-[17px]"
         >
           {t('subtitle')}
         </motion.p>
-        <motion.div {...enter(3, reduced)} className="w-full">
+        <motion.div {...enter(3, reduced)} className="mt-2 w-full">
           <PromptForm />
         </motion.div>
       </main>

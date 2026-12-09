@@ -46,7 +46,7 @@ export function PromptForm() {
 
   return (
     <div className="flex w-full flex-col gap-4">
-      <GlassCard className="w-full rounded-[32px] p-2">
+      <GlassCard className="w-full rounded-[28px] border border-border-subtle p-1.5">
         <form
           onSubmit={(event) => {
             event.preventDefault()
@@ -69,7 +69,7 @@ export function PromptForm() {
                 void submit()
               }
             }}
-            className="h-12 min-w-0 flex-1 rounded-[24px] bg-transparent px-4 text-base text-text-primary placeholder:text-text-secondary focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-text-primary"
+            className="h-12 min-w-0 flex-1 rounded-[22px] bg-transparent px-4 text-base text-text-primary placeholder:text-text-secondary focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-text-primary"
           />
           <GlassButton
             type={busy ? 'button' : 'submit'}

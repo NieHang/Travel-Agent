@@ -44,7 +44,11 @@ export function ReplyTrace({
 
   if (!folded && status === 'running') {
     return (
-      <ol role="status" aria-live="polite" className="flex flex-col gap-1">
+      <ol
+        role="status"
+        aria-live="polite"
+        className="flex flex-col gap-1.5 rounded-xl border border-border-subtle bg-surface-muted/60 px-3 py-2.5"
+      >
         <AnimatePresence initial={false}>
           {steps.map((step, i) => (
             <StepRow key={step.phase + step.at} step={step} next={steps[i + 1]} endedAt={trace?.endedAt} active={i === steps.length - 1} animateIn reduced={reduced} />
@@ -61,7 +65,7 @@ export function ReplyTrace({
       {detail ? (
         <Disclosure isExpanded={expanded} onExpandedChange={onExpandedChange} className="min-w-0 flex-1">
           <Disclosure.Heading>
-            <Disclosure.Trigger className="flex items-center gap-1 text-label text-text-secondary hover:text-text-primary">
+            <Disclosure.Trigger className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-surface-muted/60 px-3 py-1 text-label text-text-secondary transition-colors hover:border-border-strong hover:text-text-primary">
               <Summary text={summary} status={status} />
               <Disclosure.Indicator className="ms-0" />
             </Disclosure.Trigger>
@@ -76,22 +80,24 @@ export function ReplyTrace({
             }
           >
             <Disclosure.Body className="px-0 pt-2 pb-0">
-              <ol className="flex flex-col gap-1">
-                {steps.map((step, i) => (
-                  <StepRow key={step.phase + step.at} step={step} next={steps[i + 1]} endedAt={trace?.endedAt} active={false} interrupted={i === steps.length - 1 && status !== 'complete' && status !== 'running'} animateIn={false} reduced={reduced} />
-                ))}
-              </ol>
-              {trace?.verification ? <Verification data={trace.verification} /> : null}
+              <div className="rounded-xl border border-border-subtle bg-surface-muted/60 px-3 py-2.5">
+                <ol className="flex flex-col gap-1.5">
+                  {steps.map((step, i) => (
+                    <StepRow key={step.phase + step.at} step={step} next={steps[i + 1]} endedAt={trace?.endedAt} active={false} interrupted={i === steps.length - 1 && status !== 'complete' && status !== 'running'} animateIn={false} reduced={reduced} />
+                  ))}
+                </ol>
+                {trace?.verification ? <Verification data={trace.verification} /> : null}
+              </div>
             </Disclosure.Body>
           </Disclosure.Content>
         </Disclosure>
       ) : (
-        <span className="min-w-0 flex-1 text-label text-text-secondary">
+        <span className="inline-flex w-fit items-center rounded-full border border-border-subtle bg-surface-muted/60 px-3 py-1 text-label text-text-secondary">
           <Summary text={summary} status={status} />
         </span>
       )}
       {onResume ? (
-        <Button size="sm" variant="ghost" onPress={onResume} className="shrink-0 text-text-primary">
+        <Button size="sm" variant="ghost" onPress={onResume} className="shrink-0 rounded-full text-label font-medium text-text-primary hover:bg-surface-muted">
           {status === 'error' ? t('retry') : t('resume')}
         </Button>
       ) : null}
@@ -141,7 +147,7 @@ function StepRow({ step, next, endedAt, active, interrupted = false, animateIn, 
       <span className="grid size-4 shrink-0 place-items-center" aria-hidden>
         <IconSwap swapKey={mark}>
           {mark === 'spin' ? (
-            <span className="block size-3.5 animate-spin rounded-full border-2 border-border-subtle border-t-text-primary motion-reduce:animate-none" />
+            <span className="block size-3.5 animate-spin rounded-full border-2 border-border-strong border-t-text-primary motion-reduce:animate-none" />
           ) : mark === 'stop' ? (
             <span className="block size-2.5 rounded-xs bg-text-secondary" />
           ) : (

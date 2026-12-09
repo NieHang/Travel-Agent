@@ -27,8 +27,8 @@ export const TopBar = memo(function TopBar({
 }) {
   const t = useTranslations('chat')
   return (
-    <header className="relative flex min-h-16 items-center justify-between gap-4 px-4 py-3 lg:px-8 lg:py-4">
-      <div className="flex items-center gap-3">
+    <header className="relative z-20 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-border-subtle bg-surface-canvas/85 px-4 backdrop-blur-md lg:px-6">
+      <div className="flex items-center gap-2">
         <PillButton
           ref={drawerButtonRef}
           variant="clear"

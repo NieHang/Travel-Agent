@@ -10,13 +10,13 @@ import { useId } from 'react'
 import { IconSwap } from '@/components/ui/IconSwap'
 import { useChecklistDone } from './checklist-done'
 
-/** How each kind of item looks; its tag text is `panels.plan.todoKind.<kind>`. */
-const KINDS: Record<Todo['kind'], { icon: LucideIcon; tint: string; tone: string }> = {
-  reserve: { icon: Ticket, tint: 'bg-hue-tint-rose', tone: 'text-hue-tone-rose' },
-  tickets: { icon: ImageIcon, tint: 'bg-hue-tint-violet', tone: 'text-hue-tone-violet' },
-  on_arrival: { icon: CreditCard, tint: 'bg-hue-tint-sky', tone: 'text-hue-tone-sky' },
-  reminder: { icon: Clock, tint: 'bg-hue-tint-apricot', tone: 'text-hue-tone-apricot' },
-  optional: { icon: MapPin, tint: 'bg-hue-tint-olive', tone: 'text-hue-tone-olive' },
+/** Icon per checklist item kind; its tag text is `panels.plan.todoKind.<kind>`. */
+const KIND_ICONS: Record<Todo['kind'], LucideIcon> = {
+  reserve: Ticket,
+  tickets: ImageIcon,
+  on_arrival: CreditCard,
+  reminder: Clock,
+  optional: MapPin,
 }
 
 export function Checklist({ todos, conversationId }: { todos: Todo[]; conversationId: string }) {
@@ -43,26 +43,30 @@ export function Checklist({ todos, conversationId }: { todos: Todo[]; conversati
 
 function TodoRow({ todo, done, onToggle }: { todo: Todo; done: boolean; onToggle: () => void }) {
   const t = useTranslations('panels.plan')
-  const { icon: Icon, tint, tone } = KINDS[todo.kind]
+  const Icon = KIND_ICONS[todo.kind]
   const tag = t(`todoKind.${todo.kind}`)
+  const actionNeeded = !done && (todo.kind === 'reserve' || todo.kind === 'tickets')
   return (
     <ToggleButton
       isSelected={done}
       onChange={onToggle}
-      className={`h-auto min-h-[68px] w-full justify-start gap-3 rounded-trip-md border border-border-subtle py-2.5 pr-3.5 pl-3 text-left whitespace-normal text-text-primary ${tint}`}
+      className="h-auto min-h-[64px] w-full justify-start gap-3 rounded-[16px] border border-border-subtle bg-surface-card px-3.5 py-3 text-left whitespace-normal text-text-primary transition-colors duration-150 hover:bg-surface-muted/60"
     >
-      <span className="grid size-11 shrink-0 place-items-center rounded-full bg-surface-card shadow-elev-pin">
-        <Icon aria-hidden className={`m-0 size-5 ${tone}`} />
+      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-surface-muted text-text-primary">
+        <Icon aria-hidden className="m-0 size-[18px]" />
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className={`text-body font-bold ${done ? 'text-text-secondary line-through' : ''}`}>{todo.title}</span>
-        <span className="text-label font-normal text-text-secondary">{todo.note ? `${tag} · ${todo.note}` : tag}</span>
+        <span className={`text-body font-semibold ${done ? 'text-text-secondary line-through' : 'text-text-primary'}`}>{todo.title}</span>
+        <span className="text-caption font-normal text-text-secondary">
+          <span className={actionNeeded ? 'font-medium text-accent-brand' : 'font-medium text-text-secondary'}>{tag}</span>
+          {todo.note ? ` · ${todo.note}` : null}
+        </span>
       </span>
       <span
         aria-hidden
-        className={`grid size-[26px] shrink-0 place-items-center rounded-full border-2 transition-colors duration-150 ${done ? 'border-accent-primary bg-accent-primary text-text-on-accent' : 'border-border-strong bg-surface-card'}`}
+        className={`grid size-6 shrink-0 place-items-center rounded-full border-2 transition-colors duration-150 ${done ? 'border-accent-primary bg-accent-primary text-text-on-accent' : 'border-border-strong bg-surface-card'}`}
       >
-        <IconSwap swapKey={done ? 'done' : 'todo'}>{done ? <Check className="m-0 size-4" /> : null}</IconSwap>
+        <IconSwap swapKey={done ? 'done' : 'todo'}>{done ? <Check className="m-0 size-3.5" /> : null}</IconSwap>
       </span>
     </ToggleButton>
   )
@@ -81,16 +85,16 @@ export function ChecklistReminder({ todos, conversationId, onOpen }: {
     <button
       type="button"
       onClick={onOpen}
-      className="flex min-h-[60px] cursor-pointer items-center gap-3 rounded-trip-sm border border-border-subtle bg-surface-card px-3.5 py-2.5 text-left text-text-primary shadow-elev-card"
+      className="flex min-h-[60px] cursor-pointer items-center gap-3 rounded-[16px] border border-border-subtle bg-surface-card px-3.5 py-2.5 text-left text-text-primary transition-colors duration-150 hover:bg-surface-muted/60"
     >
-      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-surface-tile text-accent-brand">
-        <SquareCheckBig size={20} aria-hidden />
+      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-surface-muted text-text-primary">
+        <SquareCheckBig size={18} aria-hidden />
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-px">
-        <span className="text-body font-bold">{t('checklist')}</span>
+        <span className="text-body font-semibold">{t('checklist')}</span>
         <span className="text-label text-text-secondary tabular-nums">{left ? t('left', { left }) : t('allDone')}</span>
       </span>
-      <ChevronRight size={20} aria-hidden className="shrink-0" />
+      <ChevronRight size={18} aria-hidden className="shrink-0 text-text-secondary" />
     </button>
   )
 }

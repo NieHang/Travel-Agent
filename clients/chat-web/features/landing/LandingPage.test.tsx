@@ -81,6 +81,7 @@ it('存储不可用仍跳转，装饰卡片对读屏隐藏', async () => {
   const cards = screen.getByTestId('floating-cards')
   expect(cards).toHaveAttribute('aria-hidden', 'true')
   expect(cards.querySelectorAll('[inert]')).toHaveLength(4)
+  expect(document.querySelectorAll('img')).toHaveLength(4)
 })
 it('顶栏主题切换在浅色与深色模式间切换', async () => {
   const { user } = renderWithProviders(<LandingPage />)

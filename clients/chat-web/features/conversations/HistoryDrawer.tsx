@@ -77,7 +77,7 @@ function DrawerContent({ onClose, activeId, isBlankNewChat }: Omit<Props, 'open'
         placeholder={t('search')}
         value={search}
         onValueChange={setSearch}
-        className="w-full border border-border-subtle bg-surface-card text-text-primary"
+        className="w-full border border-border-subtle bg-surface-muted/60 text-text-primary"
         inputClassName="[&::-webkit-search-cancel-button]:hidden"
       />
       <div
@@ -86,7 +86,7 @@ function DrawerContent({ onClose, activeId, isBlankNewChat }: Omit<Props, 'open'
         style={{ touchAction: 'pan-y' }}
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
       >
-        <ul aria-label={t('search')} className="flex flex-col gap-2">
+        <ul aria-label={t('search')} className="flex flex-col gap-1.5">
           <AnimatePresence initial={false}>
             {items.map((conversation, index) => <ConversationItem key={conversation.id} conversation={conversation}
               active={conversation.id === activeId} rowRef={(element) => { rows.current[index] = element }}
@@ -96,7 +96,7 @@ function DrawerContent({ onClose, activeId, isBlankNewChat }: Omit<Props, 'open'
           </AnimatePresence>
         </ul>
         {query.isPending || query.isFetchingNextPage ? <div aria-hidden className="flex flex-col gap-2">
-          {[0, 1, 2].map((index) => <div key={index} data-testid="drawer-skeleton"><Skeleton className="h-14 rounded-trip-sm" /></div>)}
+          {[0, 1, 2].map((index) => <div key={index} data-testid="drawer-skeleton"><Skeleton className="h-14 rounded-2xl" /></div>)}
         </div> : null}
         {query.isError && !query.isFetching ? <div className="flex flex-col items-center gap-2 py-4">
           <p className="text-label text-text-secondary">{tc('loadFailed')}</p><PillButton variant="primary" size="sm" onClick={() => {
@@ -153,7 +153,7 @@ function DrawerLayer({ onClose, ...props }: Omit<Props, 'open' | 'returnFocusRef
         >
           <Drawer.Dialog
             aria-label={t('history')}
-            className="h-full w-full max-w-none translate-none gap-4 rounded-none border-r border-border-subtle bg-surface-panel p-4 text-text-primary shadow-elev-panel outline-none transition-none"
+            className="h-full w-full max-w-none translate-none gap-4 rounded-none border-r border-border-subtle bg-surface-panel p-4 text-text-primary outline-none transition-none"
           >
             <div
               ref={(element) => {

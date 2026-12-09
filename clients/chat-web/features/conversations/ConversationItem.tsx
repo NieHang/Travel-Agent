@@ -54,7 +54,7 @@ export function ConversationItem({ conversation, active, onOpen, onDelete, rowRe
       layout={!reduced}
       exit={{ opacity: 0, height: 0 }}
       transition={springs.smooth}
-      className="group flex min-w-0 items-center gap-2 rounded-trip-sm"
+      className="group flex min-w-0 items-center gap-2 rounded-2xl"
     >
       {editing ? (
         <input
@@ -89,12 +89,12 @@ export function ConversationItem({ conversation, active, onOpen, onDelete, rowRe
               onMove(event.key === 'ArrowDown' ? 1 : -1)
             }
           }}
-          className={`flex min-h-14 min-w-0 flex-1 cursor-pointer flex-col items-start rounded-trip-sm px-3 py-2 text-left transition-colors ${active ? 'bg-surface-muted' : 'hover:bg-surface-muted/60'}`}
+          className={`flex min-h-14 min-w-0 flex-1 cursor-pointer flex-col items-start justify-center rounded-2xl px-3.5 py-2 text-left transition-colors ${active ? 'bg-surface-muted text-text-primary' : 'hover:bg-surface-muted/60'}`}
         >
-          <span className="w-full truncate font-semibold text-text-primary">
+          <span className={`w-full truncate text-body text-text-primary ${active ? 'font-semibold' : 'font-medium'}`}>
             {conversation.title || t('newChat')}
           </span>
-          <span className="text-label text-text-secondary tabular-nums">
+          <span className="text-caption text-text-secondary tabular-nums">
             {formatter.relativeTime(new Date(conversation.updatedAt), now)}
           </span>
         </button>

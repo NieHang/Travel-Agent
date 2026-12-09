@@ -14,32 +14,32 @@ token 定义在 [app/globals.css](app/globals.css)，主题切换逻辑在 [lib/
 
 ## 2. 浅/深色主题与色彩 token
 
-主题状态存在 `hilda_theme` cookie（`light` | `dark` | `system`），由 `app/layout.tsx` 的服务端解析与首屏阻塞脚本同步写入 `<html>` 的 `class`、`data-theme` 与 `color-scheme`，确保 Tailwind v4（`@custom-variant dark`）、HeroUI v3 与 Liquid Glass `engine.ts` 三者同时切换且无闪烁。
+主题状态存在 `hilda_theme` cookie（`light` | `dark` | `system`），由 `app/layout.tsx` 的服务端解析与首屏阻塞脚本同步写入 `<html>` 的 `class`、`data-theme` 与 `color-scheme`，确保 Tailwind v4（`@custom-variant dark`）、HeroUI v3 与 Liquid Glass `engine.ts` 三者同时切换且无闪烁。点击 `ThemeSwitch` 时懒加载 `glass-sweep.ts`（`sweepPage` + `sweepFrom`），以官网同款光波扫屏特效完成切换，在“减少动态效果”下自动降级为直接切换。
 
 ### 2.1 语义底色、文字与边框
 
 | 用途 | Tailwind token | 浅色值 | 深色值 |
 |---|---|---|---|
-| 页面外层底色 | `surface-canvas` | `#f4f2ee` | `#0a0b0e` |
-| 行程面板、抽屉、底部弹层 | `surface-panel` | `#faf8f5` | `#12141a` |
-| 卡片与助手消息底色 | `surface-card` | `#ffffff` | `#181b22` |
-| 次级填充、用户气泡、骨架屏 | `surface-muted` | `#ece7e1` | `#222631` |
-| 图片占位、日期轨底 | `surface-tile` | `#f5e9e5` | `#241d20` |
-| 弹窗遮罩 | `surface-scrim` | `rgb(18 14 12 / 0.48)` | `rgb(0 0 0 / 0.68)` |
-| 细描边 | `border-subtle` | `rgb(24 24 27 / 0.08)` | `rgb(255 255 255 / 0.10)` |
-| 强调描边、虚线边框 | `border-strong` | `rgb(24 24 27 / 0.16)` | `rgb(255 255 255 / 0.18)` |
-| 主文字、主图标 | `text-primary` | `#18181b` | `#f4f4f6` |
-| 次要文字（日期、元信息） | `text-secondary` | `#5e5a5c` | `#a1a3ad` |
-| 主按钮反色文字 | `text-on-accent` | `#ffffff` | `#0f1115` |
-| 品牌点与当前标记 | `accent-brand` | `#d94e28` | `#ff6e47` |
-| 主操作填充 | `accent-primary` | `#18181b` | `#f4f4f6` |
-| 完成、在线状态 | `accent-success` | `#2f8f36` | `#4ade80` |
-| 危险、错误状态 | `accent-danger` | `#d9383e` | `#ff5c62` |
+| 页面外层底色 | `surface-canvas` | `#ffffff` | `#0b0b0c` |
+| 行程面板、抽屉、底部弹层 | `surface-panel` | `#ffffff` | `#0f0f11` |
+| 卡片底色 | `surface-card` | `#ffffff` | `#141417` |
+| 次级填充、用户气泡、骨架屏 | `surface-muted` | `#f4f4f6` | `#1c1c20` |
+| 图片占位、轨道底 | `surface-tile` | `#f4f4f6` | `#161619` |
+| 弹窗遮罩 | `surface-scrim` | `rgb(0 0 0 / 0.36)` | `rgb(0 0 0 / 0.65)` |
+| 细描边 | `border-subtle` | `rgb(0 0 0 / 0.08)` | `rgb(255 255 255 / 0.09)` |
+| 强调描边、输入框与虚线框 | `border-strong` | `rgb(0 0 0 / 0.14)` | `rgb(255 255 255 / 0.16)` |
+| 主文字、主图标 | `text-primary` | `#0b0b0c` | `#f5f5f7` |
+| 次要文字（日期、元信息） | `text-secondary` | `#66666e` | `#8e8e93` |
+| 主按钮反色文字 | `text-on-accent` | `#ffffff` | `#0b0b0c` |
+| 品牌点与单一强调色 | `accent-brand` | `#007aff` | `#0a84ff` |
+| 主操作填充 | `accent-primary` | `#0b0b0c` | `#f5f5f7` |
+| 完成、在线状态 | `accent-success` | `#007044` | `#30d158` |
+| 危险、错误状态 | `accent-danger` | `#d92d20` | `#ff453a` |
 
-### 2.2 分类色对与地图色
+### 2.2 极简降噪与地图色
 
-- 清单与行程分类成对使用 `hue-tint-*` 背景与 `hue-tone-*` 前景（`rose`、`violet`、`sky`、`apricot`、`olive`），已在 `:root` 与 `.dark` 下分别校准对比度。
-- `DayMap` 使用 `theme-map-{ground,park,block,water,rail,road,maple}` 双主题变量。
+- 主页、登录页与空对话页使用纯白/黑曜石底面叠加 `<StageGrid />` 细网格作为玻璃折射底景，禁止全屏大图加雾面遮罩。
+- 行程面板、清单与 `DayMap` 以中性黑白灰为主，仅用 `accent-brand` 作极克制的当前项与重点提示，避免多色高饱和色块干扰玻璃质感。
 - 禁止在业务组件中写死 `bg-white`、`text-white`（照片遮罩上白字除外）或十六进制色值。
 
 ## 3. 字体与字阶

@@ -45,14 +45,14 @@ export function UserMenu() {
       <GlassPopoverContent over="edge" side="bottom" align="end" className="w-72">
         <div className="flex items-start justify-between gap-2 px-1">
           <div className="min-w-0">
-            <p className="truncate text-base font-bold text-text-primary">{user?.nickname}</p>
+            <p className="truncate text-body font-semibold text-text-primary">{user?.nickname}</p>
             <p className="truncate text-label text-text-secondary">{user?.email}</p>
           </div>
           <GlassPopoverClose aria-label={tc('close')} className="!h-8 !w-8 !px-0">
             <X size={16} aria-hidden />
           </GlassPopoverClose>
         </div>
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-2 border-t border-border-subtle pt-2.5">
           <LocaleSwitch />
           <ThemeSwitch variant="segmented" />
         </div>

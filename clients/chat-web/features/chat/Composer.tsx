@@ -61,8 +61,8 @@ export function Composer({
           {t('rateLimited', { n: rateLimitSeconds })}
         </p>
       ) : null}
-      {/* 28px = 40px button radius (20px) + 8px padding around it, keeping corners concentric. */}
-      <div className="relative flex items-end gap-2 rounded-[28px] border border-border-subtle bg-surface-card p-2 pl-5 shadow-elev-card has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-text-primary">
+      {/* 26px outer radius with 40px button (20px radius) and 6-8px inset keeps corners concentric. */}
+      <div className="relative flex items-end gap-2 rounded-[26px] border border-border-strong bg-surface-card/90 py-2 pr-2 pl-4 shadow-elev-card backdrop-blur-xl has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-text-primary">
         <textarea
           ref={inner}
           rows={1}

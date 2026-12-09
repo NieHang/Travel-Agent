@@ -3,7 +3,7 @@
 import { useTranslations } from 'next-intl'
 
 export function LogoDot({
-  className = 'size-5 bg-accent-brand',
+  className = 'size-2.5 bg-accent-brand',
 }: {
   className?: string
 }) {
@@ -14,12 +14,12 @@ export function LogoDot({
 
 const LOOK = {
   ink: {
-    text: 'gap-2 text-xl font-bold tracking-tight text-text-primary',
-    dot: 'size-5 bg-accent-brand',
+    text: 'gap-2 text-lg font-semibold tracking-[-0.03em] text-text-primary',
+    dot: 'size-2.5 bg-accent-brand',
   },
   trip: {
-    text: 'gap-2.5 text-2xl font-bold tracking-[-0.02em] text-text-primary',
-    dot: 'size-[22px] bg-accent-brand',
+    text: 'gap-2 text-lg font-semibold tracking-[-0.03em] text-text-primary',
+    dot: 'size-2.5 bg-accent-brand',
   },
 }
 
