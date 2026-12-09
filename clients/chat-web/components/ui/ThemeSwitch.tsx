@@ -66,6 +66,8 @@ export function ThemeSwitch({
   return (
     <GlassButton
       size={size}
+      material="clear"
+      tint={0.85}
       aria-label={label}
       onPointerEnter={preloadThemeSweep}
       onClick={(event) => setTheme(nextTheme, event.currentTarget)}

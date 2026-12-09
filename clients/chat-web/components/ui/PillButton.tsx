@@ -18,17 +18,22 @@ type Variant =
   | 'trip-outline'
 type Size = 'sm' | 'md' | 'lg'
 
-const STYLE: Record<Variant, { material: GlassMaterial; className: string }> = {
+const STYLE: Record<
+  Variant,
+  { material: GlassMaterial; tint?: number; className: string }
+> = {
   primary: {
     material: 'tinted',
     className: 'bg-accent-primary text-text-on-accent',
   },
   secondary: {
-    material: 'tinted',
-    className: 'bg-surface-muted text-text-primary',
+    material: 'clear',
+    tint: 0.85,
+    className: '',
   },
   clear: {
     material: 'clear',
+    tint: 0.85,
     className: '',
   },
   danger: {
@@ -48,19 +53,23 @@ const STYLE: Record<Variant, { material: GlassMaterial; className: string }> = {
     className: 'bg-accent-primary text-text-on-accent',
   },
   'trip-soft': {
-    material: 'tinted',
-    className: 'bg-surface-muted text-text-primary',
+    material: 'clear',
+    tint: 0.85,
+    className: '',
   },
   'trip-white': {
     material: 'clear',
+    tint: 0.85,
     className: '',
   },
   'trip-quiet': {
     material: 'clear',
+    tint: 0.85,
     className: '',
   },
   'trip-outline': {
     material: 'clear',
+    tint: 0.85,
     className: '',
   },
 }
@@ -102,11 +111,12 @@ export function PillButton({
   ...aria
 }: PillButtonProps) {
   const inert = disabled || loading
-  const { material, className } = STYLE[variant]
+  const { material, tint, className } = STYLE[variant]
   return (
     <GlassButton
       ref={ref}
       material={material}
+      tint={tint}
       size={size}
       type={loading ? 'button' : type}
       disabled={disabled}
@@ -143,9 +153,15 @@ export function PillLink({
   size?: Size
   children: ReactNode
 }) {
-  const { material, className } = STYLE[variant]
+  const { material, tint, className } = STYLE[variant]
   return (
-    <GlassButton asChild material={material} size={size} className={className}>
+    <GlassButton
+      asChild
+      material={material}
+      tint={tint}
+      size={size}
+      className={className}
+    >
       <a href={href} target="_blank" rel="noreferrer noopener">
         {children}
       </a>

@@ -102,7 +102,7 @@ export function ConversationItem({ conversation, active, onOpen, onDelete, rowRe
       <GlassDropdownMenu>
         <GlassDropdownMenuTrigger
           aria-label={t('more')}
-          className="w-10 !px-0 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 aria-expanded:opacity-100 [@media(hover:none)]:opacity-100"
+          className="w-10 !px-0 border border-border-subtle bg-surface-card text-text-primary opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 aria-expanded:opacity-100 [@media(hover:none)]:opacity-100"
         >
           <MoreHorizontal size={18} aria-hidden />
         </GlassDropdownMenuTrigger>

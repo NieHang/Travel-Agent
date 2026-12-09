@@ -84,9 +84,9 @@ function DrawerContent({ onClose, activeId, isBlankNewChat }: Omit<Props, 'open'
         ref={root}
         data-slot="drawer-body"
         style={{ touchAction: 'pan-y' }}
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+        className="-mx-4 min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-2"
       >
-        <ul aria-label={t('search')} className="flex flex-col gap-1.5">
+        <ul aria-label={t('search')} className="flex flex-col gap-1.5 pr-1 pb-4">
           <AnimatePresence initial={false}>
             {items.map((conversation, index) => <ConversationItem key={conversation.id} conversation={conversation}
               active={conversation.id === activeId} rowRef={(element) => { rows.current[index] = element }}

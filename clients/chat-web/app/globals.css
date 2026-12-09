@@ -5,6 +5,7 @@
   --surface-canvas: #ffffff;
   --surface-panel: #ffffff;
   --surface-card: #ffffff;
+  --surface-elevated: #ffffff;
   --surface-muted: #f4f4f6;
   --surface-tile: #f4f4f6;
   --surface-scrim: rgb(0 0 0 / 0.36);
@@ -55,6 +56,7 @@
   --surface-canvas: #0b0b0c;
   --surface-panel: #0f0f11;
   --surface-card: #141417;
+  --surface-elevated: #323238;
   --surface-muted: #1c1c20;
   --surface-tile: #161619;
   --surface-scrim: rgb(0 0 0 / 0.65);
@@ -129,6 +131,7 @@
   --color-surface-canvas: var(--surface-canvas);
   --color-surface-panel: var(--surface-panel);
   --color-surface-card: var(--surface-card);
+  --color-surface-elevated: var(--surface-elevated);
   --color-surface-muted: var(--surface-muted);
   --color-surface-tile: var(--surface-tile);
   --color-surface-scrim: var(--surface-scrim);

@@ -104,6 +104,7 @@ export function PromptForm() {
               key={i}
               size="sm"
               material="clear"
+              tint={0.85}
               onClick={() => {
                 setValue(text)
                 input.current?.focus()

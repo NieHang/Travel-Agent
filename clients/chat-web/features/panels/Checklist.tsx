@@ -3,11 +3,11 @@
 import type { Todo } from '@autix/contracts'
 import { ToggleButton } from '@heroui/react'
 import {
-  Check, ChevronRight, Clock, CreditCard, ImageIcon, MapPin, SquareCheckBig, Ticket, type LucideIcon,
+  ChevronRight, Clock, CreditCard, ImageIcon, MapPin, SquareCheckBig, Ticket, type LucideIcon,
 } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { useId } from 'react'
-import { IconSwap } from '@/components/ui/IconSwap'
+import { useId, useRef } from 'react'
+import { useGlassCap } from '@/components/liquid-glass/controls/Checkbox'
 import { useChecklistDone } from './checklist-done'
 
 /** Icon per checklist item kind; its tag text is `panels.plan.todoKind.<kind>`. */
@@ -41,33 +41,76 @@ export function Checklist({ todos, conversationId }: { todos: Todo[]; conversati
   )
 }
 
+function GlassCheckVisual({ checked, pressedRef }: { checked: boolean; pressedRef: { current: boolean } }) {
+  const box = 22
+  const canvas = useGlassCap({
+    box,
+    radius: 50,
+    on: checked,
+    pressed: () => pressedRef.current,
+    swell: 1.18,
+    drawMark(ctx, progress, cx, cy, b) {
+      if (progress <= 0.02) return
+      const pts = [
+        [-0.27, 0.02],
+        [-0.08, 0.2],
+        [0.29, -0.2],
+      ].map(([px, py]) => [cx + px * b, cy + py * b])
+      const l1 = Math.hypot(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1])
+      const l2 = Math.hypot(pts[2][0] - pts[1][0], pts[2][1] - pts[1][1])
+      ctx.save()
+      ctx.strokeStyle = '#ffffff'
+      ctx.lineWidth = b * 0.13
+      ctx.lineCap = 'round'
+      ctx.lineJoin = 'round'
+      ctx.setLineDash([l1 + l2, l1 + l2])
+      ctx.lineDashOffset = (l1 + l2) * (1 - progress)
+      ctx.beginPath()
+      ctx.moveTo(pts[0][0], pts[0][1])
+      ctx.lineTo(pts[1][0], pts[1][1])
+      ctx.lineTo(pts[2][0], pts[2][1])
+      ctx.stroke()
+      ctx.restore()
+    },
+  })
+
+  return (
+    <span
+      aria-hidden
+      className="relative shrink-0 rounded-full"
+      style={{ width: box, height: box }}
+    >
+      {canvas}
+    </span>
+  )
+}
+
 function TodoRow({ todo, done, onToggle }: { todo: Todo; done: boolean; onToggle: () => void }) {
   const t = useTranslations('panels.plan')
   const Icon = KIND_ICONS[todo.kind]
   const tag = t(`todoKind.${todo.kind}`)
-  const actionNeeded = !done && (todo.kind === 'reserve' || todo.kind === 'tickets')
+  const pressedRef = useRef(false)
   return (
     <ToggleButton
       isSelected={done}
       onChange={onToggle}
-      className="h-auto min-h-[64px] w-full justify-start gap-3 rounded-[16px] border border-border-subtle bg-surface-card px-3.5 py-3 text-left whitespace-normal text-text-primary transition-colors duration-150 hover:bg-surface-muted/60"
+      onPointerDown={() => { pressedRef.current = true }}
+      onPointerUp={() => { pressedRef.current = false }}
+      onPointerLeave={() => { pressedRef.current = false }}
+      onPointerCancel={() => { pressedRef.current = false }}
+      className="h-auto min-h-[64px] w-full justify-start gap-3 overflow-visible rounded-[16px] border border-border-subtle bg-surface-muted/65 px-3.5 py-3 text-left whitespace-normal text-text-primary transition-colors duration-150 hover:bg-surface-muted"
     >
-      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-surface-muted text-text-primary">
+      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-surface-card text-accent-brand shadow-[0_1px_2px_rgb(0_0_0/0.04)]">
         <Icon aria-hidden className="m-0 size-[18px]" />
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className={`text-body font-semibold ${done ? 'text-text-secondary line-through' : 'text-text-primary'}`}>{todo.title}</span>
         <span className="text-caption font-normal text-text-secondary">
-          <span className={actionNeeded ? 'font-medium text-accent-brand' : 'font-medium text-text-secondary'}>{tag}</span>
+          <span className="font-medium text-text-secondary">{tag}</span>
           {todo.note ? ` · ${todo.note}` : null}
         </span>
       </span>
-      <span
-        aria-hidden
-        className={`grid size-6 shrink-0 place-items-center rounded-full border-2 transition-colors duration-150 ${done ? 'border-accent-primary bg-accent-primary text-text-on-accent' : 'border-border-strong bg-surface-card'}`}
-      >
-        <IconSwap swapKey={done ? 'done' : 'todo'}>{done ? <Check className="m-0 size-3.5" /> : null}</IconSwap>
-      </span>
+      <GlassCheckVisual checked={done} pressedRef={pressedRef} />
     </ToggleButton>
   )
 }
@@ -85,9 +128,9 @@ export function ChecklistReminder({ todos, conversationId, onOpen }: {
     <button
       type="button"
       onClick={onOpen}
-      className="flex min-h-[60px] cursor-pointer items-center gap-3 rounded-[16px] border border-border-subtle bg-surface-card px-3.5 py-2.5 text-left text-text-primary transition-colors duration-150 hover:bg-surface-muted/60"
+      className="flex min-h-[60px] cursor-pointer items-center gap-3 rounded-[16px] border border-border-subtle bg-surface-muted/65 px-3.5 py-2.5 text-left text-text-primary transition-colors duration-150 hover:bg-surface-muted"
     >
-      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-surface-muted text-text-primary">
+      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-surface-card text-accent-brand shadow-[0_1px_2px_rgb(0_0_0/0.04)]">
         <SquareCheckBig size={18} aria-hidden />
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-px">

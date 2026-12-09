@@ -17,7 +17,12 @@ export function LocaleSwitch() {
     { locale: 'en', label: t('localeEn') },
   ]
   return (
-    <GlassButtonGroup size="sm" material="clear" aria-label={t('language')}>
+    <GlassButtonGroup
+      size="sm"
+      material="clear"
+      tint={0.85}
+      aria-label={t('language')}
+    >
       {segments.map(({ locale, label }) => {
         const selected = locale === current
         return (

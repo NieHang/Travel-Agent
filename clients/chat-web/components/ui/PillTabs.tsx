@@ -22,7 +22,7 @@ const LOOK: Record<
     tab: 'relative h-8 min-w-11 shrink-0 gap-2 rounded-full px-4 text-label whitespace-nowrap',
     on: 'font-semibold text-text-primary [[data-glass-traveling]_&]:text-text-secondary',
     off: 'font-medium text-text-secondary hover:text-text-primary',
-    highlight: 'rounded-full bg-surface-card shadow-sm',
+    highlight: 'rounded-full bg-surface-elevated shadow-sm',
     badge: 'bg-accent-primary text-text-on-accent',
   },
   tile: {
