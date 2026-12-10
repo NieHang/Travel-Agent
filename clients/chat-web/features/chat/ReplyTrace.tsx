@@ -18,22 +18,29 @@ export type ReplyTraceData = {
 
 export type ReplyStatus = Message['status'] | 'running'
 
-const ROPE_NODES = 32
+const WAVE_COLS = 32
 const WAVE_ROWS = 9
 
-// Collapsed pill geometry (36px tall pill, 74px horizontal pixel pocket on the left).
+// Collapsed pill geometry: 36px pill height, 74px pixel pocket on the left.
 const PILL_LEFT_X = 12
 const PILL_POCKET_W = 74
-const PILL_RIGHT_X = PILL_LEFT_X + PILL_POCKET_W
-const PILL_BASELINE_Y = 26.5
+const PILL_BASELINE_Y = 25.5
+const PILL_ROW_PITCH = 2.2
+const COLLAPSED_CELL = 1.65
 
-// Expanded vertical gutter geometry: spine rests at x=18 (aligned under pill inner text),
-// leaving [1..18px] on the left for Stage 1's leftward whip without clipping.
+// Expanded vertical gutter geometry: spine rests at x=18 so the bottom leftward overshoot (x≈2..3px) never clips.
 const GUTTER_W = 50
 const REST_X = 18
-const REST_TOP_Y = 50
-const EXPAND_DURATION = 0.45
-const COLLAPSE_DURATION = 0.28
+const REST_TOP_Y = 48
+const EXPANDED_ROW_PITCH = 3.8
+const EXPANDED_CELL = 3.0
+
+// Sub-stepping keeps the stiff underdamped springs numerically identical across 60Hz/120Hz/240Hz displays.
+const SUBSTEP_DT = 1 / 240
+const MAX_FRAME_DT = 0.05
+const SWEEP_BAND_ROWS = 10.5
+const SWEEP_DELAY_MS = 465
+const SWEEP_DURATION_MS = 380
 
 const EASE_OUT = [0.22, 1, 0.36, 1] as const
 
@@ -42,152 +49,219 @@ type WaveColumn = {
   stepIndex: number
 }
 
-type RopeSim = {
-  mode: 'collapsed' | 'expanding' | 'expanded' | 'collapsing'
+type PixelParticle = {
+  col: number
+  row: number
+  stepIndex: number
+  x: number
+  y: number
+  vx: number
+  vy: number
+  cx: number
+  cy: number
+  ex: number
+  ey: number
+  size: number
+}
+
+type SimMode = 'collapsed' | 'coalescing' | 'expanding' | 'expanded' | 'collapsing'
+
+type ParticleSim = {
+  mode: SimMode
   elapsed: number
-  alpha: number
-  fromAlpha: number
-  whip: number
-  revealFront: number
-  x: Float64Array
-  y: Float64Array
-  fill: Float64Array
-  fromX: Float64Array
-  fromY: Float64Array
-  fromFill: Float64Array
+  particles: PixelParticle[]
 }
 
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v)
-const easeOutCubic = (t: number) => 1 - Math.pow(1 - clamp01(t), 3)
-const smoothstep = (t: number) => {
-  const c = clamp01(t)
-  return c * c * (3 - 2 * c)
-}
 
-/**
- * Single non-negative leftward whip pulse:
- * Stage 1 (85ms -> 215ms): whips out to the left (0 -> 1.0).
- * Stage 2 (215ms -> 450ms): straightens smoothly back to vertical center (1.0 -> 0.0) with zero rightward bounce.
- */
-function singleLeftWhipPulse(t: number): number {
-  if (t <= 0.085 || t >= EXPAND_DURATION) return 0
-  if (t < 0.215) return smoothstep((t - 0.085) / 0.13)
-  const back = clamp01((t - 0.215) / (EXPAND_DURATION - 0.215))
-  const c = 1 - back
-  return c * c * (3 - 2 * c)
-}
+function createParticleSim(
+  columns: WaveColumn[],
+  expanded: boolean,
+  expandedLen: number,
+  coalesceFromLive: boolean,
+): ParticleSim {
+  const colPitchC = PILL_POCKET_W / WAVE_COLS
+  const colPitchE = expandedLen / (WAVE_COLS - 1)
+  const particles: PixelParticle[] = []
 
-function createRopeSim(expanded: boolean, expandedLen: number): RopeSim {
-  const x = new Float64Array(ROPE_NODES)
-  const y = new Float64Array(ROPE_NODES)
-  const fill = new Float64Array(ROPE_NODES)
-  fill.fill(1)
-  for (let i = 0; i < ROPE_NODES; i++) {
-    const u = i / (ROPE_NODES - 1)
-    if (expanded) {
-      x[i] = REST_X
-      y[i] = REST_TOP_Y + u * expandedLen
-    } else {
-      x[i] = PILL_RIGHT_X - u * PILL_POCKET_W
-      y[i] = PILL_BASELINE_Y
-    }
-  }
-  const alpha = expanded ? 1 : 0
-  return {
-    mode: expanded ? 'expanded' : 'collapsed',
-    elapsed: 1,
-    alpha,
-    fromAlpha: alpha,
-    whip: 0,
-    revealFront: 1,
-    x,
-    y,
-    fill,
-    fromX: Float64Array.from(x),
-    fromY: Float64Array.from(y),
-    fromFill: Float64Array.from(fill),
-  }
-}
+  for (let col = 0; col < WAVE_COLS; col++) {
+    const { height, stepIndex } = columns[col]
+    for (let row = 0; row < height; row++) {
+      const cx = PILL_LEFT_X + (col + 0.5) * colPitchC
+      const cy = PILL_BASELINE_Y - (row + 0.5) * PILL_ROW_PITCH
+      const ex = REST_X + row * EXPANDED_ROW_PITCH
+      const ey = REST_TOP_Y + col * colPitchE
 
-function stepRopeTrajectory(sim: RopeSim, dt: number, expandedLen: number): boolean {
-  sim.elapsed += dt
-  const t = sim.elapsed
-
-  if (sim.mode === 'expanding') {
-    const pAlpha = smoothstep(t / 0.135)
-    sim.alpha = sim.fromAlpha + (1 - sim.fromAlpha) * pAlpha
-    const whipPulse = singleLeftWhipPulse(t)
-    sim.whip = whipPulse
-
-    // Stage 1: only a partial front unspools initially (~62% -> 95% during the whip), completing 100% during Stage 2 return.
-    sim.revealFront = Math.min(1, 0.62 + 0.38 * easeOutCubic(t / 0.26))
-
-    for (let i = 0; i < ROPE_NODES; i++) {
-      const u = i / (ROPE_NODES - 1)
-      const yEnd = REST_TOP_Y + u * expandedLen
-
-      // Middle drops first to form the U-hook (~90ms) while left tip lags 65ms behind, then uncurls monotonically downward.
-      const delayY = 0.065 * Math.pow(u, 2.5)
-      const durY = 0.18 + 0.04 * u - 0.065 * Math.sin(u * Math.PI)
-      const py = easeOutCubic((t - delayY) / durY)
-      sim.y[i] = sim.fromY[i] + (yEnd - sim.fromY[i]) * py
-
-      const slideP = smoothstep((t - 0.065) / 0.16)
-      const xBase = sim.fromX[i] + (REST_X - sim.fromX[i]) * slideP
-      const whip = -17 * Math.pow(u, 1.25) * whipPulse
-      sim.x[i] = xBase + whip
-
-      // Stage 1 -> Stage 2 bar loading:
-      // While whipping out (t < 215ms), bars are only partially loaded (tapering to 1 pixel at the whipping tip!).
-      // As the chain straightens back to center (200ms -> 445ms), all progress bar segments grow out to 100%.
-      const earlyPartial = Math.max(0.08, (1 - u / Math.max(0.05, sim.revealFront)) * 0.56)
-      const returnGrow = smoothstep((t - (0.195 + u * 0.115)) / 0.135)
-      sim.fill[i] = earlyPartial + (1 - earlyPartial) * returnGrow
-    }
-
-    if (t >= EXPAND_DURATION) {
-      sim.mode = 'expanded'
-      sim.alpha = 1
-      sim.whip = 0
-      sim.revealFront = 1
-      sim.fill.fill(1)
-      for (let i = 0; i < ROPE_NODES; i++) {
-        const u = i / (ROPE_NODES - 1)
-        sim.x[i] = REST_X
-        sim.y[i] = REST_TOP_Y + u * expandedLen
+      if (coalesceFromLive && !expanded) {
+        // Seed particles across the wide live-thinking matrix footprint so they stream leftward into the pill.
+        const liveX = 10 + (col / (WAVE_COLS - 1)) * 144 + ((row * 7 + col * 3) % 11)
+        const liveY = 7 + ((row * 2 + col) % 7) * 3.1
+        particles.push({
+          col,
+          row,
+          stepIndex,
+          x: liveX,
+          y: liveY,
+          vx: 0,
+          vy: 0,
+          cx,
+          cy,
+          ex,
+          ey,
+          size: 2.3,
+        })
+      } else {
+        particles.push({
+          col,
+          row,
+          stepIndex,
+          x: expanded ? ex : cx,
+          y: expanded ? ey : cy,
+          vx: 0,
+          vy: 0,
+          cx,
+          cy,
+          ex,
+          ey,
+          size: expanded ? EXPANDED_CELL : COLLAPSED_CELL,
+        })
       }
-      return true
     }
-    return false
   }
 
-  // Collapsing: smoothly reels the vertical column back into the horizontal pill pocket.
-  const p = clamp01(t / COLLAPSE_DURATION)
-  const eX = smoothstep(p)
-  sim.alpha = sim.fromAlpha * (1 - smoothstep(clamp01((p - 0.25) / 0.75)))
-  sim.whip = 0
-  sim.revealFront = 1
+  const mode: SimMode = expanded ? 'expanded' : coalesceFromLive ? 'coalescing' : 'collapsed'
+  return { mode, elapsed: 0, particles }
+}
 
-  for (let i = 0; i < ROPE_NODES; i++) {
-    const u = i / (ROPE_NODES - 1)
-    const xEnd = PILL_RIGHT_X - u * PILL_POCKET_W
-    const eY = easeOutCubic(clamp01((t - u * 0.045) / (COLLAPSE_DURATION - 0.045)))
-    sim.x[i] = sim.fromX[i] + (xEnd - sim.fromX[i]) * eX
-    sim.y[i] = sim.fromY[i] + (PILL_BASELINE_Y - sim.fromY[i]) * eY
-    sim.fill[i] = sim.fromFill[i] + (1 - sim.fromFill[i]) * eX
+function updateExpandedTargets(sim: ParticleSim, expandedLen: number) {
+  const colPitchE = expandedLen / (WAVE_COLS - 1)
+  for (const p of sim.particles) {
+    p.ey = REST_TOP_Y + p.col * colPitchE
+    if (sim.mode === 'expanded') {
+      p.x = p.ex
+      p.y = p.ey
+    }
+  }
+}
+
+function snapSimToRest(sim: ParticleSim, expanded: boolean) {
+  sim.mode = expanded ? 'expanded' : 'collapsed'
+  sim.elapsed = 0
+  const targetSize = expanded ? EXPANDED_CELL : COLLAPSED_CELL
+  for (const p of sim.particles) {
+    p.x = expanded ? p.ex : p.cx
+    p.y = expanded ? p.ey : p.cy
+    p.vx = 0
+    p.vy = 0
+    p.size = targetSize
+  }
+}
+
+function stepParticleSim(sim: ParticleSim, frameDt: number): boolean {
+  const steps = Math.max(1, Math.ceil(frameDt / SUBSTEP_DT))
+  const dt = frameDt / steps
+
+  for (let s = 0; s < steps; s++) {
+    sim.elapsed += dt
+    const t = sim.elapsed
+
+    if (sim.mode === 'expanding') {
+      // Staggered left-to-right launch where Y leads X by ~80ms:
+      // naturally creates the open-top U-loop (~150ms), J-hook (~250ms), and underdamped leftward whip (~370ms),
+      // while asymmetric return damping brings the tail dead-straight with zero rightward bounce (~500ms).
+      const omegaY = 26
+      const zetaY = 0.88
+      const omegaXOut = 20.5
+      const zetaXOut = 0.38
+      const omegaXReturn = 25
+      const zetaXReturn = 0.96
+
+      for (const p of sim.particles) {
+        const u = p.col / (WAVE_COLS - 1)
+        const delayY = u * 0.13 + p.row * 0.0012
+        const delayX = delayY + 0.08 + p.row * 0.006
+
+        if (t >= delayY) {
+          const dy = p.ey - p.y
+          const ay = omegaY * omegaY * dy - 2 * zetaY * omegaY * p.vy
+          p.vy += ay * dt
+          p.y += p.vy * dt
+        }
+
+        if (t >= delayX) {
+          const dx = p.ex - p.x
+          const rebounding = dx > 0 && p.vx >= 0
+          const w = rebounding ? omegaXReturn : omegaXOut
+          const z = rebounding ? zetaXReturn : zetaXOut
+          const ax = w * w * dx - 2 * z * w * p.vx
+          p.vx += ax * dt
+          p.x += p.vx * dt
+        }
+
+        const sizeP = clamp01((t - delayY) / 0.17)
+        p.size = COLLAPSED_CELL + (EXPANDED_CELL - COLLAPSED_CELL) * sizeP
+      }
+    } else if (sim.mode === 'collapsing') {
+      // Nearly simultaneous critically-damped return produces the 45° diagonal streaming ribbon back into the pill.
+      const omega = 28
+      const zeta = 0.9
+      for (const p of sim.particles) {
+        const u = p.col / (WAVE_COLS - 1)
+        const delay = u * 0.025 + p.row * 0.0015
+        if (t >= delay) {
+          const dx = p.cx - p.x
+          const dy = p.cy - p.y
+          const ax = omega * omega * dx - 2 * zeta * omega * p.vx
+          const ay = omega * omega * dy - 2 * zeta * omega * p.vy
+          p.vx += ax * dt
+          p.vy += ay * dt
+          p.x += p.vx * dt
+          p.y += p.vy * dt
+        }
+        const sizeP = clamp01((t - delay) / 0.15)
+        p.size = EXPANDED_CELL + (COLLAPSED_CELL - EXPANDED_CELL) * sizeP
+      }
+    } else if (sim.mode === 'coalescing') {
+      // Live thinking matrix coalesces leftward into the compact pill waveform.
+      const omega = 23
+      const zeta = 0.88
+      for (const p of sim.particles) {
+        const u = p.col / (WAVE_COLS - 1)
+        const delay = u * 0.09 + p.row * 0.005
+        if (t >= delay) {
+          const dx = p.cx - p.x
+          const dy = p.cy - p.y
+          const ax = omega * omega * dx - 2 * zeta * omega * p.vx
+          const ay = omega * omega * dy - 2 * zeta * omega * p.vy
+          p.vx += ax * dt
+          p.vy += ay * dt
+          p.x += p.vx * dt
+          p.y += p.vy * dt
+        }
+        const sizeP = clamp01((t - delay) / 0.22)
+        p.size = 2.3 + (COLLAPSED_CELL - 2.3) * sizeP
+      }
+    }
   }
 
-  if (t >= COLLAPSE_DURATION) {
-    sim.mode = 'collapsed'
-    sim.alpha = 0
-    sim.whip = 0
-    sim.revealFront = 1
-    sim.fill.fill(1)
-    for (let i = 0; i < ROPE_NODES; i++) {
-      const u = i / (ROPE_NODES - 1)
-      sim.x[i] = PILL_RIGHT_X - u * PILL_POCKET_W
-      sim.y[i] = PILL_BASELINE_Y
-    }
+  const minWait = sim.mode === 'expanding' ? 0.42 : sim.mode === 'coalescing' ? 0.32 : 0.2
+  if (sim.elapsed < minWait) return false
+
+  let maxErr = 0
+  let maxVel = 0
+  const toExpanded = sim.mode === 'expanding'
+  for (const p of sim.particles) {
+    const tx = toExpanded ? p.ex : p.cx
+    const ty = toExpanded ? p.ey : p.cy
+    const err = Math.abs(tx - p.x) + Math.abs(ty - p.y)
+    const vel = Math.abs(p.vx) + Math.abs(p.vy)
+    if (err > maxErr) maxErr = err
+    if (vel > maxVel) maxVel = vel
+  }
+
+  const maxTime = sim.mode === 'expanding' ? 0.85 : 0.6
+  if ((maxErr < 0.25 && maxVel < 2.5) || sim.elapsed >= maxTime) {
+    snapSimToRest(sim, toExpanded)
     return true
   }
   return false
@@ -207,10 +281,10 @@ function buildWaveform(steps: TraceStep[], endedAt?: string): WaveColumn[] {
   const maxDuration = Math.max(...durations, 0.5)
 
   const columns: WaveColumn[] = []
-  for (let col = 0; col < ROPE_NODES; col++) {
-    const stepIndex = Math.min(count - 1, Math.floor((col * count) / ROPE_NODES))
-    const sliceStart = Math.floor((stepIndex * ROPE_NODES) / count)
-    const sliceEnd = Math.max(sliceStart + 1, Math.floor(((stepIndex + 1) * ROPE_NODES) / count))
+  for (let col = 0; col < WAVE_COLS; col++) {
+    const stepIndex = Math.min(count - 1, Math.floor((col * count) / WAVE_COLS))
+    const sliceStart = Math.floor((stepIndex * WAVE_COLS) / count)
+    const sliceEnd = Math.max(sliceStart + 1, Math.floor(((stepIndex + 1) * WAVE_COLS) / count))
     const localPos = (col - sliceStart + 0.5) / (sliceEnd - sliceStart)
 
     const ratio = (durations[stepIndex] ?? 1) / maxDuration
@@ -226,9 +300,9 @@ function buildWaveform(steps: TraceStep[], endedAt?: string): WaveColumn[] {
 /**
  * Renders every pixel as a crisp upright axis-aligned square on a DPR-scaled canvas.
  */
-function drawPixelRope(
+function drawParticleWave(
   canvas: HTMLCanvasElement,
-  sim: RopeSim,
+  sim: ParticleSim,
   columns: WaveColumn[],
   expandedLen: number,
   opts: {
@@ -242,7 +316,7 @@ function drawPixelRope(
   if (!ctx) return
 
   const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1
-  const cssW = 150
+  const cssW = 180
   const cssH = Math.max(140, REST_TOP_Y + expandedLen + 40)
   const targetW = Math.round(cssW * dpr)
   const targetH = Math.round(cssH * dpr)
@@ -260,71 +334,55 @@ function drawPixelRope(
   const inkColor = rootStyle.getPropertyValue('--text-primary').trim() || '#0b0b0c'
   const accentColor = rootStyle.getPropertyValue('--accent-brand').trim() || '#007aff'
 
-  const pillGlimmer =
-    opts.pillHoverTick !== null ? ((opts.pillHoverTick * 2) % (columns.length + 6)) - 3 : null
-
-  if (sim.mode === 'collapsed') {
-    const colPitch = PILL_POCKET_W / ROPE_NODES
-    const rowPitch = 2.25
-    const cellW = Math.max(1.5, colPitch - 0.8)
-    const cellH = 1.6
-    for (let i = 0; i < ROPE_NODES; i++) {
-      const col = columns[i]
-      const isGlimmer = pillGlimmer !== null && Math.abs(i - pillGlimmer) <= 1.8
-      const delta =
-        opts.pillHoverTick !== null ? Math.round(Math.sin(i * 0.55 - opts.pillHoverTick * 0.55) * 0.85) : 0
+  // Hover ripple in collapsed rest state adds a subtle live shimmer across columns.
+  if (sim.mode === 'collapsed' && opts.pillHoverTick !== null) {
+    const colPitchC = PILL_POCKET_W / WAVE_COLS
+    const glimmer = ((opts.pillHoverTick * 2) % (columns.length + 6)) - 3
+    for (let c = 0; c < WAVE_COLS; c++) {
+      const col = columns[c]
+      const delta = Math.round(Math.sin(c * 0.55 - opts.pillHoverTick * 0.55) * 0.85)
       const h = Math.max(1, Math.min(WAVE_ROWS, col.height + delta))
-      ctx.fillStyle = isGlimmer ? accentColor : inkColor
-      const x = Math.round((sim.x[i] - cellW * 0.5) * 2) / 2
+      ctx.fillStyle = Math.abs(c - glimmer) <= 1.8 ? accentColor : inkColor
+      const cx = PILL_LEFT_X + (c + 0.5) * colPitchC
+      const drawX = Math.round((cx - COLLAPSED_CELL * 0.5) * 2) / 2
       for (let r = 0; r < h; r++) {
-        const y = Math.round((sim.y[i] - (r + 1) * rowPitch) * 2) / 2
-        ctx.fillRect(x, y, cellW, cellH)
+        const cy = PILL_BASELINE_Y - (r + 0.5) * PILL_ROW_PITCH
+        const drawY = Math.round((cy - COLLAPSED_CELL * 0.5) * 2) / 2
+        ctx.fillRect(drawX, drawY, COLLAPSED_CELL, COLLAPSED_CELL)
       }
     }
     return
   }
 
-  const a = sim.alpha
-  const theta = a * (Math.PI / 2)
-  const dirX = Math.sin(theta)
-  const dirY = -Math.cos(theta)
-
-  const barPitch = 2.35 + 1.65 * a
-  const cellSize = Math.round((1.7 + 1.3 * a) * 2) / 2
-
-  for (let i = 0; i < ROPE_NODES; i++) {
-    const u = i / (ROPE_NODES - 1)
-    if (sim.mode === 'expanding' && u > sim.revealFront) continue
-
-    const col = columns[i]
-    const isHoveredSlice = opts.activeStep !== null && col.stepIndex === opts.activeStep
-    // Stage 3 top-down color flash uses a generous ~8-row luminous band matching Reference Image 3.
-    const isSwept = opts.sweepCol !== null && i <= opts.sweepCol && i >= opts.sweepCol - 8.5
-    const highlighted = isHoveredSlice || isSwept
-
-    const delta =
-      isHoveredSlice && opts.stepHoverTick !== null
-        ? Math.round(Math.sin(i * 0.85 - opts.stepHoverTick * 0.65))
-        : 0
-    const fullH = Math.max(1, Math.min(WAVE_ROWS, col.height + delta))
-    const curH =
-      sim.mode === 'expanded'
-        ? fullH
-        : Math.max(1, Math.min(fullH, Math.round(1 + (fullH - 1) * sim.fill[i])))
-
-    ctx.fillStyle = highlighted ? accentColor : inkColor
-    const baseX = Math.round(sim.x[i] * 2) / 2
-    const baseY = Math.round(sim.y[i] * 2) / 2
-    // During the leftward whip, the leading spine pixel (r=0) pulls ~3px ahead of the trailing bar body (Ref Image 2),
-    // then closes flush as the chain straightens in Stage 2.
-    const spineLeadGap = sim.whip * 3.0 * smoothstep((u - 0.15) / 0.3)
-
-    for (let r = 0; r < curH; r++) {
-      const extraLag = r > 0 ? spineLeadGap : 0
-      const dx = Math.round((baseX + (r * barPitch + extraLag) * dirX) * 2) / 2
-      const dy = Math.round((baseY + (r * barPitch + extraLag) * dirY) * 2) / 2
-      ctx.fillRect(dx, dy, cellSize, cellSize)
+  // Hover ripple on a specific expanded step subtly breathes that step's bars in accent blue.
+  if (sim.mode === 'expanded' && opts.activeStep !== null && opts.stepHoverTick !== null) {
+    const colPitchE = expandedLen / (WAVE_COLS - 1)
+    for (let c = 0; c < WAVE_COLS; c++) {
+      const col = columns[c]
+      const isHovered = col.stepIndex === opts.activeStep
+      const isSwept = opts.sweepCol !== null && c <= opts.sweepCol && c >= opts.sweepCol - SWEEP_BAND_ROWS
+      const delta = isHovered ? Math.round(Math.sin(c * 0.85 - opts.stepHoverTick * 0.65)) : 0
+      const h = Math.max(1, Math.min(WAVE_ROWS, col.height + delta))
+      ctx.fillStyle = isHovered || isSwept ? accentColor : inkColor
+      const drawY = Math.round((REST_TOP_Y + c * colPitchE - EXPANDED_CELL * 0.5) * 2) / 2
+      for (let r = 0; r < h; r++) {
+        const drawX = Math.round((REST_X + r * EXPANDED_ROW_PITCH - EXPANDED_CELL * 0.5) * 2) / 2
+        ctx.fillRect(drawX, drawY, EXPANDED_CELL, EXPANDED_CELL)
+      }
     }
+    return
+  }
+
+  // General per-pixel draw used for coalescing, expanding, collapsing, and crisp static rest frames.
+  for (const p of sim.particles) {
+    const isHovered = opts.activeStep !== null && p.stepIndex === opts.activeStep
+    const isSwept =
+      opts.sweepCol !== null && p.col <= opts.sweepCol && p.col >= opts.sweepCol - SWEEP_BAND_ROWS
+    ctx.fillStyle = isHovered || isSwept ? accentColor : inkColor
+    const sz = Math.round(p.size * 2) / 2
+    const drawX = Math.round((p.x - sz * 0.5) * 2) / 2
+    const drawY = Math.round((p.y - sz * 0.5) * 2) / 2
+    ctx.fillRect(drawX, drawY, sz, sz)
   }
 }
 
@@ -353,8 +411,9 @@ export function ReplyTrace({
   const [themeVer, setThemeVer] = useState(0)
   const listRef = useRef<HTMLOListElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const simRef = useRef<RopeSim | null>(null)
+  const simRef = useRef<ParticleSim | null>(null)
   const prevExpandedRef = useRef<boolean | null>(null)
+  const prevWaveRef = useRef<WaveColumn[] | null>(null)
   const liveDrawRef = useRef<{
     hoveredStep: number | null
     sweepCol: number | null
@@ -421,48 +480,24 @@ export function ReplyTrace({
     const canvas = canvasRef.current
     if (!canvas) return
 
-    if (!simRef.current) {
-      simRef.current = createRopeSim(isExpanded, expandedLen)
+    if (!simRef.current || prevWaveRef.current !== waveform) {
+      simRef.current = createParticleSim(waveform, isExpanded, expandedLen, fromLive && !reduced)
       prevExpandedRef.current = isExpanded
+      prevWaveRef.current = waveform
     }
     const sim = simRef.current
+    updateExpandedTargets(sim, expandedLen)
 
     if (prevExpandedRef.current !== isExpanded) {
       prevExpandedRef.current = isExpanded
-      sim.fromX.set(sim.x)
-      sim.fromY.set(sim.y)
-      sim.fromFill.set(sim.fill)
-      sim.fromAlpha = sim.alpha
       sim.elapsed = 0
       sim.mode = reduced ? (isExpanded ? 'expanded' : 'collapsed') : isExpanded ? 'expanding' : 'collapsing'
     }
 
-    const snapToRest = (exp: boolean) => {
-      sim.mode = exp ? 'expanded' : 'collapsed'
-      sim.alpha = exp ? 1 : 0
-      sim.fromAlpha = sim.alpha
-      sim.whip = 0
-      sim.revealFront = 1
-      sim.fill.fill(1)
-      sim.fromFill.fill(1)
-      for (let i = 0; i < ROPE_NODES; i++) {
-        const u = i / (ROPE_NODES - 1)
-        if (exp) {
-          sim.x[i] = REST_X
-          sim.y[i] = REST_TOP_Y + u * expandedLen
-        } else {
-          sim.x[i] = PILL_RIGHT_X - u * PILL_POCKET_W
-          sim.y[i] = PILL_BASELINE_Y
-        }
-      }
-      sim.fromX.set(sim.x)
-      sim.fromY.set(sim.y)
-    }
-
     if (reduced || sim.mode === 'collapsed' || sim.mode === 'expanded') {
-      snapToRest(isExpanded)
+      snapSimToRest(sim, isExpanded)
       const cur = liveDrawRef.current
-      drawPixelRope(canvas, sim, waveform, expandedLen, {
+      drawParticleWave(canvas, sim, waveform, expandedLen, {
         activeStep: isExpanded ? cur.hoveredStep : null,
         sweepCol: isExpanded && !reduced ? cur.sweepCol : null,
         pillHoverTick: !isExpanded && cur.pillHovered && !reduced ? cur.hoverTick : null,
@@ -475,11 +510,11 @@ export function ReplyTrace({
     let prevNow = 0
 
     const loop = (now: number) => {
-      const dt = prevNow ? Math.min(0.05, (now - prevNow) / 1000) : 1 / 60
+      const dt = prevNow ? Math.min(MAX_FRAME_DT, (now - prevNow) / 1000) : 1 / 60
       prevNow = now
-      const done = stepRopeTrajectory(sim, dt, expandedLen)
+      const done = stepParticleSim(sim, dt)
       const cur = liveDrawRef.current
-      drawPixelRope(canvas, sim, waveform, expandedLen, {
+      drawParticleWave(canvas, sim, waveform, expandedLen, {
         activeStep: isExpanded ? cur.hoveredStep : null,
         sweepCol: isExpanded && !reduced ? cur.sweepCol : null,
         pillHoverTick: null,
@@ -490,14 +525,14 @@ export function ReplyTrace({
 
     raf = window.requestAnimationFrame(loop)
     return () => window.cancelAnimationFrame(raf)
-  }, [isExpanded, expandedLen, reduced, isLive, waveform])
+  }, [isExpanded, expandedLen, reduced, isLive, waveform, fromLive])
 
   useEffect(() => {
     const canvas = canvasRef.current
     const sim = simRef.current
     if (!canvas || !sim || isLive) return
-    if (sim.mode === 'expanding' || sim.mode === 'collapsing') return
-    drawPixelRope(canvas, sim, waveform, expandedLen, {
+    if (sim.mode === 'expanding' || sim.mode === 'collapsing' || sim.mode === 'coalescing') return
+    drawParticleWave(canvas, sim, waveform, expandedLen, {
       activeStep: isExpanded ? hoveredStep : null,
       sweepCol: isExpanded && !reduced ? sweepCol : null,
       pillHoverTick: !isExpanded && pillHovered && !reduced ? hoverTick : null,
@@ -505,27 +540,24 @@ export function ReplyTrace({
     })
   }, [hoveredStep, sweepCol, hoverTick, pillHovered, isExpanded, expandedLen, waveform, reduced, isLive, themeVer])
 
-  // Stage 3 ("最后颜色从高到低闪出来"):
-  // Starts strictly AFTER Stage 2 straightening & bar-fill finish (~455ms), flashing from row 0 down to row 31!
+  // Top-down accent color band sweeps cleanly from row 0 to row 31 right as the waveform straightens (~465ms).
   useEffect(() => {
     if (!isExpanded || reduced) return
     let raf = 0
     let startAt = 0
-    const delayMs = Math.round(EXPAND_DURATION * 1000) + 10 // 460ms: chain is 100% straight and all bars are 100% loaded!
-    const durationMs = 380
     const stepFrame = (now: number) => {
       if (!startAt) startAt = now
       const elapsed = now - startAt
-      if (elapsed < delayMs) {
+      if (elapsed < SWEEP_DELAY_MS) {
         raf = window.requestAnimationFrame(stepFrame)
         return
       }
-      const progress = (elapsed - delayMs) / durationMs
+      const progress = (elapsed - SWEEP_DELAY_MS) / SWEEP_DURATION_MS
       if (progress >= 1) {
         setSweepCol(null)
         return
       }
-      setSweepCol(progress * (ROPE_NODES + 8.5))
+      setSweepCol(progress * (WAVE_COLS + SWEEP_BAND_ROWS))
       raf = window.requestAnimationFrame(stepFrame)
     }
     raf = window.requestAnimationFrame(stepFrame)
@@ -570,9 +602,9 @@ export function ReplyTrace({
   const pillEnter =
     fromLive && !reduced
       ? {
-          initial: { opacity: 0.72, scaleX: 1.18, x: 6 },
-          animate: { opacity: 1, scaleX: 1, x: 0 },
-          transition: { duration: 0.42, ease: EASE_OUT },
+          initial: { opacity: 0.25 },
+          animate: { opacity: 1 },
+          transition: { duration: 0.3, ease: EASE_OUT },
         }
       : { initial: false as const }
 
@@ -604,8 +636,8 @@ export function ReplyTrace({
               reduced
                 ? { duration: 0 }
                 : isExpanded
-                  ? { duration: 0.17, delay: 0.065, ease: EASE_OUT }
-                  : { duration: 0.26, ease: EASE_OUT }
+                  ? { duration: 0.17, delay: 0.14, ease: EASE_OUT }
+                  : { duration: 0.22, ease: EASE_OUT }
             }
             className="block h-5 shrink-0"
           />
@@ -642,8 +674,8 @@ export function ReplyTrace({
               reduced
                 ? { duration: 0.14 }
                 : {
-                    height: { duration: 0.32, ease: EASE_OUT },
-                    opacity: { duration: 0.12 },
+                    height: { duration: 0.34, ease: EASE_OUT },
+                    opacity: { duration: 0.09 },
                   }
             }
             className="w-full overflow-hidden"
@@ -660,14 +692,15 @@ export function ReplyTrace({
                     return (
                       <motion.li
                         key={step.phase + step.at}
-                        // Appears during Stage 2 return (235ms -> 445ms) right alongside the progress bars filling in!
-                        initial={reduced ? false : { opacity: 0.004, y: -4 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={reduced ? undefined : { opacity: 0, transition: { duration: 0.1 } }}
+                        // Stays visually blank (0.004 satisfies jsdom visibility) during the drop & whip,
+                        // then fades in softly right as the waveform straightens (~465ms).
+                        initial={reduced ? false : { opacity: 0.004 }}
+                        animate={{ opacity: 1 }}
+                        exit={reduced ? undefined : { opacity: 0, transition: { duration: 0.08 } }}
                         transition={
                           reduced
                             ? { duration: 0 }
-                            : { duration: 0.22, delay: 0.24 + i * 0.04, ease: EASE_OUT }
+                            : { duration: 0.24, delay: 0.46 + i * 0.02, ease: EASE_OUT }
                         }
                         onPointerEnter={(e) => {
                           if (e.pointerType === 'mouse') setHoveredStep(i)
@@ -700,13 +733,13 @@ export function ReplyTrace({
               </div>
               {trace?.verification ? (
                 <motion.div
-                  initial={reduced ? false : { opacity: 0.004, y: -4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={reduced ? undefined : { opacity: 0, transition: { duration: 0.1 } }}
+                  initial={reduced ? false : { opacity: 0.004 }}
+                  animate={{ opacity: 1 }}
+                  exit={reduced ? undefined : { opacity: 0, transition: { duration: 0.08 } }}
                   transition={
                     reduced
                       ? { duration: 0 }
-                      : { duration: 0.22, delay: 0.25 + steps.length * 0.04, ease: EASE_OUT }
+                      : { duration: 0.24, delay: 0.46 + steps.length * 0.02, ease: EASE_OUT }
                   }
                 >
                   <Verification data={trace.verification} />
