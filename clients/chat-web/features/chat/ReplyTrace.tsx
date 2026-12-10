@@ -32,8 +32,11 @@ const COLLAPSED_CELL = 1.75
 const GUTTER_W = 58
 const REST_X = 26
 const REST_TOP_Y = 48
-const EXPANDED_ROW_PITCH = 3.8
-const EXPANDED_CELL = 3.0
+const EXPANDED_ROW_GAP = 0.8
+const EXPANDED_CELL_MAX = 3.0
+const EXPANDED_CELL_MIN = 1.5
+const EXPANDED_INSET_Y = 2
+const MIN_LIST_HEIGHT = 68
 
 // Sub-stepping keeps the stiff underdamped springs numerically identical across 60Hz/120Hz/240Hz displays.
 const SUBSTEP_DT = 1 / 240
@@ -47,6 +50,28 @@ const EASE_OUT = [0.22, 1, 0.36, 1] as const
 type WaveColumn = {
   height: number
   stepIndex: number
+}
+
+type ExpandedGeom = {
+  topY: number
+  len: number
+  cell: number
+  rowPitch: number
+}
+
+/** Fits all 32 vertical rows inside the measured step list while keeping crisp gaps between squares. */
+function computeExpandedGeom(listHeight: number, listTop: number = REST_TOP_Y): ExpandedGeom {
+  const usableSpan = Math.max(listHeight - EXPANDED_INSET_Y * 2, MIN_LIST_HEIGHT - EXPANDED_INSET_Y * 2)
+  // Keep cell/pitch <= ~0.72 so adjacent vertical rows never fuse on shorter 2-step lists.
+  const rawCell = Math.floor((usableSpan / ((WAVE_COLS - 1) / 0.72 + 1)) * 2) / 2
+  const cell = Math.max(EXPANDED_CELL_MIN, Math.min(EXPANDED_CELL_MAX, rawCell))
+  const len = Math.max(usableSpan - cell, 1)
+  return {
+    topY: listTop + EXPANDED_INSET_Y + cell * 0.5,
+    len,
+    cell,
+    rowPitch: cell + EXPANDED_ROW_GAP,
+  }
 }
 
 type PixelParticle = {
@@ -77,11 +102,11 @@ const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v)
 function createParticleSim(
   columns: WaveColumn[],
   expanded: boolean,
-  expandedLen: number,
+  geom: ExpandedGeom,
   coalesceFromLive: boolean,
 ): ParticleSim {
   const colPitchC = PILL_POCKET_W / WAVE_COLS
-  const colPitchE = expandedLen / (WAVE_COLS - 1)
+  const colPitchE = geom.len / (WAVE_COLS - 1)
   const particles: PixelParticle[] = []
 
   for (let col = 0; col < WAVE_COLS; col++) {
@@ -89,8 +114,8 @@ function createParticleSim(
     for (let row = 0; row < height; row++) {
       const cx = PILL_LEFT_X + (col + 0.5) * colPitchC
       const cy = PILL_BASELINE_Y - (row + 0.5) * PILL_ROW_PITCH
-      const ex = REST_X + row * EXPANDED_ROW_PITCH
-      const ey = REST_TOP_Y + col * colPitchE
+      const ex = REST_X + row * geom.rowPitch
+      const ey = geom.topY + col * colPitchE
 
       if (coalesceFromLive && !expanded) {
         // Seed particles across the wide live-thinking matrix footprint so they stream leftward into the pill.
@@ -123,7 +148,7 @@ function createParticleSim(
           cy,
           ex,
           ey,
-          size: expanded ? EXPANDED_CELL : COLLAPSED_CELL,
+          size: expanded ? geom.cell : COLLAPSED_CELL,
         })
       }
     }
@@ -133,21 +158,23 @@ function createParticleSim(
   return { mode, elapsed: 0, particles }
 }
 
-function updateExpandedTargets(sim: ParticleSim, expandedLen: number) {
-  const colPitchE = expandedLen / (WAVE_COLS - 1)
+function updateExpandedTargets(sim: ParticleSim, geom: ExpandedGeom) {
+  const colPitchE = geom.len / (WAVE_COLS - 1)
   for (const p of sim.particles) {
-    p.ey = REST_TOP_Y + p.col * colPitchE
+    p.ex = REST_X + p.row * geom.rowPitch
+    p.ey = geom.topY + p.col * colPitchE
     if (sim.mode === 'expanded') {
       p.x = p.ex
       p.y = p.ey
+      p.size = geom.cell
     }
   }
 }
 
-function snapSimToRest(sim: ParticleSim, expanded: boolean) {
+function snapSimToRest(sim: ParticleSim, expanded: boolean, expandedCell: number) {
   sim.mode = expanded ? 'expanded' : 'collapsed'
   sim.elapsed = 0
-  const targetSize = expanded ? EXPANDED_CELL : COLLAPSED_CELL
+  const targetSize = expanded ? expandedCell : COLLAPSED_CELL
   for (const p of sim.particles) {
     p.x = expanded ? p.ex : p.cx
     p.y = expanded ? p.ey : p.cy
@@ -157,7 +184,7 @@ function snapSimToRest(sim: ParticleSim, expanded: boolean) {
   }
 }
 
-function stepParticleSim(sim: ParticleSim, frameDt: number): boolean {
+function stepParticleSim(sim: ParticleSim, frameDt: number, expandedCell: number): boolean {
   const steps = Math.max(1, Math.ceil(frameDt / SUBSTEP_DT))
   const dt = frameDt / steps
 
@@ -199,7 +226,7 @@ function stepParticleSim(sim: ParticleSim, frameDt: number): boolean {
         }
 
         const sizeP = clamp01((t - delayY) / 0.24)
-        p.size = COLLAPSED_CELL + (EXPANDED_CELL - COLLAPSED_CELL) * sizeP
+        p.size = COLLAPSED_CELL + (expandedCell - COLLAPSED_CELL) * sizeP
       }
     } else if (sim.mode === 'collapsing') {
       // Nearly simultaneous critically-damped return produces a clear ~320ms 45° diagonal streaming ribbon back into the pill.
@@ -219,7 +246,7 @@ function stepParticleSim(sim: ParticleSim, frameDt: number): boolean {
           p.y += p.vy * dt
         }
         const sizeP = clamp01((t - delay) / 0.22)
-        p.size = EXPANDED_CELL + (COLLAPSED_CELL - EXPANDED_CELL) * sizeP
+        p.size = expandedCell + (COLLAPSED_CELL - expandedCell) * sizeP
       }
     } else if (sim.mode === 'coalescing') {
       // Live thinking matrix coalesces leftward into the compact pill waveform.
@@ -261,7 +288,7 @@ function stepParticleSim(sim: ParticleSim, frameDt: number): boolean {
 
   const maxTime = sim.mode === 'expanding' ? 1.15 : 0.75
   if ((maxErr < 0.25 && maxVel < 2.5) || sim.elapsed >= maxTime) {
-    snapSimToRest(sim, toExpanded)
+    snapSimToRest(sim, toExpanded, expandedCell)
     return true
   }
   return false
@@ -304,7 +331,7 @@ function drawParticleWave(
   canvas: HTMLCanvasElement,
   sim: ParticleSim,
   columns: WaveColumn[],
-  expandedLen: number,
+  geom: ExpandedGeom,
   opts: {
     activeStep: number | null
     sweepCol: number | null
@@ -317,7 +344,11 @@ function drawParticleWave(
 
   const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1
   const cssW = 180
-  const cssH = Math.max(140, REST_TOP_Y + expandedLen + 40)
+  const expandedBottom = Math.ceil(geom.topY + geom.len + geom.cell * 0.5)
+  const cssH =
+    sim.mode === 'collapsed' || sim.mode === 'coalescing'
+      ? 44
+      : Math.max(44, expandedBottom + (sim.mode === 'expanded' ? EXPANDED_INSET_Y : 8))
   const targetW = Math.round(cssW * dpr)
   const targetH = Math.round(cssH * dpr)
   if (canvas.width !== targetW || canvas.height !== targetH) {
@@ -356,7 +387,7 @@ function drawParticleWave(
 
   // Hover ripple on a specific expanded step subtly breathes that step's bars in accent blue.
   if (sim.mode === 'expanded' && opts.activeStep !== null && opts.stepHoverTick !== null) {
-    const colPitchE = expandedLen / (WAVE_COLS - 1)
+    const colPitchE = geom.len / (WAVE_COLS - 1)
     for (let c = 0; c < WAVE_COLS; c++) {
       const col = columns[c]
       const isHovered = col.stepIndex === opts.activeStep
@@ -364,10 +395,10 @@ function drawParticleWave(
       const delta = isHovered ? Math.round(Math.sin(c * 0.85 - opts.stepHoverTick * 0.65)) : 0
       const h = Math.max(1, Math.min(WAVE_ROWS, col.height + delta))
       ctx.fillStyle = isHovered || isSwept ? accentColor : inkColor
-      const drawY = Math.round((REST_TOP_Y + c * colPitchE - EXPANDED_CELL * 0.5) * 2) / 2
+      const drawY = Math.round((geom.topY + c * colPitchE - geom.cell * 0.5) * 2) / 2
       for (let r = 0; r < h; r++) {
-        const drawX = Math.round((REST_X + r * EXPANDED_ROW_PITCH - EXPANDED_CELL * 0.5) * 2) / 2
-        ctx.fillRect(drawX, drawY, EXPANDED_CELL, EXPANDED_CELL)
+        const drawX = Math.round((REST_X + r * geom.rowPitch - geom.cell * 0.5) * 2) / 2
+        ctx.fillRect(drawX, drawY, geom.cell, geom.cell)
       }
     }
     return
@@ -409,6 +440,7 @@ export function ReplyTrace({
   const [sweepCol, setSweepCol] = useState<number | null>(null)
   const [hoverTick, setHoverTick] = useState(0)
   const [themeVer, setThemeVer] = useState(0)
+  const containerRef = useRef<HTMLDivElement>(null)
   const listRef = useRef<HTMLOListElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const simRef = useRef<ParticleSim | null>(null)
@@ -437,8 +469,10 @@ export function ReplyTrace({
   const last = steps.at(-1)
   const isLive = !folded && status === 'running'
   const isExpanded = expanded ?? internalExpanded
-  const [listHeight, setListHeight] = useState(() => Math.max(steps.length * 46, 148))
-  const expandedLen = Math.max(listHeight - 6, 140)
+  const [measuredBox, setMeasuredBox] = useState<{ height: number; top: number } | null>(null)
+  const listHeight = measuredBox?.height ?? Math.max(steps.length * 46, MIN_LIST_HEIGHT)
+  const listTop = measuredBox?.top ?? REST_TOP_Y
+  const geom = useMemo(() => computeExpandedGeom(listHeight, listTop), [listHeight, listTop])
 
   const waveform = useMemo(() => buildWaveform(steps, trace?.endedAt), [steps, trace?.endedAt])
 
@@ -465,8 +499,12 @@ export function ReplyTrace({
     const el = listRef.current
     if (!el) return
     const measure = () => {
-      const next = Math.round(el.getBoundingClientRect().height)
-      if (next > 0) setListHeight(next)
+      const rect = el.getBoundingClientRect()
+      const height = Math.round(rect.height)
+      if (height <= 0) return
+      const container = containerRef.current
+      const top = container ? Math.round(rect.top - container.getBoundingClientRect().top) : REST_TOP_Y
+      setMeasuredBox((prev) => (prev && prev.height === height && prev.top === top ? prev : { height, top }))
     }
     measure()
     if (typeof ResizeObserver === 'undefined') return
@@ -481,12 +519,12 @@ export function ReplyTrace({
     if (!canvas) return
 
     if (!simRef.current || prevWaveRef.current !== waveform) {
-      simRef.current = createParticleSim(waveform, isExpanded, expandedLen, fromLive && !reduced)
+      simRef.current = createParticleSim(waveform, isExpanded, geom, fromLive && !reduced)
       prevExpandedRef.current = isExpanded
       prevWaveRef.current = waveform
     }
     const sim = simRef.current
-    updateExpandedTargets(sim, expandedLen)
+    updateExpandedTargets(sim, geom)
 
     if (prevExpandedRef.current !== isExpanded) {
       prevExpandedRef.current = isExpanded
@@ -495,9 +533,9 @@ export function ReplyTrace({
     }
 
     if (reduced || sim.mode === 'collapsed' || sim.mode === 'expanded') {
-      snapSimToRest(sim, isExpanded)
+      snapSimToRest(sim, isExpanded, geom.cell)
       const cur = liveDrawRef.current
-      drawParticleWave(canvas, sim, waveform, expandedLen, {
+      drawParticleWave(canvas, sim, waveform, geom, {
         activeStep: isExpanded ? cur.hoveredStep : null,
         sweepCol: isExpanded && !reduced ? cur.sweepCol : null,
         pillHoverTick: !isExpanded && cur.pillHovered && !reduced ? cur.hoverTick : null,
@@ -512,9 +550,9 @@ export function ReplyTrace({
     const loop = (now: number) => {
       const dt = prevNow ? Math.min(MAX_FRAME_DT, (now - prevNow) / 1000) : 1 / 60
       prevNow = now
-      const done = stepParticleSim(sim, dt)
+      const done = stepParticleSim(sim, dt, geom.cell)
       const cur = liveDrawRef.current
-      drawParticleWave(canvas, sim, waveform, expandedLen, {
+      drawParticleWave(canvas, sim, waveform, geom, {
         activeStep: isExpanded ? cur.hoveredStep : null,
         sweepCol: isExpanded && !reduced ? cur.sweepCol : null,
         pillHoverTick: null,
@@ -525,20 +563,20 @@ export function ReplyTrace({
 
     raf = window.requestAnimationFrame(loop)
     return () => window.cancelAnimationFrame(raf)
-  }, [isExpanded, expandedLen, reduced, isLive, waveform, fromLive])
+  }, [isExpanded, geom, reduced, isLive, waveform, fromLive])
 
   useEffect(() => {
     const canvas = canvasRef.current
     const sim = simRef.current
     if (!canvas || !sim || isLive) return
     if (sim.mode === 'expanding' || sim.mode === 'collapsing' || sim.mode === 'coalescing') return
-    drawParticleWave(canvas, sim, waveform, expandedLen, {
+    drawParticleWave(canvas, sim, waveform, geom, {
       activeStep: isExpanded ? hoveredStep : null,
       sweepCol: isExpanded && !reduced ? sweepCol : null,
       pillHoverTick: !isExpanded && pillHovered && !reduced ? hoverTick : null,
       stepHoverTick: isExpanded && hoveredStep !== null && !reduced ? hoverTick : null,
     })
-  }, [hoveredStep, sweepCol, hoverTick, pillHovered, isExpanded, expandedLen, waveform, reduced, isLive, themeVer])
+  }, [hoveredStep, sweepCol, hoverTick, pillHovered, isExpanded, geom, waveform, reduced, isLive, themeVer])
 
   // Top-down accent color band sweeps cleanly from row 0 to row 31 right as the waveform straightens (~465ms).
   useEffect(() => {
@@ -610,6 +648,7 @@ export function ReplyTrace({
 
   return (
     <motion.div
+      ref={containerRef}
       {...pillEnter}
       style={{ transformOrigin: 'left center' }}
       className="relative flex w-full flex-col items-start"
@@ -683,7 +722,7 @@ export function ReplyTrace({
             <div className="pt-3">
               <div className="grid grid-cols-[58px_minmax(0,1fr)] items-stretch gap-x-3">
                 <div aria-hidden style={{ width: GUTTER_W }} />
-                <ol ref={listRef} className="flex min-w-0 flex-col divide-y divide-border-subtle">
+                <ol ref={listRef} className="flex min-h-[68px] min-w-0 flex-col divide-y divide-border-subtle">
                   {steps.map((step, i) => {
                     const end = steps[i + 1]?.at ?? trace?.endedAt
                     const interrupted = i === steps.length - 1 && status !== 'complete' && status !== 'running'
