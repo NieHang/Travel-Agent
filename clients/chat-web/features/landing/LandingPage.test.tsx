@@ -73,15 +73,11 @@ it('创建失败保留输入、提示失败，不跳转不暂存', async () => {
   await waitFor(() => expect(toast).toHaveBeenCalledWith('发送失败，请重试', { tone: 'danger' }))
   expect(screen.getByRole('textbox')).toHaveValue('京都'); expect(nav.push).not.toHaveBeenCalled(); expect(peekPendingPrompt()).toBeNull()
 })
-it('存储不可用仍跳转，装饰卡片对读屏隐藏', async () => {
+it('存储不可用仍跳转', async () => {
   vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked') })
   const { user } = renderWithProviders(<LandingPage />)
   await user.type(screen.getByRole('textbox'), '京都'); await user.keyboard('{Enter}')
   expect(nav.push).toHaveBeenCalledWith('/login?next=/chat')
-  const cards = screen.getByTestId('floating-cards')
-  expect(cards).toHaveAttribute('aria-hidden', 'true')
-  expect(cards.querySelectorAll('[inert]')).toHaveLength(4)
-  expect(document.querySelectorAll('img')).toHaveLength(4)
 })
 it('顶栏主题切换在浅色与深色模式间切换', async () => {
   const { user } = renderWithProviders(<LandingPage />)

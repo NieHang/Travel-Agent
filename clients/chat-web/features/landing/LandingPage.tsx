@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { motion } from 'motion/react'
-import { useLocale, useTranslations } from 'next-intl'
+import { useTranslations } from 'next-intl'
 import { GlassButton } from '@/components/liquid-glass/glass-button'
 import { LocaleSwitch } from '@/components/ui/LocaleSwitch'
 import { Logo } from '@/components/ui/Logo'
@@ -12,13 +12,11 @@ import { ThemeSwitch } from '@/components/ui/ThemeSwitch'
 import { useAuth } from '@/features/auth/auth-store'
 import { enter } from '@/lib/motion'
 import { useReducedMotion } from '@/lib/use-reduced-motion'
-import { FloatingCards } from './floating-cards'
 import { PromptForm } from './PromptForm'
 
 export function LandingPage() {
   const t = useTranslations('landing')
   const auth = useAuth()
-  const locale = useLocale()
   const reduced = Boolean(useReducedMotion())
 
   return (
@@ -75,8 +73,6 @@ export function LandingPage() {
           <PromptForm />
         </motion.div>
       </main>
-
-      <FloatingCards locale={locale === 'en' ? 'en' : 'zh'} />
     </div>
   )
 }
