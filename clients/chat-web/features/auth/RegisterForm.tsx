@@ -42,19 +42,23 @@ function PasswordRules({
   ]
   const state = (met: boolean) => (met ? t('ruleMet') : t('ruleUnmet'))
   return (
-    <span className="flex flex-col gap-1">
+    <span className="mt-0.5 flex flex-col gap-1.5">
       {items.map(({ met, label }) => (
         <span
           key={label}
           data-met={met}
-          className={`flex items-center gap-1.5 text-sm ${
-            met ? 'text-lime' : submitted ? 'text-danger' : 'text-white'
+          className={`flex items-center gap-1.5 text-caption ${
+            met
+              ? 'font-medium text-accent-success'
+              : submitted
+                ? 'font-medium text-accent-danger'
+                : 'text-text-secondary'
           }`}
         >
           {met ? (
-            <Check aria-hidden className="size-4 shrink-0" />
+            <Check aria-hidden className="size-3.5 shrink-0" />
           ) : (
-            <Circle aria-hidden className="size-4 shrink-0" />
+            <Circle aria-hidden className="size-3.5 shrink-0" />
           )}
           {label}
           <span className="sr-only">{state(met)}</span>
@@ -112,7 +116,7 @@ export function RegisterForm() {
           {t(EMAIL_TAKEN)}{' '}
           <Link
             href={loginHref}
-            className="inline-flex min-h-11 items-center font-bold text-lime underline"
+            className="inline-flex min-h-11 items-center font-semibold text-text-primary underline decoration-border-strong underline-offset-4 transition-colors hover:decoration-text-primary"
           >
             {t('auth.goLogin')}
           </Link>
@@ -182,7 +186,9 @@ export function RegisterForm() {
   return (
     <AuthPanel shakeKey={shakeKey}>
       <form noValidate onSubmit={onSubmit} className="flex flex-col gap-5">
-        <h1 className="text-3xl font-extrabold">{t('auth.registerTitle')}</h1>
+        <h1 className="text-display font-semibold tracking-[-0.03em] text-text-primary">
+          {t('auth.registerTitle')}
+        </h1>
         <PanelNotices
           pending={pending}
           sessionEnded={auth.status === 'guest' && auth.reason === 'reused'}
@@ -233,8 +239,9 @@ export function RegisterForm() {
         ) : null}
         <PillButton
           type="submit"
-          variant="lime"
+          variant="primary"
           size="lg"
+          block
           loading={submitting}
           disabled={limited}
         >
@@ -242,7 +249,7 @@ export function RegisterForm() {
         </PillButton>
         <Link
           href={loginHref}
-          className="inline-flex min-h-11 items-center justify-center text-sm font-bold text-lime underline"
+          className="inline-flex min-h-11 items-center justify-center rounded-full text-label font-medium text-text-secondary underline decoration-border-strong underline-offset-4 transition-colors hover:text-text-primary hover:decoration-text-primary"
         >
           {t('auth.toLogin')}
         </Link>

@@ -39,7 +39,7 @@ const MarkdownBlock = memo(function MarkdownBlock({ block }: { block: string }) 
 export const Markdown = memo(function Markdown({ content }: { content: string }) {
   const blocks = useMemo(() => splitBlocks(content), [content])
   return (
-    <div className="space-y-3 break-words [&_h1]:text-xl [&_h1]:font-extrabold [&_h2]:text-lg [&_h2]:font-bold [&_h3]:font-bold [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_a]:underline [&_table]:w-full [&_td]:border [&_td]:p-2 [&_th]:border [&_th]:p-2">
+    <div className="space-y-3 break-words text-text-primary [&_h1]:text-xl [&_h1]:font-bold [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:font-semibold [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_a]:underline [&_code]:rounded [&_code]:bg-surface-muted [&_code]:px-1.5 [&_code]:py-0.5 [&_table]:w-full [&_td]:border [&_td]:border-border-subtle [&_td]:p-2 [&_th]:border [&_th]:border-border-subtle [&_th]:p-2">
       {blocks.map((block, index) => (
         <MarkdownBlock key={index} block={block} />
       ))}

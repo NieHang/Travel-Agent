@@ -55,10 +55,14 @@ it('loading：显示加载动效，无子内容，不跳转', () => {
   expect(replace).not.toHaveBeenCalled()
 })
 
-it('guest：渲染子内容，不跳转', () => {
+it('guest：渲染子内容与顶部品牌、语言、主题控件，不跳转', () => {
   authStore.setGuest()
   setup()
   expect(screen.getByText('form-children')).toBeInTheDocument()
   expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Hilda' })).toHaveAttribute('href', '/')
+  expect(screen.getByRole('button', { name: 'EN' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: '切换到深色模式' })).toBeInTheDocument()
+  expect(document.querySelectorAll('img')).toHaveLength(0)
   expect(replace).not.toHaveBeenCalled()
 })

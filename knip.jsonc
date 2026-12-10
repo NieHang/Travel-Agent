@@ -7,6 +7,7 @@
       "project": []
     },
     "clients/chat-web": {
+      "ignore": ["components/liquid-glass/**"],
       "playwright": {
         "config": ["playwright.config.ts", "playwright.ui.config.ts"]
       }

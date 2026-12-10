@@ -72,12 +72,12 @@ it('密码规则随输入逐条打勾；提交时未满足的条目变为 danger
   await user.type(pw, 'abcdefgh')
   expect(rule('至少 8 位')).toHaveAttribute('data-met', 'true')
   expect(rule('包含字母和数字')).toHaveAttribute('data-met', 'false')
-  expect(rule('包含字母和数字')).not.toHaveClass('text-danger')
+  expect(rule('包含字母和数字')).not.toHaveClass('text-accent-danger')
   await user.type(screen.getByLabelText('昵称'), 'Ann')
   await user.type(screen.getByLabelText('邮箱'), 'ann@example.com')
   await user.click(screen.getByRole('button', { name: '创建账号' }))
-  expect(rule('包含字母和数字')).toHaveClass('text-danger')
-  expect(rule('至少 8 位')).not.toHaveClass('text-danger')
+  expect(rule('包含字母和数字')).toHaveClass('text-accent-danger')
+  expect(rule('至少 8 位')).not.toHaveClass('text-accent-danger')
   expect(pw).toHaveFocus()
   expect(spy).not.toHaveBeenCalled()
   await user.type(pw, '1')
@@ -91,7 +91,7 @@ it('空表单提交：标出昵称与邮箱，聚焦昵称框，不发请求', a
   await user.click(screen.getByRole('button', { name: '创建账号' }))
   expect(screen.getAllByText('请填写此项')).toHaveLength(2)
   expect(screen.getByLabelText('昵称')).toHaveFocus()
-  expect(rule('至少 8 位')).toHaveClass('text-danger')
+  expect(rule('至少 8 位')).toHaveClass('text-accent-danger')
   expect(spy).not.toHaveBeenCalled()
 })
 
@@ -206,7 +206,7 @@ it('VALIDATION_FAILED 指向客户端认为合法的字段：弹通用提示、�
     expect(toastMock).toHaveBeenCalledWith('出了点问题，请重试', { tone: 'danger' }),
   )
   expect(screen.getByLabelText('密码')).toHaveFocus()
-  expect(rule('至少 8 位')).not.toHaveClass('text-danger')
+  expect(rule('至少 8 位')).not.toHaveClass('text-accent-danger')
 })
 
 it('RATE_LIMITED 期间修改输入：提示与禁用保持', async () => {

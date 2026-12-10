@@ -1,17 +1,12 @@
 import type { Metadata } from "next";
-import { Plus_Jakarta_Sans, Noto_Sans_SC, Outfit } from "next/font/google";
+import { Noto_Sans_SC, Outfit } from "next/font/google";
 import { cookies, headers } from "next/headers";
 import { IntlProvider } from "./intl-provider";
 import { Providers } from "./providers";
 import { LOCALE_COOKIE, resolveLocale } from "@/i18n/locale";
 import { loadMessages } from "@/i18n/messages";
+import { THEME_COOKIE, THEME_INIT_SCRIPT, parseThemePreference } from "@/lib/theme";
 import "./globals.css";
-
-const plusJakarta = Plus_Jakarta_Sans({
-  variable: "--font-plus-jakarta",
-  subsets: ["latin"],
-  weight: ["500", "700", "800"],
-});
 
 const outfit = Outfit({
   variable: "--font-outfit",
@@ -33,15 +28,24 @@ export const metadata: Metadata = {
 };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
+  const cookieStore = await cookies();
   const locale = resolveLocale(
-    (await cookies()).get(LOCALE_COOKIE)?.value,
+    cookieStore.get(LOCALE_COOKIE)?.value,
     (await headers()).get("accept-language"),
   );
+  const themePref = parseThemePreference(cookieStore.get(THEME_COOKIE)?.value);
+  const explicitTheme = themePref === "light" || themePref === "dark" ? themePref : undefined;
   return (
     <html
       lang={locale}
-      className={`${plusJakarta.variable} ${outfit.variable} ${notoSansSC.variable} h-full antialiased`}
+      data-theme={explicitTheme}
+      style={explicitTheme ? { colorScheme: explicitTheme } : undefined}
+      suppressHydrationWarning
+      className={`${outfit.variable} ${notoSansSC.variable} ${explicitTheme ?? ""} h-full antialiased`}
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body className="min-h-full flex flex-col">
         <IntlProvider locale={locale} messages={loadMessages(locale)}>
           <Providers>{children}</Providers>

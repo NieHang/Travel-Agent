@@ -1,29 +1,37 @@
 'use client'
 
-import { useReducedMotion } from '@/lib/use-reduced-motion'
-
 import type { LucideIcon } from 'lucide-react'
-import { motion } from 'motion/react'
 import { useRef, type KeyboardEvent } from 'react'
-import { springs } from '@/lib/motion'
+import { GlassLens } from '@/components/liquid-glass/glass-lens'
 
 type Variant = 'pill' | 'tile'
 
-/** `pill`: a row of text tabs (the desktop top bar). `tile`: equal tiles with an icon (the mobile sheet). */
-const LOOK: Record<Variant, { list: string; tab: string; on: string; off: string; indicator: string }> = {
+const LOOK: Record<
+  Variant,
+  {
+    list: string
+    tab: string
+    on: string
+    off: string
+    highlight: string
+    badge: string
+  }
+> = {
   pill: {
-    list: 'inline-flex max-w-full gap-1',
-    tab: 'min-h-11 min-w-11 shrink-0 gap-2 rounded-full px-[18px] text-[15px] whitespace-nowrap',
-    on: 'font-bold text-trip-ink',
-    off: 'font-medium text-trip-muted',
-    indicator: 'rounded-full bg-trip-fill',
+    list: 'relative isolate inline-flex max-w-full items-center gap-1 rounded-full bg-surface-muted p-1',
+    tab: 'relative h-8 min-w-11 shrink-0 gap-2 rounded-full px-4 text-label whitespace-nowrap',
+    on: 'font-semibold text-text-primary [[data-glass-traveling]_&]:text-text-secondary',
+    off: 'font-medium text-text-secondary hover:text-text-primary',
+    highlight: 'rounded-full bg-surface-elevated shadow-sm',
+    badge: 'bg-accent-primary text-text-on-accent',
   },
   tile: {
-    list: 'grid w-full auto-cols-fr grid-flow-col gap-2.5',
-    tab: 'h-[72px] min-w-0 flex-col gap-1.5 rounded-trip-sm bg-trip-tile px-1 text-[13px] font-semibold',
-    on: 'text-white',
-    off: 'text-trip-ink',
-    indicator: 'rounded-trip-sm bg-trip-ink',
+    list: 'relative isolate grid w-full auto-cols-fr grid-flow-col gap-2 rounded-trip-md bg-surface-tile p-1.5',
+    tab: 'relative h-16 min-w-0 flex-col gap-1.5 rounded-trip-xs px-2 text-label font-semibold',
+    on: 'text-text-on-accent [[data-glass-traveling]_&]:text-text-primary',
+    off: 'text-text-primary',
+    highlight: 'rounded-trip-xs bg-accent-primary',
+    badge: 'bg-accent-brand text-white',
   },
 }
 
@@ -31,7 +39,6 @@ export function PillTabs<T extends string>({
   items,
   value,
   onChange,
-  layoutId,
   variant = 'pill',
   'aria-label': ariaLabel,
 }: {
@@ -39,10 +46,9 @@ export function PillTabs<T extends string>({
   value: T
   onChange: (value: T) => void
   'aria-label': string
-  layoutId: string
+  layoutId?: string
   variant?: Variant
 }) {
-  const reduced = useReducedMotion()
   const refs = useRef<(HTMLButtonElement | null)[]>([])
   const look = LOOK[variant]
 
@@ -60,7 +66,13 @@ export function PillTabs<T extends string>({
   }
 
   return (
-    <div role="tablist" aria-label={ariaLabel} className={look.list}>
+    <div
+      role="tablist"
+      aria-label={ariaLabel}
+      data-glass-host=""
+      className={look.list}
+    >
+      <GlassLens value={value} />
       {items.map((item, i) => {
         const selected = item.value === value
         const Icon = item.icon
@@ -76,20 +88,23 @@ export function PillTabs<T extends string>({
             tabIndex={selected ? 0 : -1}
             onClick={() => select(item.value)}
             onKeyDown={(e) => onKeyDown(e, i)}
-            className={`relative inline-flex cursor-pointer items-center justify-center transition-colors duration-150 ${look.tab} ${selected ? look.on : look.off}`}
+            className={`inline-flex cursor-pointer items-center justify-center select-none ${look.tab} ${selected ? look.on : look.off}`}
           >
             {selected ? (
-              <motion.span
+              <span
                 aria-hidden
-                layoutId={layoutId}
-                transition={reduced ? { duration: 0 } : springs.smooth}
-                className={`absolute inset-0 ${look.indicator}`}
+                data-glass-highlight=""
+                className={`absolute inset-0 ${look.highlight} [[data-glass-moving]_&]:opacity-0`}
               />
             ) : null}
-            {Icon ? <Icon size={20} aria-hidden className="relative" /> : null}
-            <span className="relative max-w-full truncate">{item.label}</span>
+            {Icon ? <Icon size={18} aria-hidden className="relative z-20" /> : null}
+            <span className="relative z-20 max-w-full truncate">
+              {item.label}
+            </span>
             {item.badge ? (
-              <span className="relative rounded-full bg-trip-ink px-2 text-xs text-white">
+              <span
+                className={`relative z-20 rounded-full px-1.5 text-caption tabular-nums ${look.badge}`}
+              >
                 {item.badge}
               </span>
             ) : null}

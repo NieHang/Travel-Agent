@@ -42,10 +42,10 @@ it('封面滚到控件条下面后，控件后面淡入实底，把手变成描�
   const bar = screen.getByTestId('sheet-bar')
   const pill = screen.getByTestId('sheet-handle').firstElementChild
   expect(bar).toHaveClass('opacity-0')
-  expect(pill).toHaveClass('bg-white')
+  expect(pill).toHaveClass('bg-surface-card')
   act(() => observer?.callback([{ isIntersecting: false }]))
   expect(bar).toHaveClass('opacity-100')
-  expect(pill).toHaveClass('bg-trip-line')
+  expect(pill).toHaveClass('bg-border-strong')
   act(() => observer?.callback([{ isIntersecting: true }]))
   expect(bar).toHaveClass('opacity-0')
   vi.unstubAllGlobals()

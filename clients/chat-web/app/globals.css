@@ -1,54 +1,256 @@
 @import "@heroui/styles";
+@custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
+
+:root {
+  --surface-canvas: #ffffff;
+  --surface-panel: #ffffff;
+  --surface-card: #ffffff;
+  --surface-elevated: #ffffff;
+  --surface-muted: #f4f4f6;
+  --surface-tile: #f4f4f6;
+  --surface-scrim: rgb(0 0 0 / 0.36);
+
+  --border-subtle: rgb(0 0 0 / 0.08);
+  --border-strong: rgb(0 0 0 / 0.14);
+
+  --text-primary: #0b0b0c;
+  --text-secondary: #66666e;
+  --text-on-accent: #ffffff;
+  --text-on-brand: #ffffff;
+
+  --check-surface: #ffffff;
+  --check-shadow: inset 0 1px 1px rgb(255 255 255 / 0.9), 0 1px 2px rgb(0 0 0 / 0.06);
+  --check-active-shadow: inset 0 1px 1px rgb(255 255 255 / 0.35), 0 2px 8px rgb(0 122 255 / 0.28);
+
+  --accent-brand: #007aff;
+  --accent-primary: #0b0b0c;
+  --accent-success: #007044;
+  --accent-danger: #d92d20;
+  --glass-tint: #ffffff;
+
+  /* De-cluttered monochrome-first category tints aligned with Liquid Glass UI. */
+  --hue-tint-rose: #f4f4f6;
+  --hue-tone-rose: #0b0b0c;
+  --hue-tint-violet: #f4f4f6;
+  --hue-tone-violet: #3f3f46;
+  --hue-tint-sky: #eef6ff;
+  --hue-tone-sky: #0066d6;
+  --hue-tint-apricot: #f4f4f6;
+  --hue-tone-apricot: #27272a;
+  --hue-tint-olive: #f4f4f6;
+  --hue-tone-olive: #3f3f46;
+
+  --theme-map-ground: #f7f7f9;
+  --theme-map-park: #eff1f4;
+  --theme-map-block: #eceef2;
+  --theme-map-water: #e4edf7;
+  --theme-map-rail: #d4d6dc;
+  --theme-map-road: #ffffff;
+  --theme-map-maple: #007aff;
+
+  --motif-maple-a: #e0533c;
+  --motif-maple-b: #f08a4b;
+  --motif-sakura-a: #f2a2b8;
+  --motif-sakura-b: #f8c4d2;
+  --motif-snow-a: #6eb5ff;
+  --motif-snow-b: #a8d4ff;
+  --motif-coastal-a: #2ca8a8;
+  --motif-coastal-b: #5cc4c4;
+  --motif-ginkgo-a: #e6b33d;
+  --motif-ginkgo-b: #f2cf66;
+  --motif-metro-a: #64748b;
+  --motif-metro-b: #94a3b8;
+  --motif-compass-a: #4d9eff;
+  --motif-compass-b: #9ec8ff;
+
+  --ambient-chrome: none;
+
+  --elev-panel: 0 1px 2px rgb(0 0 0 / 0.04);
+  --elev-card: 0 4px 16px rgb(0 0 0 / 0.05);
+  --elev-pin: 0 4px 12px rgb(0 0 0 / 0.10);
+  --elev-label: 0 2px 8px rgb(0 0 0 / 0.10);
+}
+
+.dark,
+[data-theme="dark"] {
+  --surface-canvas: #0b0b0c;
+  --surface-panel: #0f0f11;
+  --surface-card: #141417;
+  --surface-elevated: #323238;
+  --surface-muted: #1c1c20;
+  --surface-tile: #161619;
+  --surface-scrim: rgb(0 0 0 / 0.65);
+
+  --border-subtle: rgb(255 255 255 / 0.09);
+  --border-strong: rgb(255 255 255 / 0.16);
+
+  --text-primary: #f5f5f7;
+  --text-secondary: #8e8e93;
+  --text-on-accent: #0b0b0c;
+  --text-on-brand: #ffffff;
+
+  --check-surface: #242429;
+  --check-shadow: inset 0 1px 1px rgb(255 255 255 / 0.14), 0 1px 2px rgb(0 0 0 / 0.35);
+  --check-active-shadow: inset 0 1px 1px rgb(255 255 255 / 0.28), 0 2px 10px rgb(10 132 255 / 0.36);
+
+  --accent-brand: #0a84ff;
+  --accent-primary: #f5f5f7;
+  --accent-success: #30d158;
+  --accent-danger: #ff453a;
+  --glass-tint: #141417;
+
+  --hue-tint-rose: #1c1c20;
+  --hue-tone-rose: #f5f5f7;
+  --hue-tint-violet: #1c1c20;
+  --hue-tone-violet: #d1d1d6;
+  --hue-tint-sky: #132236;
+  --hue-tone-sky: #64b5ff;
+  --hue-tint-apricot: #1c1c20;
+  --hue-tone-apricot: #e5e5ea;
+  --hue-tint-olive: #1c1c20;
+  --hue-tone-olive: #d1d1d6;
+
+  --theme-map-ground: #111114;
+  --theme-map-park: #17191d;
+  --theme-map-block: #19191f;
+  --theme-map-water: #121c29;
+  --theme-map-rail: #27272d;
+  --theme-map-road: #1f1f25;
+  --theme-map-maple: #0a84ff;
+
+  --motif-maple-a: #c94b38;
+  --motif-maple-b: #d67a42;
+  --motif-sakura-a: #c97b92;
+  --motif-sakura-b: #a86479;
+  --motif-snow-a: #5a9ee6;
+  --motif-snow-b: #3d75b3;
+  --motif-coastal-a: #2b8f8f;
+  --motif-coastal-b: #3b7f9e;
+  --motif-ginkgo-a: #c79a34;
+  --motif-ginkgo-b: #a8822a;
+  --motif-metro-a: #7c8ca3;
+  --motif-metro-b: #5a687d;
+  --motif-compass-a: #4a8ce0;
+  --motif-compass-b: #3462a3;
+
+  --ambient-chrome: none;
+
+  --elev-panel: 0 1px 2px rgb(0 0 0 / 0.35);
+  --elev-card: 0 6px 20px rgb(0 0 0 / 0.35);
+  --elev-pin: 0 4px 12px rgb(0 0 0 / 0.45);
+  --elev-label: 0 2px 8px rgb(0 0 0 / 0.45);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --surface-panel: #ffffff;
+    --surface-card: #ffffff;
+    --border-subtle: rgb(24 24 27 / 0.16);
+  }
+  .dark,
+  [data-theme="dark"] {
+    --surface-panel: #12141a;
+    --surface-card: #1a1d26;
+    --border-subtle: rgb(255 255 255 / 0.20);
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --border-subtle: rgb(24 24 27 / 0.28);
+    --border-strong: rgb(24 24 27 / 0.45);
+  }
+  .dark,
+  [data-theme="dark"] {
+    --border-subtle: rgb(255 255 255 / 0.30);
+    --border-strong: rgb(255 255 255 / 0.48);
+  }
+}
+
+@theme inline {
+  --color-surface-canvas: var(--surface-canvas);
+  --color-surface-panel: var(--surface-panel);
+  --color-surface-card: var(--surface-card);
+  --color-surface-elevated: var(--surface-elevated);
+  --color-surface-muted: var(--surface-muted);
+  --color-surface-tile: var(--surface-tile);
+  --color-surface-scrim: var(--surface-scrim);
+
+  --color-border-subtle: var(--border-subtle);
+  --color-border-strong: var(--border-strong);
+
+  --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-on-accent: var(--text-on-accent);
+  --color-text-on-brand: var(--text-on-brand);
+  --color-check-surface: var(--check-surface);
+
+  --color-accent-brand: var(--accent-brand);
+  --color-accent-primary: var(--accent-primary);
+  --color-accent-success: var(--accent-success);
+  --color-accent-danger: var(--accent-danger);
+
+  --color-hue-tint-rose: var(--hue-tint-rose);
+  --color-hue-tone-rose: var(--hue-tone-rose);
+  --color-hue-tint-violet: var(--hue-tint-violet);
+  --color-hue-tone-violet: var(--hue-tone-violet);
+  --color-hue-tint-sky: var(--hue-tint-sky);
+  --color-hue-tone-sky: var(--hue-tone-sky);
+  --color-hue-tint-apricot: var(--hue-tint-apricot);
+  --color-hue-tone-apricot: var(--hue-tone-apricot);
+  --color-hue-tint-olive: var(--hue-tint-olive);
+  --color-hue-tone-olive: var(--hue-tone-olive);
+
+  --color-theme-map-ground: var(--theme-map-ground);
+  --color-theme-map-park: var(--theme-map-park);
+  --color-theme-map-block: var(--theme-map-block);
+  --color-theme-map-water: var(--theme-map-water);
+  --color-theme-map-rail: var(--theme-map-rail);
+  --color-theme-map-road: var(--theme-map-road);
+  --color-theme-map-maple: var(--theme-map-maple);
+
+  --color-motif-maple-a: var(--motif-maple-a);
+  --color-motif-maple-b: var(--motif-maple-b);
+  --color-motif-sakura-a: var(--motif-sakura-a);
+  --color-motif-sakura-b: var(--motif-sakura-b);
+  --color-motif-snow-a: var(--motif-snow-a);
+  --color-motif-snow-b: var(--motif-snow-b);
+  --color-motif-coastal-a: var(--motif-coastal-a);
+  --color-motif-coastal-b: var(--motif-coastal-b);
+  --color-motif-ginkgo-a: var(--motif-ginkgo-a);
+  --color-motif-ginkgo-b: var(--motif-ginkgo-b);
+  --color-motif-metro-a: var(--motif-metro-a);
+  --color-motif-metro-b: var(--motif-metro-b);
+  --color-motif-compass-a: var(--motif-compass-a);
+  --color-motif-compass-b: var(--motif-compass-b);
+
+  --shadow-check: var(--check-shadow);
+  --shadow-check-active: var(--check-active-shadow);
+
+  --shadow-elev-panel: var(--elev-panel);
+  --shadow-elev-card: var(--elev-card);
+  --shadow-elev-pin: var(--elev-pin);
+  --shadow-elev-label: var(--elev-label);
+
+  --text-hero: 2.75rem;
+  --text-hero--line-height: 1.05;
+  --text-display: 2rem;
+  --text-display--line-height: 1.1;
+  --text-heading: 1.5rem;
+  --text-heading--line-height: 1.2;
+  --text-title: 1.125rem;
+  --text-title--line-height: 1.3;
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.5;
+  --text-label: 0.8125rem;
+  --text-label--line-height: 1.4;
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1.35;
+}
 
 @theme static {
-  --color-ink: #1b1535;
-  --color-lime: #c6e82f;
-  --color-paper: #ffffff;
-  --color-stage-yellow: #ffc93c;
-  --color-stage-orange: #ff7a1a;
-  --color-stage-purple: #7b61ff;
-  --color-stage-green: #0fae7b;
-  --color-stage-pink: #ff5fa2;
-  --color-danger: #e5484d;
-
-  --radius-card: 20px;
-  --radius-panel: 40px;
-
-  --shadow-float: 0 12px 32px rgba(27, 21, 53, 0.18);
-
-  --font-sans: var(--font-plus-jakarta), var(--font-noto-sc), sans-serif;
-
-  /* The trip screen (/chat): chat column, itinerary panels and the mobile sheet. */
-  --color-trip-ground: #faf6f3;
-  --color-trip-panel: #fff8f7;
-  --color-trip-ink: #1f1d1e;
-  --color-trip-muted: #6b6566;
-  --color-trip-fill: #efe8e4;
-  --color-trip-tile: #f9eae8;
-  --color-trip-line: #e6ddd8;
-  --color-trip-accent: #c8442b;
-  --color-trip-brand: #e5532d;
-  --color-trip-success: #4fa83a;
-  --color-trip-scrim: rgb(24 14 8 / 0.62);
-
-  /* Hue pairs: a light tint for the background, a tone for icons and labels on it. */
-  --color-tint-rose: #ffe1ea;
-  --color-tone-rose: #c22560;
-  --color-tint-violet: #eee8ff;
-  --color-tone-violet: #5a3fd6;
-  --color-tint-sky: #dfeeff;
-  --color-tone-sky: #1a62c0;
-  --color-tint-apricot: #ffe9d9;
-  --color-tone-apricot: #b5500a;
-  --color-tint-olive: #e8f4cc;
-  --color-tone-olive: #3f6b0a;
-
-  --color-map-ground: #f2ede7;
-  --color-map-park: #e4ecd6;
-  --color-map-block: #ece5dd;
-  --color-map-water: #d3e4f1;
-  --color-map-rail: #d9cfc7;
-  --color-map-maple: #f08a24;
+  --font-sans: var(--font-outfit), var(--font-noto-sc), sans-serif;
+  --font-trip: var(--font-outfit), var(--font-noto-sc), sans-serif;
 
   --radius-trip-panel: 36px;
   --radius-trip-lg: 28px;
@@ -59,46 +261,30 @@
 
   --spacing-sheet-strip: 76px;
 
-  --shadow-trip-panel: 0 30px 70px rgb(120 90 70 / 0.16);
-  --shadow-trip-card: 0 8px 20px rgb(190 140 135 / 0.12);
-  --shadow-trip-pin: 0 6px 14px rgb(190 140 135 / 0.22);
-  --shadow-trip-label: 0 4px 10px rgb(70 50 40 / 0.18);
-  --drop-shadow-trip-leaf: 0 3px 5px rgb(70 50 40 / 0.25);
   --text-shadow-trip-cover: 0 2px 12px rgb(24 14 8 / 0.5);
-
-  --font-trip: var(--font-outfit), var(--font-noto-sc), sans-serif;
 }
 
 @layer base {
   body {
-    background: var(--color-paper);
-    color: var(--color-ink);
+    background: var(--surface-canvas);
+    color: var(--text-primary);
     font-family: var(--font-sans);
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-trip-ink);
+    outline: 2px solid var(--text-primary);
     outline-offset: 2px;
   }
 
   /* HeroUI 的聚焦环读取 --focus */
   :root {
-    --focus: var(--color-trip-ink);
-  }
-
-  [data-on-ink] {
-    --focus: var(--color-lime);
-  }
-
-  [data-on-ink] :focus-visible,
-  [data-on-ink]:focus-visible {
-    outline-color: var(--color-lime);
+    --focus: var(--text-primary);
   }
 
   h1,
   h2,
   h3 {
-    letter-spacing: -0.04em;
+    letter-spacing: -0.03em;
   }
 
   html:lang(zh) h1,
@@ -109,13 +295,13 @@
 }
 
 @layer components {
-  /* The phase a reply is in right now: a light band sweeps across the ink text. */
+  /* The phase a reply is in right now: a light band sweeps across the primary text. */
   .trace-shimmer {
     background: linear-gradient(
         90deg,
-        color-mix(in srgb, var(--color-trip-ink) 45%, transparent) 30%,
-        var(--color-trip-ink) 50%,
-        color-mix(in srgb, var(--color-trip-ink) 45%, transparent) 70%
+        color-mix(in srgb, var(--text-primary) 42%, transparent) 30%,
+        var(--text-primary) 50%,
+        color-mix(in srgb, var(--text-primary) 42%, transparent) 70%
       )
       0 0 / 250% 100%;
     background-clip: text;
@@ -127,7 +313,7 @@
     .trace-shimmer {
       animation: none;
       background: none;
-      color: var(--color-trip-ink);
+      color: var(--text-primary);
     }
   }
 
@@ -140,14 +326,14 @@
     }
   }
 
-  /* HeroUI controls in the trip form (incl. its portalled popovers) use the trip screen's ink instead of HeroUI blue. */
+  /* HeroUI controls in the trip form (incl. its portalled popovers) adapt to light and dark theme tokens. */
   .trip-form {
-    --accent: var(--color-trip-ink);
-    --accent-foreground: var(--color-white);
-    --accent-hover: color-mix(in srgb, var(--color-trip-ink) 85%, var(--color-white));
-    --accent-soft: var(--color-trip-fill);
-    --accent-soft-foreground: var(--color-trip-ink);
-    --accent-soft-hover: var(--color-trip-line);
+    --accent: var(--accent-primary);
+    --accent-foreground: var(--text-on-accent);
+    --accent-hover: color-mix(in srgb, var(--accent-primary) 85%, var(--surface-card));
+    --accent-soft: var(--surface-muted);
+    --accent-soft-foreground: var(--text-primary);
+    --accent-soft-hover: var(--border-strong);
   }
 
   /* Travelers stepper drawn as a trip-form chip: replaces HeroUI's field box and 3-column grid. */
@@ -156,20 +342,20 @@
     align-items: center;
     gap: 0.125rem;
     height: auto;
-    min-height: 2.75rem;
+    min-height: 2.5rem;
     padding: 0 0.25rem 0 0.875rem;
-    border: 1px solid var(--color-trip-line);
+    border: 1px solid var(--border-strong);
     border-radius: 9999px;
-    background: var(--color-white);
+    background: var(--surface-card);
     box-shadow: none;
-    color: var(--color-trip-ink);
+    color: var(--text-primary);
     font-size: 0.875rem;
     font-weight: 600;
   }
 
   .trip-form .number-field__group.trip-stepper[data-missing] {
     border-style: dashed;
-    border-color: color-mix(in srgb, var(--color-trip-muted) 50%, transparent);
+    border-color: color-mix(in srgb, var(--text-secondary) 55%, transparent);
   }
 
   .trip-form .trip-stepper .number-field__input {
@@ -185,9 +371,5 @@
     height: 2rem;
     border: 0;
     border-radius: 9999px;
-  }
-
-  .image-placeholder {
-    background: repeating-linear-gradient(135deg, var(--color-paper) 0 10px, color-mix(in srgb, var(--color-ink) 10%, var(--color-paper)) 10px 20px);
   }
 }

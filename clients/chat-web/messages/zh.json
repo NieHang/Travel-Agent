@@ -1,12 +1,23 @@
 {
   "common": {
     "brand": "Hilda",
+    "language": "语言",
     "localeZh": "中",
     "localeEn": "EN",
     "cancel": "取消",
     "close": "关闭",
     "retry": "重试",
-    "loadFailed": "加载失败"
+    "loadFailed": "加载失败",
+    "showLess": "收起",
+    "clearAll": "清空"
+  },
+  "theme": {
+    "label": "外观",
+    "light": "浅色",
+    "dark": "深色",
+    "system": "跟随系统",
+    "switchToDark": "切换到深色模式",
+    "switchToLight": "切换到浅色模式"
   },
   "errors": {
     "generic": "出了点问题，请重试",
@@ -82,6 +93,7 @@
         "organizing": "更新行程面板"
       },
       "took": "用时 {duration}",
+      "thinking": "思考中 {duration}",
       "seconds": "{n} 秒",
       "stopped": "已停止 · {phase}",
       "stoppedPlain": "已停止",

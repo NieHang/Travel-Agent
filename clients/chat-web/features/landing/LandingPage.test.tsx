@@ -1,7 +1,8 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { authStore } from '@/features/auth/auth-store'
 import { peekPendingPrompt } from '@/features/auth/pending-prompt'
+import { THEME_COOKIE } from '@/lib/theme'
 import { makeConversation, makeUser } from '@/test/fixtures'
 import { renderWithProviders } from '@/test/render'
 import { server, apiUrl } from '@/test/server'
@@ -10,8 +11,17 @@ const nav = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }))
 vi.mock('next/navigation', () => ({ useRouter: () => nav }))
 const toast = vi.hoisted(() => vi.fn())
 vi.mock('@/components/ui/toast', () => ({ toast }))
-beforeEach(() => { authStore.setGuest(); nav.push.mockClear(); toast.mockClear() })
-afterEach(() => { authStore.reset(); vi.restoreAllMocks() })
+beforeEach(() => {
+  document.cookie = `${THEME_COOKIE}=; path=/; max-age=0`
+  authStore.setGuest()
+  nav.push.mockClear()
+  toast.mockClear()
+})
+afterEach(() => {
+  cleanup()
+  authStore.reset()
+  vi.restoreAllMocks()
+})
 it('鉴权状态决定入口：登录、进入对话或骨架', () => {
   renderWithProviders(<LandingPage />)
   expect(screen.getByRole('link', { name: '登录' })).toHaveAttribute('href', '/login')
@@ -63,10 +73,17 @@ it('创建失败保留输入、提示失败，不跳转不暂存', async () => {
   await waitFor(() => expect(toast).toHaveBeenCalledWith('发送失败，请重试', { tone: 'danger' }))
   expect(screen.getByRole('textbox')).toHaveValue('京都'); expect(nav.push).not.toHaveBeenCalled(); expect(peekPendingPrompt()).toBeNull()
 })
-it('存储不可用仍跳转，装饰卡片对读屏隐藏', async () => {
+it('存储不可用仍跳转', async () => {
   vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('blocked') })
   const { user } = renderWithProviders(<LandingPage />)
   await user.type(screen.getByRole('textbox'), '京都'); await user.keyboard('{Enter}')
   expect(nav.push).toHaveBeenCalledWith('/login?next=/chat')
-  expect(screen.getByTestId('floating-cards')).toHaveAttribute('aria-hidden', 'true')
+})
+it('顶栏主题切换在浅色与深色模式间切换', async () => {
+  const { user } = renderWithProviders(<LandingPage />)
+  await user.click(screen.getByRole('button', { name: '切换到深色模式' }))
+  expect(document.documentElement.dataset.theme).toBe('dark')
+  expect(screen.getByRole('button', { name: '切换到浅色模式' })).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: '切换到浅色模式' }))
+  expect(document.documentElement.dataset.theme).toBe('light')
 })

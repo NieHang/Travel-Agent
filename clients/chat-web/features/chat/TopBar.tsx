@@ -7,6 +7,7 @@ import { memo, type ReactNode, type Ref } from 'react'
 import { IconSwap } from '@/components/ui/IconSwap'
 import { Logo } from '@/components/ui/Logo'
 import { PillButton } from '@/components/ui/PillButton'
+import { ThemeSwitch } from '@/components/ui/ThemeSwitch'
 import { UserMenu } from './UserMenu'
 
 export const TopBar = memo(function TopBar({
@@ -26,19 +27,27 @@ export const TopBar = memo(function TopBar({
 }) {
   const t = useTranslations('chat')
   return (
-    <header className="flex min-h-16 items-center justify-between gap-4 px-4 py-3 lg:min-h-20 lg:px-8 lg:py-4">
-      <div className="flex items-center gap-1">
-        <PillButton ref={drawerButtonRef} variant="trip-quiet" size="sm" iconOnly aria-label={t('history')} onClick={onToggleDrawer}>
+    <header className="relative z-20 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-border-subtle bg-surface-canvas/85 px-4 backdrop-blur-md lg:px-6">
+      <div className="flex items-center gap-2">
+        <PillButton
+          ref={drawerButtonRef}
+          variant="clear"
+          size="md"
+          iconOnly
+          aria-label={t('history')}
+          onClick={onToggleDrawer}
+        >
           <IconSwap swapKey={drawerOpen ? 'close' : 'menu'}>
-            {drawerOpen ? <X size={20} aria-hidden /> : <Menu size={20} aria-hidden />}
+            {drawerOpen ? <X size={18} aria-hidden /> : <Menu size={18} aria-hidden />}
           </IconSwap>
         </PillButton>
-        <Link href="/" className="inline-flex min-h-11 items-center">
+        <Link href="/" className="inline-flex h-10 items-center">
           <Logo variant="trip" />
         </Link>
       </div>
       {center}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2">
+        <ThemeSwitch size="md" />
         <UserMenu />
         {right}
       </div>

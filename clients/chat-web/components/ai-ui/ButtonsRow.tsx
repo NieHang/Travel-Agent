@@ -20,8 +20,8 @@ export function ButtonsRow({ component, onCommand }: {
       {buttons.map((button) => (
         <PillButton
           key={button.command}
-          variant={PRIMARY[button.command] ? 'trip-ink' : 'trip-outline'}
-          size="sm"
+          variant={PRIMARY[button.command] ? 'primary' : 'secondary'}
+          size="md"
           loading={!onCommand && clicked === button.command}
           disabled={!onCommand && clicked !== button.command}
           onClick={() => {

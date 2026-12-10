@@ -6,6 +6,8 @@ import { Suspense, useEffect, type ReactNode } from 'react'
 import { BrandLoader } from '@/components/ui/BrandLoader'
 import { LocaleSwitch } from '@/components/ui/LocaleSwitch'
 import { Logo } from '@/components/ui/Logo'
+import { StageGrid } from '@/components/ui/StageGrid'
+import { ThemeSwitch } from '@/components/ui/ThemeSwitch'
 import { useAuth } from '@/features/auth/auth-store'
 import { safeNext } from '@/features/auth/safe-next'
 
@@ -21,14 +23,18 @@ function AuthShell({ children }: { children: ReactNode }) {
 
   if (auth.status !== 'guest') return <BrandLoader />
   return (
-    <div className="flex min-h-dvh flex-col bg-stage-yellow">
-      <header className="flex items-center justify-between px-4 py-4 sm:px-8">
-        <Link href="/" className="inline-flex min-h-11 items-center">
+    <div className="relative isolate flex min-h-dvh flex-col overflow-hidden bg-surface-canvas text-text-primary">
+      <StageGrid cols={17} rows={11} />
+      <header className="relative z-10 mx-auto flex w-full max-w-6xl items-center justify-between px-5 py-4 sm:px-8">
+        <Link href="/" className="inline-flex h-10 items-center rounded-full">
           <Logo />
         </Link>
-        <LocaleSwitch />
+        <div className="flex items-center gap-2">
+          <LocaleSwitch />
+          <ThemeSwitch size="md" />
+        </div>
       </header>
-      <main className="flex flex-1 items-center justify-center px-4 pb-12">
+      <main className="relative z-10 flex flex-1 items-center justify-center px-4 pb-12">
         {children}
       </main>
     </div>

@@ -1,5 +1,6 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "ignorePatterns": ["components/liquid-glass/**"],
   "plugins": ["eslint", "typescript", "unicorn", "oxc", "react", "nextjs"],
   "rules": {
     "react/rules-of-hooks": "error",

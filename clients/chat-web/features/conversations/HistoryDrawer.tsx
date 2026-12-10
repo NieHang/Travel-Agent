@@ -3,11 +3,12 @@
 import { useReducedMotion } from '@/lib/use-reduced-motion'
 
 import { Drawer } from '@heroui/react'
-import { MessagesSquare, SearchX, X } from 'lucide-react'
+import { MessagesSquare, Search, SearchX, X } from 'lucide-react'
 import { AnimatePresence, motion, useIsPresent } from 'motion/react'
 import { useRouter } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { useEffect, useRef, useState, type RefObject } from 'react'
+import { GlassInput } from '@/components/liquid-glass/glass-input'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { PillButton } from '@/components/ui/PillButton'
@@ -34,7 +35,6 @@ function DrawerContent({ onClose, activeId, isBlankNewChat }: Omit<Props, 'open'
   const query = useConversations(q)
   const { hasNextPage, isFetching, isFetchNextPageError, fetchNextPage } = query
   const deletion = useDeleteConversation()
-  const input = useRef<HTMLInputElement>(null)
   const rows = useRef<(HTMLButtonElement | null)[]>([])
   const root = useRef<HTMLDivElement>(null)
   const sentinel = useRef<HTMLDivElement>(null)
@@ -54,23 +54,39 @@ function DrawerContent({ onClose, activeId, isBlankNewChat }: Omit<Props, 'open'
   const visit = (path: string) => { router.push(path); onClose() }
   return (
     <>
-      <PillButton variant="trip-ink" onClick={() => {
-        if (isBlankNewChat) onClose(); else visit('/chat')
-      }}>{t('newChat')}</PillButton>
-      <div className="flex items-center rounded-full border border-trip-line bg-white pl-4">
-        <input ref={input} autoFocus type="search" aria-label={t('search')} placeholder={t('search')}
-          value={search} onChange={(event) => setSearch(event.target.value)}
-          className="min-h-11 min-w-0 flex-1 bg-transparent outline-none" />
-        {search ? <PillButton variant="trip-quiet" size="sm" iconOnly aria-label={t('clear')}
-          onClick={() => { setSearch(''); input.current?.focus() }}><X size={20} aria-hidden /></PillButton> : null}
-      </div>
+      <PillButton
+        variant="primary"
+        size="md"
+        block
+        onClick={() => {
+          if (isBlankNewChat) onClose()
+          else visit('/chat')
+        }}
+      >
+        {t('newChat')}
+      </PillButton>
+      <GlassInput
+        autoFocus
+        type="search"
+        size="md"
+        material="tinted"
+        start={<Search aria-hidden />}
+        clearable
+        clearLabel={t('clear')}
+        aria-label={t('search')}
+        placeholder={t('search')}
+        value={search}
+        onValueChange={setSearch}
+        className="w-full border border-border-subtle bg-surface-muted/60 text-text-primary"
+        inputClassName="[&::-webkit-search-cancel-button]:hidden"
+      />
       <div
         ref={root}
         data-slot="drawer-body"
         style={{ touchAction: 'pan-y' }}
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+        className="-mx-4 min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-2"
       >
-        <ul aria-label={t('search')} className="flex flex-col gap-2">
+        <ul aria-label={t('search')} className="flex flex-col gap-1.5 pr-1 pb-4">
           <AnimatePresence initial={false}>
             {items.map((conversation, index) => <ConversationItem key={conversation.id} conversation={conversation}
               active={conversation.id === activeId} rowRef={(element) => { rows.current[index] = element }}
@@ -80,10 +96,10 @@ function DrawerContent({ onClose, activeId, isBlankNewChat }: Omit<Props, 'open'
           </AnimatePresence>
         </ul>
         {query.isPending || query.isFetchingNextPage ? <div aria-hidden className="flex flex-col gap-2">
-          {[0, 1, 2].map((index) => <div key={index} data-testid="drawer-skeleton"><Skeleton className="h-14 rounded-trip-sm" /></div>)}
+          {[0, 1, 2].map((index) => <div key={index} data-testid="drawer-skeleton"><Skeleton className="h-14 rounded-2xl" /></div>)}
         </div> : null}
         {query.isError && !query.isFetching ? <div className="flex flex-col items-center gap-2 py-4">
-          <p>{tc('loadFailed')}</p><PillButton variant="trip-ink" size="sm" onClick={() => {
+          <p className="text-label text-text-secondary">{tc('loadFailed')}</p><PillButton variant="primary" size="sm" onClick={() => {
             if (query.isFetchNextPageError) void fetchNextPage(); else void query.refetch()
           }}>{tc('retry')}</PillButton>
         </div> : !query.isPending && items.length === 0 ? <EmptyState icon={q ? SearchX : MessagesSquare} title={q ? t('noMatch') : t('empty')} /> : null}
@@ -125,7 +141,7 @@ function DrawerLayer({ onClose, ...props }: Omit<Props, 'open' | 'returnFocusRef
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         transition={tweens.fade}
-        className="fixed inset-0 bg-trip-scrim"
+        className="fixed inset-0 bg-surface-scrim"
       />
       <Drawer.Content placement="left" className="z-50">
         <motion.div
@@ -137,7 +153,7 @@ function DrawerLayer({ onClose, ...props }: Omit<Props, 'open' | 'returnFocusRef
         >
           <Drawer.Dialog
             aria-label={t('history')}
-            className="h-full w-full max-w-none translate-none gap-4 rounded-none bg-trip-panel p-4 font-trip text-trip-ink shadow-trip-panel outline-none transition-none"
+            className="h-full w-full max-w-none translate-none gap-4 rounded-none border-r border-border-subtle bg-surface-panel p-4 text-text-primary outline-none transition-none"
           >
             <div
               ref={(element) => {
@@ -146,8 +162,8 @@ function DrawerLayer({ onClose, ...props }: Omit<Props, 'open' | 'returnFocusRef
               }}
               className="flex justify-end"
             >
-              <PillButton variant="trip-quiet" iconOnly aria-label={tc('close')} onClick={onClose}>
-                <X size={20} aria-hidden />
+              <PillButton variant="secondary" size="md" iconOnly aria-label={tc('close')} onClick={onClose}>
+                <X size={18} aria-hidden />
               </PillButton>
             </div>
             <DrawerContent {...props} onClose={onClose} />

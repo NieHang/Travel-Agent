@@ -3,7 +3,6 @@ import { registerViaUi, expectNoSeriousViolations } from './helpers'
 test.use({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true })
 test('375px 下落地页无溢出，聊天可打开行程并切换面板和抽屉', async ({ page }, testInfo) => {
   await page.goto('/')
-  await expect(page.getByTestId('floating-cards')).toBeHidden()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   await registerViaUi(page)
   await expect(page.getByRole('tab', { name: '酒店' })).toHaveCount(0)

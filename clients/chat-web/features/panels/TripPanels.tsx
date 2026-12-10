@@ -24,7 +24,7 @@ export function PanelTabs({ tabs, tab, onChange }: { tabs: PanelTab[]; tab: Pane
 export function SaveTripButton({ block = false }: { block?: boolean }) {
   const t = useTranslations('panels')
   return (
-    <PillButton variant="trip-ink" size={block ? 'lg' : 'md'} block={block} onClick={() => toast(t('saveTripSoon'))}>
+    <PillButton variant="primary" size={block ? 'lg' : 'md'} block={block} onClick={() => toast(t('saveTripSoon'))}>
       <Bookmark size={16} aria-hidden />
       {t('saveTrip')}
     </PillButton>

@@ -55,10 +55,15 @@ export const LiveTripPanels = memo(function LiveTripPanels({
   }
   // While writing, every date gets a day, written or not, so the picker does not grow as days arrive.
   const dayCount = data ? Math.max(data.days.length, writing ? (tripDays(data) ?? 0) : 0) : 0
+  const hasCover = Boolean(data?.coverImage)
   return (
-    <div data-testid="live-trip-panel" className="flex flex-col text-trip-ink">
+    <div data-testid="live-trip-panel" className="flex flex-col bg-surface-panel text-text-primary">
       <TripCover data={data} />
-      <div className="relative -mt-9 flex flex-col gap-6 rounded-t-trip-panel bg-trip-panel px-5 pt-5 pb-8 lg:gap-7 lg:px-8 lg:pt-7 lg:pb-9">
+      <div
+        className={`relative flex flex-col gap-6 bg-surface-panel px-6 pb-8 lg:gap-7 lg:px-8 lg:pb-9 ${
+          hasCover ? '-mt-8 rounded-t-[28px] pt-6 lg:pt-7' : 'pt-5 lg:pt-6'
+        }`}
+      >
         {tabs}
         <TabBody
           tab={tab}
@@ -119,7 +124,7 @@ function TabBody({ tab, data, draft, markPlayed, busy, onCommand, conversationId
           <div aria-busy className="flex flex-col gap-4">
             <Skeleton className="h-8 w-1/2" />
             <div className="grid gap-3">
-              {[0, 1, 2].map((i) => <Skeleton key={i} className="h-[68px] rounded-trip-md!" />)}
+              {[0, 1, 2].map((i) => <Skeleton key={i} className="h-[64px] rounded-[16px]!" />)}
             </div>
           </div>
         )
@@ -143,7 +148,7 @@ function TabBody({ tab, data, draft, markPlayed, busy, onCommand, conversationId
 
 function MarkdownCard({ content }: { content: string }) {
   return (
-    <div className="rounded-trip-md bg-white p-5 text-[15px] shadow-trip-card">
+    <div className="rounded-[20px] border border-border-subtle bg-surface-card p-5 text-body">
       <Markdown content={content} />
     </div>
   )
@@ -209,14 +214,14 @@ function Offer({ item }: { item: ResultItem }) {
     <div className="flex flex-wrap items-center justify-between gap-3">
       {item.price ? (
         <p>
-          <span className="text-2xl font-bold">
+          <span className="text-heading font-bold tabular-nums">
             {format.number(item.price.amount, { style: 'currency', currency: item.price.currency, maximumFractionDigits: 0 })}
           </span>
-          <span className="ml-1.5 text-[13px] text-trip-muted">{t('perNight')}</span>
+          <span className="ml-1.5 text-label text-text-secondary">{t('perNight')}</span>
         </p>
       ) : null}
       {item.url ? (
-        <PillLink href={item.url} variant="trip-soft" size="sm">
+        <PillLink href={item.url} variant="secondary" size="sm">
           {t('book', { hotel: item.title.translation ?? item.title.original })}
         </PillLink>
       ) : null}

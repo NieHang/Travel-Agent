@@ -1,25 +1,33 @@
 import { act } from '@testing-library/react'
+import { afterEach, describe, expect, it } from 'vitest'
+import { toast as glassToast } from '@/components/liquid-glass/glass-toast'
 import { renderWithProviders } from '@/test/render'
 import { Toaster, toast } from './toast'
 
 describe('toast', () => {
-  it('toast("x") 后页面出现 role=status 的 x，没有警示图标', async () => {
-    const { findByRole } = renderWithProviders(<Toaster />)
+  afterEach(() => {
+    act(() => {
+      glassToast.dismiss()
+    })
+  })
+
+  it('toast("x") 显示通知文本且不带错误图标', async () => {
+    const { findByText } = renderWithProviders(<Toaster />)
     act(() => {
       toast('x')
     })
-    const status = await findByRole('status')
-    expect(status).toHaveTextContent('x')
-    expect(status.closest('[data-slot="toast"]')?.querySelector('svg')).toBeNull()
+    const message = await findByText('x')
+    expect(message).toBeVisible()
+    expect(message.closest('[role="alert"]')).toBeNull()
   })
 
-  it('danger 色调同样以 role=status 出现，消息前有警示图标', async () => {
+  it('danger 色调以错误通知呈现', async () => {
     const { findByText } = renderWithProviders(<Toaster />)
     act(() => {
       toast('出错了', { tone: 'danger' })
     })
-    const status = (await findByText('出错了')).closest('[role="status"]')
-    expect(status).not.toBeNull()
-    expect(status?.closest('[data-slot="toast"]')?.querySelector('svg')).not.toBeNull()
+    const message = await findByText('出错了')
+    expect(message).toBeVisible()
+    expect(message.closest('[data-type="error"]')).not.toBeNull()
   })
 })

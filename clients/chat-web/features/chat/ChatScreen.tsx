@@ -16,6 +16,7 @@ import {
   type ReactNode,
 } from 'react'
 import { PillButton } from '@/components/ui/PillButton'
+import { StageGrid } from '@/components/ui/StageGrid'
 import { toast } from '@/components/ui/toast'
 import { ApiRequestError } from '@/features/auth/api-client'
 import { useAuth } from '@/features/auth/auth-store'
@@ -70,7 +71,7 @@ function SuggestionChips({ onPick }: { onPick: (text: string) => void }) {
       {Array.from({ length: CHIP_COUNT }, (_, i) => {
         const text = t(`chips.${i}`)
         return (
-          <PillButton key={i} variant="trip-outline" size="sm" onClick={() => onPick(text)}>
+          <PillButton key={i} variant="clear" size="sm" onClick={() => onPick(text)}>
             {text}
           </PillButton>
         )
@@ -309,8 +310,8 @@ export function ChatScreen(): ReactNode {
   } else if (notFound) {
     body = (
       <div className="m-auto flex flex-col items-center gap-4 text-center">
-        <p className="text-2xl font-bold">{t('notFound')}</p>
-        <PillButton variant="trip-ink" onClick={() => router.push('/chat')}>
+        <p className="text-heading font-bold text-text-primary">{t('notFound')}</p>
+        <PillButton variant="primary" size="md" onClick={() => router.push('/chat')}>
           {t('startNew')}
         </PillButton>
       </div>
@@ -318,16 +319,17 @@ export function ChatScreen(): ReactNode {
   } else if (query.isError) {
     body = (
       <div className="m-auto flex flex-col items-center gap-4 text-center">
-        <p className="text-[15px] font-bold">{tc('loadFailed')}</p>
-        <PillButton variant="trip-ink" onClick={() => void query.refetch()}>
+        <p className="text-body font-bold text-text-primary">{tc('loadFailed')}</p>
+        <PillButton variant="primary" size="md" onClick={() => void query.refetch()}>
           {tc('retry')}
         </PillButton>
       </div>
     )
   } else if (isNewChat) {
     body = (
-      <div className="m-auto flex flex-col items-center gap-6 text-center">
-        <h1 className="text-[32px] leading-tight font-bold tracking-[-0.5px]">
+      <div className="relative isolate m-auto flex w-full flex-col items-center gap-6 overflow-hidden px-2 py-12 text-center">
+        <StageGrid cols={11} rows={7} />
+        <h1 className="text-display font-bold tracking-[-0.03em] text-text-primary">
           {t('greeting', { nickname })}
         </h1>
         {input === '' && !generating ? <SuggestionChips onPick={pickChip} /> : null}
@@ -336,7 +338,10 @@ export function ChatScreen(): ReactNode {
   }
 
   return (
-    <div data-testid="chat-screen" className="flex h-dvh flex-col overflow-hidden bg-trip-ground font-trip text-trip-ink">
+    <div
+      data-testid="chat-screen"
+      className="relative grid h-dvh grid-rows-[auto_minmax(0,1fr)] overflow-hidden bg-surface-canvas text-text-primary"
+    >
       <TopBar
         center={topBarCenter}
         right={topBarRight}
@@ -353,9 +358,12 @@ export function ChatScreen(): ReactNode {
           returnFocusRef={drawerButtonRef}
         />
       ) : null}
-      <div className="flex min-h-0 flex-1 gap-8 px-4 pb-4 lg:px-8 lg:pt-2 lg:pb-10">
-        <section aria-labelledby={chatLabelId} className="flex min-h-0 w-full min-w-0 flex-col gap-3 lg:max-w-[420px] lg:flex-[1_1_340px]">
-          <span id={chatLabelId} className="px-0.5 pt-1 pb-2 text-[13px] text-trip-muted">
+      <div className="relative flex min-h-0">
+        <section
+          aria-labelledby={chatLabelId}
+          className="flex min-h-0 w-full min-w-0 flex-col gap-3 bg-surface-canvas px-4 pt-3 pb-4 lg:max-w-[460px] lg:flex-[1_1_380px] lg:border-r lg:border-border-subtle lg:px-6 lg:pb-6"
+        >
+          <span id={chatLabelId} className="px-1 pt-0.5 text-label font-medium text-text-secondary">
             {t('conversation')}
           </span>
           <div className="relative flex min-h-0 flex-1 flex-col">
@@ -376,21 +384,22 @@ export function ChatScreen(): ReactNode {
               {body}
             </MessageList>
             {stick.atBottom ? null : (
-              <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 rounded-full shadow-trip-pin">
+              <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2">
                 <PillButton
-                  variant="trip-white"
+                  variant="clear"
+                  size="sm"
                   iconOnly
                   aria-label={t('jumpToLatest')}
                   onClick={stick.scrollToBottom}
                 >
-                  <ArrowDown size={20} aria-hidden />
+                  <ArrowDown size={16} aria-hidden />
                 </PillButton>
               </div>
             )}
           </div>
           {!isDesktop ? (
             <PillButton
-              variant="trip-outline"
+              variant="secondary"
               size="sm"
               onClick={openSheet}
             >
@@ -408,7 +417,10 @@ export function ChatScreen(): ReactNode {
           />
         </section>
         {isDesktop ? (
-          <aside aria-label={tp('live.title')} className="min-h-0 min-w-0 flex-[2_1_560px] overflow-x-hidden overflow-y-auto rounded-trip-panel bg-trip-panel shadow-trip-panel [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <aside
+            aria-label={tp('live.title')}
+            className="min-h-0 min-w-0 flex-[2_1_560px] overflow-x-hidden overflow-y-auto bg-surface-panel [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
             <LiveTripPanels
               key={viewId ?? 'new'}
               tab={shownTab}

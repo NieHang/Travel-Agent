@@ -1,12 +1,23 @@
 {
   "common": {
     "brand": "Hilda",
+    "language": "Language",
     "localeZh": "中",
     "localeEn": "EN",
     "cancel": "Cancel",
     "close": "Close",
     "retry": "Retry",
-    "loadFailed": "Couldn't load"
+    "loadFailed": "Couldn't load",
+    "showLess": "Show less",
+    "clearAll": "Clear"
+  },
+  "theme": {
+    "label": "Theme",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System",
+    "switchToDark": "Switch to dark mode",
+    "switchToLight": "Switch to light mode"
   },
   "errors": {
     "generic": "Something went wrong. Try again",
@@ -82,6 +93,7 @@
         "organizing": "Updating trip panels"
       },
       "took": "Took {duration}",
+      "thinking": "Thinking {duration}",
       "seconds": "{n}s",
       "stopped": "Stopped · {phase}",
       "stoppedPlain": "Stopped",

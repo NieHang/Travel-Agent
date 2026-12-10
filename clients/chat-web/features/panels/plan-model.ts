@@ -101,17 +101,6 @@ export function stayRun(view: TripView, dayIndex: number): StayRun | null {
   }
 }
 
-/** Stops cycle through three hues; a stop's time circle and its map label share one. */
-const STOP_HUES = [
-  { tint: 'bg-tint-violet', tone: 'text-tone-violet', solid: 'bg-tone-violet' },
-  { tint: 'bg-tint-apricot', tone: 'text-tone-apricot', solid: 'bg-tone-apricot' },
-  { tint: 'bg-tint-sky', tone: 'text-tone-sky', solid: 'bg-tone-sky' },
-] as const
-
-export function stopHue(index: number) {
-  return STOP_HUES[index % STOP_HUES.length]
-}
-
 /** A stop on the decorative map, in percent of its width and height. */
 export type MapPin = { name: string; image: string | null; x: number; y: number }
 
