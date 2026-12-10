@@ -21,16 +21,16 @@ export type ReplyStatus = Message['status'] | 'running'
 const WAVE_COLS = 32
 const WAVE_ROWS = 9
 
-// Collapsed pill geometry: 36px pill height, 74px pixel pocket on the left.
+// Collapsed pill geometry: 36px pill height, 84px pixel pocket on the left.
 const PILL_LEFT_X = 12
-const PILL_POCKET_W = 74
+const PILL_POCKET_W = 84
 const PILL_BASELINE_Y = 25.5
 const PILL_ROW_PITCH = 2.2
-const COLLAPSED_CELL = 1.65
+const COLLAPSED_CELL = 1.75
 
-// Expanded vertical gutter geometry: spine rests at x=18 so the bottom leftward overshoot (x≈2..3px) never clips.
-const GUTTER_W = 50
-const REST_X = 18
+// Expanded vertical gutter geometry: spine rests at x=26 so the bottom 23px leftward whip (x≈3px) never clips.
+const GUTTER_W = 58
+const REST_X = 26
 const REST_TOP_Y = 48
 const EXPANDED_ROW_PITCH = 3.8
 const EXPANDED_CELL = 3.0
@@ -38,9 +38,9 @@ const EXPANDED_CELL = 3.0
 // Sub-stepping keeps the stiff underdamped springs numerically identical across 60Hz/120Hz/240Hz displays.
 const SUBSTEP_DT = 1 / 240
 const MAX_FRAME_DT = 0.05
-const SWEEP_BAND_ROWS = 10.5
-const SWEEP_DELAY_MS = 465
-const SWEEP_DURATION_MS = 380
+const SWEEP_BAND_ROWS = 11
+const SWEEP_DELAY_MS = 690
+const SWEEP_DURATION_MS = 460
 
 const EASE_OUT = [0.22, 1, 0.36, 1] as const
 
@@ -166,20 +166,20 @@ function stepParticleSim(sim: ParticleSim, frameDt: number): boolean {
     const t = sim.elapsed
 
     if (sim.mode === 'expanding') {
-      // Staggered left-to-right launch where Y leads X by ~80ms:
-      // naturally creates the open-top U-loop (~150ms), J-hook (~250ms), and underdamped leftward whip (~370ms),
-      // while asymmetric return damping brings the tail dead-straight with zero rightward bounce (~500ms).
-      const omegaY = 26
-      const zetaY = 0.88
-      const omegaXOut = 20.5
-      const zetaXOut = 0.38
-      const omegaXReturn = 25
+      // Staggered left-to-right launch where Y leads X by ~135ms:
+      // naturally forms a readable open-top U-loop (~220ms), J-hook (~380ms), and 23px leftward whip (~560ms),
+      // while asymmetric return damping brings the tail dead-straight with zero rightward bounce (~780ms).
+      const omegaY = 15.5
+      const zetaY = 0.86
+      const omegaXOut = 12.2
+      const zetaXOut = 0.33
+      const omegaXReturn = 17.5
       const zetaXReturn = 0.96
 
       for (const p of sim.particles) {
         const u = p.col / (WAVE_COLS - 1)
-        const delayY = u * 0.13 + p.row * 0.0012
-        const delayX = delayY + 0.08 + p.row * 0.006
+        const delayY = u * 0.21 + p.row * 0.002
+        const delayX = delayY + 0.135 + p.row * 0.011
 
         if (t >= delayY) {
           const dy = p.ey - p.y
@@ -198,36 +198,16 @@ function stepParticleSim(sim: ParticleSim, frameDt: number): boolean {
           p.x += p.vx * dt
         }
 
-        const sizeP = clamp01((t - delayY) / 0.17)
+        const sizeP = clamp01((t - delayY) / 0.24)
         p.size = COLLAPSED_CELL + (EXPANDED_CELL - COLLAPSED_CELL) * sizeP
       }
     } else if (sim.mode === 'collapsing') {
-      // Nearly simultaneous critically-damped return produces the 45° diagonal streaming ribbon back into the pill.
-      const omega = 28
-      const zeta = 0.9
-      for (const p of sim.particles) {
-        const u = p.col / (WAVE_COLS - 1)
-        const delay = u * 0.025 + p.row * 0.0015
-        if (t >= delay) {
-          const dx = p.cx - p.x
-          const dy = p.cy - p.y
-          const ax = omega * omega * dx - 2 * zeta * omega * p.vx
-          const ay = omega * omega * dy - 2 * zeta * omega * p.vy
-          p.vx += ax * dt
-          p.vy += ay * dt
-          p.x += p.vx * dt
-          p.y += p.vy * dt
-        }
-        const sizeP = clamp01((t - delay) / 0.15)
-        p.size = EXPANDED_CELL + (COLLAPSED_CELL - EXPANDED_CELL) * sizeP
-      }
-    } else if (sim.mode === 'coalescing') {
-      // Live thinking matrix coalesces leftward into the compact pill waveform.
-      const omega = 23
+      // Nearly simultaneous critically-damped return produces a clear ~320ms 45° diagonal streaming ribbon back into the pill.
+      const omega = 16.5
       const zeta = 0.88
       for (const p of sim.particles) {
         const u = p.col / (WAVE_COLS - 1)
-        const delay = u * 0.09 + p.row * 0.005
+        const delay = u * 0.055 + p.row * 0.003
         if (t >= delay) {
           const dx = p.cx - p.x
           const dy = p.cy - p.y
@@ -239,12 +219,32 @@ function stepParticleSim(sim: ParticleSim, frameDt: number): boolean {
           p.y += p.vy * dt
         }
         const sizeP = clamp01((t - delay) / 0.22)
+        p.size = EXPANDED_CELL + (COLLAPSED_CELL - EXPANDED_CELL) * sizeP
+      }
+    } else if (sim.mode === 'coalescing') {
+      // Live thinking matrix coalesces leftward into the compact pill waveform.
+      const omega = 16
+      const zeta = 0.88
+      for (const p of sim.particles) {
+        const u = p.col / (WAVE_COLS - 1)
+        const delay = u * 0.12 + p.row * 0.006
+        if (t >= delay) {
+          const dx = p.cx - p.x
+          const dy = p.cy - p.y
+          const ax = omega * omega * dx - 2 * zeta * omega * p.vx
+          const ay = omega * omega * dy - 2 * zeta * omega * p.vy
+          p.vx += ax * dt
+          p.vy += ay * dt
+          p.x += p.vx * dt
+          p.y += p.vy * dt
+        }
+        const sizeP = clamp01((t - delay) / 0.26)
         p.size = 2.3 + (COLLAPSED_CELL - 2.3) * sizeP
       }
     }
   }
 
-  const minWait = sim.mode === 'expanding' ? 0.42 : sim.mode === 'coalescing' ? 0.32 : 0.2
+  const minWait = sim.mode === 'expanding' ? 0.68 : sim.mode === 'coalescing' ? 0.44 : 0.3
   if (sim.elapsed < minWait) return false
 
   let maxErr = 0
@@ -259,7 +259,7 @@ function stepParticleSim(sim: ParticleSim, frameDt: number): boolean {
     if (vel > maxVel) maxVel = vel
   }
 
-  const maxTime = sim.mode === 'expanding' ? 0.85 : 0.6
+  const maxTime = sim.mode === 'expanding' ? 1.15 : 0.75
   if ((maxErr < 0.25 && maxVel < 2.5) || sim.elapsed >= maxTime) {
     snapSimToRest(sim, toExpanded)
     return true
@@ -636,8 +636,8 @@ export function ReplyTrace({
               reduced
                 ? { duration: 0 }
                 : isExpanded
-                  ? { duration: 0.17, delay: 0.14, ease: EASE_OUT }
-                  : { duration: 0.22, ease: EASE_OUT }
+                  ? { duration: 0.26, delay: 0.22, ease: EASE_OUT }
+                  : { duration: 0.3, ease: EASE_OUT }
             }
             className="block h-5 shrink-0"
           />
@@ -674,14 +674,14 @@ export function ReplyTrace({
               reduced
                 ? { duration: 0.14 }
                 : {
-                    height: { duration: 0.34, ease: EASE_OUT },
-                    opacity: { duration: 0.09 },
+                    height: { duration: 0.48, ease: EASE_OUT },
+                    opacity: { duration: 0.1 },
                   }
             }
             className="w-full overflow-hidden"
           >
             <div className="pt-3">
-              <div className="grid grid-cols-[50px_minmax(0,1fr)] items-stretch gap-x-3">
+              <div className="grid grid-cols-[58px_minmax(0,1fr)] items-stretch gap-x-3">
                 <div aria-hidden style={{ width: GUTTER_W }} />
                 <ol ref={listRef} className="flex min-w-0 flex-col divide-y divide-border-subtle">
                   {steps.map((step, i) => {
@@ -693,14 +693,14 @@ export function ReplyTrace({
                       <motion.li
                         key={step.phase + step.at}
                         // Stays visually blank (0.004 satisfies jsdom visibility) during the drop & whip,
-                        // then fades in softly right as the waveform straightens (~465ms).
+                        // then fades in softly right as the waveform straightens (~690ms).
                         initial={reduced ? false : { opacity: 0.004 }}
                         animate={{ opacity: 1 }}
-                        exit={reduced ? undefined : { opacity: 0, transition: { duration: 0.08 } }}
+                        exit={reduced ? undefined : { opacity: 0, transition: { duration: 0.09 } }}
                         transition={
                           reduced
                             ? { duration: 0 }
-                            : { duration: 0.24, delay: 0.46 + i * 0.02, ease: EASE_OUT }
+                            : { duration: 0.28, delay: 0.69 + i * 0.03, ease: EASE_OUT }
                         }
                         onPointerEnter={(e) => {
                           if (e.pointerType === 'mouse') setHoveredStep(i)
@@ -739,7 +739,7 @@ export function ReplyTrace({
                   transition={
                     reduced
                       ? { duration: 0 }
-                      : { duration: 0.24, delay: 0.46 + steps.length * 0.02, ease: EASE_OUT }
+                      : { duration: 0.28, delay: 0.69 + steps.length * 0.03, ease: EASE_OUT }
                   }
                 >
                   <Verification data={trace.verification} />
