@@ -6,6 +6,7 @@ export interface RoutePerfResult {
   jsFiles: number
   lcpMs: number
   cls: number
+  idleRafCalls: number
   p95FrameMs: number
   webglContexts: number
   htmlAttr: {
@@ -20,6 +21,8 @@ const baseUrl = process.env.PERF_BASE_URL ?? 'http://127.0.0.1:3109'
 const outPath = process.env.PERF_OUT ?? 'perf-result.json'
 const routes = (process.env.PERF_ROUTES ?? '/,/login,/register').split(',')
 const themeCookie = process.env.PERF_THEME ?? ''
+const mockAuth = process.env.PERF_AUTH === '1'
+const NOW = '2026-12-10T04:00:00.000Z'
 
 async function run(): Promise<void> {
   const browser = await chromium.launch({
@@ -48,9 +51,36 @@ async function run(): Promise<void> {
       }
 
       const page = await context.newPage()
-      await page.route('**/api/auth/refresh', (r) =>
-        r.fulfill({ status: 401, contentType: 'application/json', body: '{}' }),
-      )
+      const cors = {
+        'access-control-allow-origin': baseUrl,
+        'access-control-allow-credentials': 'true',
+        'access-control-allow-headers': '*',
+        'access-control-allow-methods': '*',
+      }
+      await page.route('**/api/**', (r) => {
+        if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors })
+        const url = r.request().url()
+        if (url.includes('/api/auth/refresh')) {
+          if (!mockAuth) {
+            return r.fulfill({ status: 401, headers: cors, contentType: 'application/json', body: '{}' })
+          }
+          return r.fulfill({
+            status: 200,
+            headers: cors,
+            contentType: 'application/json',
+            body: JSON.stringify({
+              accessToken: 'perf-token',
+              user: { id: 'u1', email: 'perf@example.com', nickname: 'Ann', locale: 'zh', createdAt: NOW },
+            }),
+          })
+        }
+        return r.fulfill({
+          status: 200,
+          headers: cors,
+          contentType: 'application/json',
+          body: JSON.stringify({ items: [], nextCursor: null }),
+        })
+      })
 
       const jsBytes = { encoded: 0, files: 0 }
       const consoleErrors: string[] = []
@@ -61,9 +91,16 @@ async function run(): Promise<void> {
 
       await page.addInitScript(() => {
         const w = window as unknown as {
-          __perf: { lcp: number; cls: number; webglContexts: number }
+          __perf: { lcp: number; cls: number; webglContexts: number; rafCount: number; countingRaf: boolean }
         }
-        w.__perf = { lcp: 0, cls: 0, webglContexts: 0 }
+        w.__perf = { lcp: 0, cls: 0, webglContexts: 0, rafCount: 0, countingRaf: false }
+
+        const origRaf = window.requestAnimationFrame.bind(window)
+        window.requestAnimationFrame = (cb: FrameRequestCallback) => {
+          if (w.__perf.countingRaf) w.__perf.rafCount += 1
+          return origRaf(cb)
+        }
+
         const origGetContext = Reflect.get(
           HTMLCanvasElement.prototype,
           'getContext',
@@ -110,12 +147,19 @@ async function run(): Promise<void> {
       })
 
       await page.goto(`${baseUrl}${route}`, { waitUntil: 'networkidle' })
-      await page.waitForTimeout(1200)
+      // Wait for entrance springs to settle before sampling the 2s idle window.
+      await page.waitForTimeout(1600)
 
       const metrics = await page.evaluate(async () => {
         const w = window as unknown as {
-          __perf: { lcp: number; cls: number; webglContexts: number }
+          __perf: { lcp: number; cls: number; webglContexts: number; rafCount: number; countingRaf: boolean }
         }
+        w.__perf.rafCount = 0
+        w.__perf.countingRaf = true
+        await new Promise<void>((resolve) => setTimeout(resolve, 2000))
+        w.__perf.countingRaf = false
+        const idleRafCalls = w.__perf.rafCount
+
         const frames: number[] = []
         await new Promise<void>((resolve) => {
           let prev = performance.now()
@@ -133,6 +177,7 @@ async function run(): Promise<void> {
         return {
           lcpMs: Math.round(w.__perf.lcp),
           cls: Number(w.__perf.cls.toFixed(4)),
+          idleRafCalls,
           p95FrameMs: Number(p95.toFixed(2)),
           webglContexts: w.__perf.webglContexts,
           htmlAttr: {

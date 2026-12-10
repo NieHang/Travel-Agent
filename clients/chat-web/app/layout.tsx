@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Plus_Jakarta_Sans, Noto_Sans_SC, Outfit } from "next/font/google";
+import { Noto_Sans_SC, Outfit } from "next/font/google";
 import { cookies, headers } from "next/headers";
 import { IntlProvider } from "./intl-provider";
 import { Providers } from "./providers";
@@ -7,12 +7,6 @@ import { LOCALE_COOKIE, resolveLocale } from "@/i18n/locale";
 import { loadMessages } from "@/i18n/messages";
 import { THEME_COOKIE, THEME_INIT_SCRIPT, parseThemePreference } from "@/lib/theme";
 import "./globals.css";
-
-const plusJakarta = Plus_Jakarta_Sans({
-  variable: "--font-plus-jakarta",
-  subsets: ["latin"],
-  weight: ["500", "700", "800"],
-});
 
 const outfit = Outfit({
   variable: "--font-outfit",
@@ -47,7 +41,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       data-theme={explicitTheme}
       style={explicitTheme ? { colorScheme: explicitTheme } : undefined}
       suppressHydrationWarning
-      className={`${plusJakarta.variable} ${outfit.variable} ${notoSansSC.variable} ${explicitTheme ?? ""} h-full antialiased`}
+      className={`${outfit.variable} ${notoSansSC.variable} ${explicitTheme ?? ""} h-full antialiased`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />

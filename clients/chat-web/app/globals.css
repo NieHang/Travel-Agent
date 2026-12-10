@@ -249,54 +249,8 @@
 }
 
 @theme static {
-  --color-ink: #1b1535;
-  --color-lime: #c6e82f;
-  --color-paper: #ffffff;
-  --color-stage-yellow: #ffc93c;
-  --color-stage-orange: #ff7a1a;
-  --color-stage-purple: #7b61ff;
-  --color-stage-green: #0fae7b;
-  --color-stage-pink: #ff5fa2;
-  --color-danger: #e5484d;
-
-  --radius-card: 20px;
-  --radius-panel: 40px;
-
-  --shadow-float: 0 12px 32px rgba(27, 21, 53, 0.18);
-
-  --font-sans: var(--font-plus-jakarta), var(--font-noto-sc), sans-serif;
-
-  /* The trip screen (/chat): chat column, itinerary panels and the mobile sheet. */
-  --color-trip-ground: #faf6f3;
-  --color-trip-panel: #fff8f7;
-  --color-trip-ink: #1f1d1e;
-  --color-trip-muted: #6b6566;
-  --color-trip-fill: #efe8e4;
-  --color-trip-tile: #f9eae8;
-  --color-trip-line: #e6ddd8;
-  --color-trip-accent: #c8442b;
-  --color-trip-brand: #e5532d;
-  --color-trip-success: #4fa83a;
-  --color-trip-scrim: rgb(24 14 8 / 0.62);
-
-  /* Hue pairs: a light tint for the background, a tone for icons and labels on it. */
-  --color-tint-rose: #ffe1ea;
-  --color-tone-rose: #c22560;
-  --color-tint-violet: #eee8ff;
-  --color-tone-violet: #5a3fd6;
-  --color-tint-sky: #dfeeff;
-  --color-tone-sky: #1a62c0;
-  --color-tint-apricot: #ffe9d9;
-  --color-tone-apricot: #b5500a;
-  --color-tint-olive: #e8f4cc;
-  --color-tone-olive: #3f6b0a;
-
-  --color-map-ground: #f2ede7;
-  --color-map-park: #e4ecd6;
-  --color-map-block: #ece5dd;
-  --color-map-water: #d3e4f1;
-  --color-map-rail: #d9cfc7;
-  --color-map-maple: #f08a24;
+  --font-sans: var(--font-outfit), var(--font-noto-sc), sans-serif;
+  --font-trip: var(--font-outfit), var(--font-noto-sc), sans-serif;
 
   --radius-trip-panel: 36px;
   --radius-trip-lg: 28px;
@@ -307,21 +261,14 @@
 
   --spacing-sheet-strip: 76px;
 
-  --shadow-trip-panel: 0 30px 70px rgb(120 90 70 / 0.16);
-  --shadow-trip-card: 0 8px 20px rgb(190 140 135 / 0.12);
-  --shadow-trip-pin: 0 6px 14px rgb(190 140 135 / 0.22);
-  --shadow-trip-label: 0 4px 10px rgb(70 50 40 / 0.18);
-  --drop-shadow-trip-leaf: 0 3px 5px rgb(70 50 40 / 0.25);
   --text-shadow-trip-cover: 0 2px 12px rgb(24 14 8 / 0.5);
-
-  --font-trip: var(--font-outfit), var(--font-noto-sc), sans-serif;
 }
 
 @layer base {
   body {
     background: var(--surface-canvas);
     color: var(--text-primary);
-    font-family: var(--font-trip);
+    font-family: var(--font-sans);
   }
 
   :focus-visible {
@@ -332,15 +279,6 @@
   /* HeroUI 的聚焦环读取 --focus */
   :root {
     --focus: var(--text-primary);
-  }
-
-  [data-on-ink] {
-    --focus: var(--color-lime);
-  }
-
-  [data-on-ink] :focus-visible,
-  [data-on-ink]:focus-visible {
-    outline-color: var(--color-lime);
   }
 
   h1,
@@ -433,9 +371,5 @@
     height: 2rem;
     border: 0;
     border-radius: 9999px;
-  }
-
-  .image-placeholder {
-    background: repeating-linear-gradient(135deg, var(--color-paper) 0 10px, color-mix(in srgb, var(--color-ink) 10%, var(--color-paper)) 10px 20px);
   }
 }
