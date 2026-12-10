@@ -414,19 +414,36 @@ describe('边写边显示的行程', () => {
 })
 
 describe('草稿与空态', () => {
-  it('还没有按天拆分时显示行程全文，没有全文时显示尚无草稿', () => {
+  it('还没有按天拆分时显示行程全文，没有全文时显示尚无草稿蓝图', () => {
     const collecting = makeTripView({ status: 'collecting', destination: '杭州', itineraryMarkdown: null })
     const { rerender } = renderWithProviders(<LiveTripPanels tab="plan" data={collecting} conversationId="c-md" />)
     expect(screen.getByText('完善需求中')).toBeInTheDocument()
-    expect(screen.getByText('尚无行程草稿')).toBeInTheDocument()
+    expect(screen.getByTestId('plan-blueprint')).toHaveTextContent('尚无行程草稿')
     rerender(<LiveTripPanels tab="plan" data={{ ...collecting, status: 'draft', itineraryMarkdown: '## 杭州行程草稿' }} conversationId="c-md" />)
+    expect(screen.queryByTestId('plan-blueprint')).toBeNull()
     expect(screen.getByRole('heading', { name: '杭州行程草稿' })).toBeInTheDocument()
   })
 
-  it('没有数据时显示空态', () => {
-    renderWithProviders(<LiveTripPanels tab="hotels" data={null} conversationId={null} />)
+  it('没有数据时行程页显示静态蓝图且不可交互，其他页保持空态', () => {
+    const { rerender } = renderWithProviders(<LiveTripPanels tab="plan" data={null} conversationId={null} />)
     expect(screen.getByRole('heading', { name: '你的行程' })).toBeInTheDocument()
+    const blueprint = screen.getByTestId('plan-blueprint')
+    expect(blueprint).toHaveTextContent('还没有行程')
+    expect(within(blueprint).queryByRole('radio')).toBeNull()
+    expect(within(blueprint).queryByRole('button')).toBeNull()
+    expect(blueprint.querySelector('[aria-busy="true"]')).toBeNull()
+
+    rerender(<LiveTripPanels tab="hotels" data={null} conversationId={null} />)
+    expect(screen.queryByTestId('plan-blueprint')).toBeNull()
     expect(screen.getByText('还没有行程')).toBeInTheDocument()
+  })
+
+  it('手机面板在尚无行程时禁用保存按钮，有行程后可用', () => {
+    const { rerender } = renderWithProviders(<MobileTrip data={null} conversationId={null} />)
+    expect(screen.getByTestId('plan-blueprint')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '保存行程' })).toBeDisabled()
+    rerender(<MobileTrip data={kyoto} conversationId="c-mobile" />)
+    expect(screen.getByRole('button', { name: '保存行程' })).toBeEnabled()
   })
 })
 

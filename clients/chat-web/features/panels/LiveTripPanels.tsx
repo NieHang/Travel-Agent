@@ -11,6 +11,7 @@ import { Skeleton } from '@/components/ui/Skeleton'
 import type { EntrancePart, StreamDraft } from '@/stores/ai-ui.store'
 import { Checklist } from './Checklist'
 import { tripDays } from './plan-model'
+import { PlanBlueprint } from './PlanBlueprint'
 import { PlanTab } from './PlanTab'
 import { useNightsLabel } from './StayCard'
 import { TripCover } from './TripCover'
@@ -98,7 +99,11 @@ function TabBody({ tab, data, draft, markPlayed, busy, onCommand, conversationId
   onOpenChecklist?: () => void
 }) {
   const t = useTranslations('panels')
-  if (!data || conversationId === null) return <EmptyState icon={MapIcon} title={t('live.empty')} />
+  if (!data || conversationId === null) {
+    return tab === 'plan'
+      ? <PlanBlueprint icon={MapIcon} status={t('live.empty')} />
+      : <EmptyState icon={MapIcon} title={t('live.empty')} />
+  }
   const writing = draft.status === 'writing'
   switch (tab) {
     case 'plan':
@@ -115,7 +120,9 @@ function TabBody({ tab, data, draft, markPlayed, busy, onCommand, conversationId
             markPlayed={markPlayed}
           />
         )
-      return data.itineraryMarkdown ? <MarkdownCard content={data.itineraryMarkdown} /> : <EmptyState icon={NotebookPen} title={t('live.waiting')} />
+      return data.itineraryMarkdown
+        ? <MarkdownCard content={data.itineraryMarkdown} />
+        : <PlanBlueprint icon={NotebookPen} status={t('live.waiting')} />
     case 'checklist':
       if (data.todos.length) return <Checklist todos={data.todos} conversationId={conversationId} />
       // The checklist arrives with the first day.

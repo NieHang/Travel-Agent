@@ -153,9 +153,10 @@ export function ChatScreen(): ReactNode {
       ) : null,
     [isDesktop, tabs, shownTab],
   )
+  const hasPlan = Boolean(panelData && (panelData.days.length || panelData.itineraryMarkdown))
   const topBarRight = useMemo(
-    () => (isDesktop ? <SaveTripButton /> : null),
-    [isDesktop],
+    () => (isDesktop ? <SaveTripButton disabled={!hasPlan} /> : null),
+    [isDesktop, hasPlan],
   )
 
   const stick = useStickToBottom(

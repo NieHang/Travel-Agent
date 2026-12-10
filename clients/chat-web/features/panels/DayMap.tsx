@@ -179,7 +179,7 @@ function Pin({ pin }: { pin: MapPin }) {
   )
 }
 
-function Town() {
+export function Town() {
   return (
     <>
       <path d="M500 0H600V600H540Q500 450 530 300T500 0Z" className="fill-theme-map-park" />

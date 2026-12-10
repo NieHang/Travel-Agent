@@ -20,6 +20,7 @@ const TAB_ICONS: Record<SheetTab, LucideIcon> = {
 export function MobileTrip(props: Omit<LiveTripPanelsProps, 'tab' | 'tabs' | 'footer' | 'onOpenChecklist'>) {
   const t = useTranslations('panels')
   const [tab, setTab] = useState<SheetTab>('plan')
+  const hasPlan = Boolean(props.data && (props.data.days.length || props.data.itineraryMarkdown))
   return (
     <LiveTripPanels
       {...props}
@@ -35,7 +36,7 @@ export function MobileTrip(props: Omit<LiveTripPanelsProps, 'tab' | 'tabs' | 'fo
           items={sheetTabs(props.data).map((value) => ({ value, label: t(`tabs.${value}`), icon: TAB_ICONS[value] }))}
         />
       }
-      footer={<SaveTripButton block />}
+      footer={<SaveTripButton block disabled={!hasPlan} />}
     />
   )
 }

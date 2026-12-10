@@ -21,10 +21,10 @@ export function PanelTabs({ tabs, tab, onChange }: { tabs: PanelTab[]; tab: Pane
 }
 
 /** `block` is the mobile sheet's full-width button. */
-export function SaveTripButton({ block = false }: { block?: boolean }) {
+export function SaveTripButton({ block = false, disabled = false }: { block?: boolean; disabled?: boolean }) {
   const t = useTranslations('panels')
   return (
-    <PillButton variant="primary" size={block ? 'lg' : 'md'} block={block} onClick={() => toast(t('saveTripSoon'))}>
+    <PillButton variant="primary" size={block ? 'lg' : 'md'} block={block} disabled={disabled} onClick={() => toast(t('saveTripSoon'))}>
       <Bookmark size={16} aria-hidden />
       {t('saveTrip')}
     </PillButton>
