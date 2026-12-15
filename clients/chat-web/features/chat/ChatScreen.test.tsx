@@ -55,6 +55,19 @@ vi.mock('@/components/ui/toast', () => ({
   toast: (...args: unknown[]) => toastMock(...args),
 }))
 
+const sweepMock = vi.hoisted(() => ({
+  sweepFrom: vi.fn((origin: Element) => ({
+    at: { x: 32, y: 32 },
+    keep: origin,
+    above: 0,
+  })),
+  sweepPage: vi.fn<(options: { work: Promise<unknown>; change: () => unknown; keep?: Element }) => boolean>(() => true),
+}))
+vi.mock('@/components/liquid-glass/glass-sweep', () => ({
+  sweepFrom: sweepMock.sweepFrom,
+  sweepPage: sweepMock.sweepPage,
+}))
+
 const NEW_ID = 'conv_new'
 const tripTypeChoice: Component = {
   type: 'choice',
@@ -157,6 +170,9 @@ async function typeAndSend(
 
 beforeEach(() => {
   toastMock.mockClear()
+  sweepMock.sweepFrom.mockClear()
+  sweepMock.sweepPage.mockReset()
+  sweepMock.sweepPage.mockReturnValue(true)
   log = []
   creates = 0
   sends = 0
@@ -990,5 +1006,196 @@ it('已有会话发送：请求体带当前 trip revision、message 命令与 lo
     revision: 4,
     command: { type: 'set_trip_type', value: 'family' },
     locale: 'zh',
+  })
+})
+
+describe('切换对话扫屏动效', () => {
+  const originalStartVT = (document as { startViewTransition?: unknown }).startViewTransition
+
+  function stubViewport({ desktop, reduced = false }: { desktop: boolean; reduced?: boolean }) {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches:
+        query === '(min-width: 1024px)'
+          ? desktop
+          : query === '(prefers-reduced-motion: reduce)'
+            ? reduced
+            : false,
+      media: query,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    }))
+  }
+
+  function setupConversations(
+    uiStates: Record<string, { revision: number; trip: ReturnType<typeof makeTripView> | null; components: Component[] }>,
+  ) {
+    const uiRequests: string[] = []
+    server.use(
+      http.get(apiUrl('/api/conversations'), () =>
+        HttpResponse.json({
+          items: [
+            makeConversation({ id: 'c1', title: '京都行程' }),
+            makeConversation({ id: 'c2', title: '东京闲聊' }),
+            makeConversation({ id: 'c3', title: '大阪草稿' }),
+          ],
+          nextCursor: null,
+        }),
+      ),
+      http.get(apiUrl('/api/conversations/:id/ui-state'), ({ params }) => {
+        const id = String(params.id)
+        uiRequests.push(id)
+        return HttpResponse.json(
+          uiStates[id] ?? { revision: 0, trip: null, components: [] },
+        )
+      }),
+      http.get(apiUrl('/api/conversations/:id/messages'), ({ params }) => {
+        const id = String(params.id)
+        return HttpResponse.json({
+          items: [
+            makeMessage({
+              id: `m-${id}`,
+              conversationId: id,
+              role: 'ASSISTANT',
+              content: `来自 ${id} 的消息`,
+            }),
+          ],
+          nextCursor: null,
+        })
+      }),
+    )
+    return uiRequests
+  }
+
+  beforeEach(() => {
+    Object.defineProperty(document, 'startViewTransition', {
+      configurable: true,
+      writable: true,
+      value: vi.fn(),
+    })
+  })
+
+  afterEach(() => {
+    if (originalStartVT === undefined) {
+      delete (document as { startViewTransition?: unknown }).startViewTransition
+    } else {
+      Object.defineProperty(document, 'startViewTransition', {
+        configurable: true,
+        writable: true,
+        value: originalStartVT,
+      })
+    }
+  })
+
+  it('桌面端切到有具体行程数据的对话：先收起抽屉再触发扫屏，并在 change 中切换视图与路由', async () => {
+    stubViewport({ desktop: true })
+    const kyotoTrip = makeTripView({
+      status: 'confirmed',
+      destination: '京都',
+      days: [
+        {
+          title: 'Day 1 | 清水寺',
+          heading: '清水寺漫步',
+          pace: 'light',
+          stay: null,
+          stops: [{ name: '清水寺', note: null, time: null, hours: null, transit: null, image: null }],
+        },
+      ],
+    })
+    setupConversations({
+      c1: { revision: 2, trip: kyotoTrip, components: [] },
+    })
+
+    let dialogPresentWhenSweepStarted: boolean | null = null
+    let capturedChange: (() => unknown) | null = null
+    sweepMock.sweepPage.mockImplementation((opts) => {
+      dialogPresentWhenSweepStarted = Boolean(screen.queryByRole('dialog', { name: '历史对话' }))
+      capturedChange = opts.change
+      return true
+    })
+
+    const { user } = renderScreen()
+    const historyBtn = screen.getByRole('button', { name: '历史对话' })
+    await user.click(historyBtn)
+    const row = await screen.findByRole('button', { name: /京都行程/ })
+    await user.click(row)
+
+    await waitFor(() => expect(sweepMock.sweepPage).toHaveBeenCalledTimes(1))
+    expect(dialogPresentWhenSweepStarted).toBe(false)
+    expect(sweepMock.sweepFrom).toHaveBeenCalledWith(historyBtn, 'center')
+    expect(nav.push).not.toHaveBeenCalled()
+
+    await act(async () => {
+      capturedChange?.()
+    })
+    expect(nav.push).toHaveBeenCalledWith('/chat/c1')
+    expect(screen.getByRole('heading', { name: '清水寺漫步' })).toBeInTheDocument()
+  })
+
+  it('桌面端切到无具体行程安排的对话（trip 为 null 或仅在 collecting 阶段）：不扫屏直接跳转', async () => {
+    stubViewport({ desktop: true })
+    setupConversations({
+      c2: { revision: 1, trip: null, components: [] },
+      c3: {
+        revision: 1,
+        trip: makeTripView({ status: 'collecting', destination: '大阪', days: [], itineraryMarkdown: null }),
+        components: [],
+      },
+    })
+
+    const { user } = renderScreen()
+    await user.click(screen.getByRole('button', { name: '历史对话' }))
+    await user.click(await screen.findByRole('button', { name: /东京闲聊/ }))
+
+    await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/chat/c2'))
+    expect(sweepMock.sweepPage).not.toHaveBeenCalled()
+
+    nav.push.mockClear()
+    await user.click(screen.getByRole('button', { name: '历史对话' }))
+    await user.click(await screen.findByRole('button', { name: /大阪草稿/ }))
+
+    await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/chat/c3'))
+    expect(sweepMock.sweepPage).not.toHaveBeenCalled()
+  })
+
+  it('移动端切到有行程数据的对话：不触发扫屏、不预拉 ui-state，直接跳转', async () => {
+    stubViewport({ desktop: false })
+    const uiRequests = setupConversations({
+      c1: {
+        revision: 2,
+        trip: makeTripView({ status: 'draft', itineraryMarkdown: '# 京都三日游' }),
+        components: [],
+      },
+    })
+
+    const { user } = renderScreen()
+    await user.click(screen.getByRole('button', { name: '历史对话' }))
+    await user.click(await screen.findByRole('button', { name: /京都行程/ }))
+
+    expect(nav.push).toHaveBeenCalledWith('/chat/c1')
+    expect(sweepMock.sweepPage).not.toHaveBeenCalled()
+    expect(uiRequests).toEqual([])
+  })
+
+  it('扫屏引擎返回 false（如无 WebGL）时自动降级直接跳转', async () => {
+    stubViewport({ desktop: true })
+    setupConversations({
+      c1: {
+        revision: 2,
+        trip: makeTripView({ status: 'draft', itineraryMarkdown: '# 京都三日游' }),
+        components: [],
+      },
+    })
+    sweepMock.sweepPage.mockReturnValue(false)
+
+    const { user } = renderScreen()
+    await user.click(screen.getByRole('button', { name: '历史对话' }))
+    await user.click(await screen.findByRole('button', { name: /京都行程/ }))
+
+    await waitFor(() => expect(nav.push).toHaveBeenCalledWith('/chat/c1'))
+    expect(sweepMock.sweepPage).toHaveBeenCalledTimes(1)
   })
 })

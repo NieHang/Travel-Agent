@@ -15,14 +15,21 @@ import {
   useState,
   type ReactNode,
 } from 'react'
+import { flushSync } from 'react-dom'
 import { PillButton } from '@/components/ui/PillButton'
 import { StageGrid } from '@/components/ui/StageGrid'
 import { toast } from '@/components/ui/toast'
 import { ApiRequestError } from '@/features/auth/api-client'
 import { useAuth } from '@/features/auth/auth-store'
 import { usePendingPrompt } from '@/features/auth/pending-prompt'
-import { createConversation } from '@/features/conversations/api'
+import { createConversation, listMessages } from '@/features/conversations/api'
 import { messagesKey, useMessages } from '@/features/conversations/queries'
+import { isSystemDark, readThemeCookie, resolveTheme } from '@/lib/theme'
+import {
+  canRunThemeSweep,
+  preloadThemeSweep,
+  runThemeSweep,
+} from '@/lib/theme-sweep'
 import { useCountdown } from '@/lib/use-countdown'
 import { PanelTabs, SaveTripButton } from '@/features/panels/TripPanels'
 import { panelTabs, type PanelTab } from '@/features/panels/tabs'
@@ -33,9 +40,16 @@ import { MessageList, SkeletonBubbles } from './MessageList'
 import { TopBar } from './TopBar'
 import { useChatStream, type SendOutcome } from './use-chat-stream'
 import { useStickToBottom } from './use-stick-to-bottom'
-import { uiStateKey, useUIState } from './ui-state'
+import {
+  fetchUIState,
+  hasItineraryPlan,
+  uiStateKey,
+  useUIState,
+} from './ui-state'
 
 const CHIP_COUNT = 4
+const DRAWER_EXIT_FALLBACK_MS = 500
+const UI_STATE_STALE_MS = 10_000
 const HistoryDrawer = dynamic(
   () => import('@/features/conversations/HistoryDrawer').then((m) => m.HistoryDrawer),
   { ssr: false },
@@ -88,7 +102,16 @@ export function ChatScreen(): ReactNode {
   const router = useRouter()
   const queryClient = useQueryClient()
   const auth = useAuth()
-  const id = conversationIdFromPath(usePathname())
+  const pathId = conversationIdFromPath(usePathname())
+  const [sweepingTo, setSweepingTo] = useState<{
+    from: string | null
+    to: string
+  } | null>(null)
+  if (sweepingTo && sweepingTo.from !== pathId) {
+    setSweepingTo(null)
+  }
+  const id =
+    sweepingTo && sweepingTo.from === pathId ? sweepingTo.to : pathId
 
   const [input, setInput] = useState('')
   const [drawerOpen, setDrawerOpen] = useState(false)
@@ -104,6 +127,20 @@ export function ChatScreen(): ReactNode {
   const composerRef = useRef<HTMLTextAreaElement>(null)
   const drawerButtonRef = useRef<HTMLButtonElement>(null)
   const busyRef = useRef(false)
+  const switchTokenRef = useRef(0)
+  const drawerExitResolveRef = useRef<(() => void) | null>(null)
+
+  useEffect(() => {
+    switchTokenRef.current += 1
+  }, [pathId])
+
+  useEffect(
+    () => () => {
+      switchTokenRef.current += 1
+      drawerExitResolveRef.current?.()
+    },
+    [],
+  )
 
   const stream = useChatStream(id)
   const sendTurn = stream.send
@@ -153,7 +190,7 @@ export function ChatScreen(): ReactNode {
       ) : null,
     [isDesktop, tabs, shownTab],
   )
-  const hasPlan = Boolean(panelData && (panelData.days.length || panelData.itineraryMarkdown))
+  const hasPlan = hasItineraryPlan(panelData)
   const topBarRight = useMemo(
     () => (isDesktop ? <SaveTripButton disabled={!hasPlan} /> : null),
     [isDesktop, hasPlan],
@@ -292,9 +329,104 @@ export function ChatScreen(): ReactNode {
 
   const toggleDrawer = useCallback(() => {
     setDrawerMounted(true)
-    setDrawerOpen((open) => !open)
-  }, [])
+    const nextOpen = !drawerOpen
+    if (nextOpen) {
+      switchTokenRef.current += 1
+      if (isDesktop) preloadThemeSweep()
+    }
+    setDrawerOpen(nextOpen)
+  }, [drawerOpen, isDesktop])
   const closeDrawer = useCallback(() => setDrawerOpen(false), [])
+  const handleDrawerExitComplete = useCallback(() => {
+    drawerExitResolveRef.current?.()
+  }, [])
+  const selectConversation = useCallback(
+    (targetId: string) => {
+      const targetPath = '/chat/' + encodeURIComponent(targetId)
+      if (targetId === viewId) {
+        setDrawerOpen(false)
+        return
+      }
+      if (!isDesktop || !canRunThemeSweep()) {
+        setDrawerOpen(false)
+        router.push(targetPath)
+        return
+      }
+
+      const token = ++switchTokenRef.current
+      preloadThemeSweep()
+      router.prefetch?.(targetPath)
+
+      const drawerReady = new Promise<void>((resolve) => {
+        const timer = setTimeout(() => {
+          if (drawerExitResolveRef.current === done) {
+            drawerExitResolveRef.current = null
+          }
+          resolve()
+        }, DRAWER_EXIT_FALLBACK_MS)
+        const done = () => {
+          clearTimeout(timer)
+          if (drawerExitResolveRef.current === done) {
+            drawerExitResolveRef.current = null
+          }
+          resolve()
+        }
+        drawerExitResolveRef.current = done
+      })
+      setDrawerOpen(false)
+
+      const uiStatePromise = queryClient
+        .fetchQuery({
+          queryKey: uiStateKey(targetId),
+          queryFn: ({ signal }) => fetchUIState(targetId, signal),
+          staleTime: UI_STATE_STALE_MS,
+        })
+        .catch(() => null)
+
+      void (async () => {
+        const targetUIState = await uiStatePromise
+        if (switchTokenRef.current !== token) {
+          drawerExitResolveRef.current?.()
+          return
+        }
+        if (!hasItineraryPlan(targetUIState?.trip)) {
+          drawerExitResolveRef.current?.()
+          router.push(targetPath)
+          return
+        }
+
+        const messagesReady = queryClient
+          .prefetchInfiniteQuery({
+            queryKey: messagesKey(targetId),
+            queryFn: ({ pageParam, signal }) =>
+              listMessages(targetId, { cursor: pageParam }, signal),
+            initialPageParam: undefined as string | undefined,
+            staleTime: Infinity,
+          })
+          .catch(() => {})
+
+        await drawerReady
+        if (switchTokenRef.current !== token) return
+
+        const theme = resolveTheme(readThemeCookie(), isSystemDark())
+        const started = await runThemeSweep({
+          origin: drawerButtonRef.current,
+          theme,
+          work: messagesReady,
+          change: () => {
+            flushSync(() => {
+              setSweepingTo({ from: pathId, to: targetId })
+            })
+            router.push(targetPath)
+          },
+        })
+        if (!started && switchTokenRef.current === token) {
+          router.push(targetPath)
+        }
+      })()
+    },
+    [isDesktop, pathId, queryClient, router, viewId],
+  )
   const openSheet = useCallback(() => setSheetOpen(true), [])
   const closeSheet = useCallback(() => setSheetOpen(false), [])
   const handleLoadMore = useCallback(() => {
@@ -354,6 +486,8 @@ export function ChatScreen(): ReactNode {
         <HistoryDrawer
           open={drawerOpen}
           onClose={closeDrawer}
+          onExitComplete={handleDrawerExitComplete}
+          onSelectConversation={selectConversation}
           activeId={viewId}
           isBlankNewChat={viewId === null && input === ''}
           returnFocusRef={drawerButtonRef}

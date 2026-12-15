@@ -20,12 +20,19 @@ import { useConversations, useDeleteConversation } from './queries'
 type Props = {
   open: boolean
   onClose: () => void
+  onExitComplete?: () => void
+  onSelectConversation?: (id: string) => void
   activeId: string | null
   isBlankNewChat: boolean
   returnFocusRef: RefObject<HTMLElement | null>
 }
 
-function DrawerContent({ onClose, activeId, isBlankNewChat }: Omit<Props, 'open' | 'returnFocusRef'>) {
+function DrawerContent({
+  onClose,
+  onSelectConversation,
+  activeId,
+  isBlankNewChat,
+}: Omit<Props, 'open' | 'returnFocusRef' | 'onExitComplete'>) {
   const t = useTranslations('drawer')
   const tc = useTranslations('common')
   const router = useRouter()
@@ -91,7 +98,10 @@ function DrawerContent({ onClose, activeId, isBlankNewChat }: Omit<Props, 'open'
             {items.map((conversation, index) => <ConversationItem key={conversation.id} conversation={conversation}
               active={conversation.id === activeId} rowRef={(element) => { rows.current[index] = element }}
               onMove={(step) => rows.current[(index + step + items.length) % items.length]?.focus()}
-              onOpen={() => visit('/chat/' + encodeURIComponent(conversation.id))}
+              onOpen={() => {
+                if (onSelectConversation) onSelectConversation(conversation.id)
+                else visit('/chat/' + encodeURIComponent(conversation.id))
+              }}
               onDelete={() => setDeleteId(conversation.id)} />)}
           </AnimatePresence>
         </ul>
@@ -119,11 +129,16 @@ function DrawerContent({ onClose, activeId, isBlankNewChat }: Omit<Props, 'open'
   )
 }
 
-function DrawerLayer({ onClose, ...props }: Omit<Props, 'open' | 'returnFocusRef'>) {
+function DrawerLayer({ onClose, onExitComplete, ...props }: Omit<Props, 'open' | 'returnFocusRef'>) {
   const t = useTranslations('chat')
   const tc = useTranslations('common')
   const reduced = useReducedMotion()
   const isPresent = useIsPresent()
+  const onExitCompleteRef = useRef(onExitComplete)
+  useEffect(() => {
+    onExitCompleteRef.current = onExitComplete
+  }, [onExitComplete])
+  useEffect(() => () => onExitCompleteRef.current?.(), [])
 
   return (
     <Drawer.Backdrop
@@ -174,7 +189,7 @@ function DrawerLayer({ onClose, ...props }: Omit<Props, 'open' | 'returnFocusRef
   )
 }
 
-export function HistoryDrawer({ open, onClose, returnFocusRef, ...props }: Props) {
+export function HistoryDrawer({ open, onClose, onExitComplete, returnFocusRef, ...props }: Props) {
   const wasOpen = useRef(false)
   useEffect(() => {
     if (!open && wasOpen.current) returnFocusRef.current?.focus()
@@ -182,7 +197,14 @@ export function HistoryDrawer({ open, onClose, returnFocusRef, ...props }: Props
   }, [open, returnFocusRef])
   return (
     <AnimatePresence>
-      {open ? <DrawerLayer key="history-drawer" {...props} onClose={onClose} /> : null}
+      {open ? (
+        <DrawerLayer
+          key="history-drawer"
+          {...props}
+          onClose={onClose}
+          onExitComplete={onExitComplete}
+        />
+      ) : null}
     </AnimatePresence>
   )
 }
