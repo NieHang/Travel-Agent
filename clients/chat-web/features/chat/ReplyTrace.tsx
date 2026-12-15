@@ -28,9 +28,9 @@ const PILL_BASELINE_Y = 25.5
 const PILL_ROW_PITCH = 2.2
 const COLLAPSED_CELL = 1.75
 
-// Expanded vertical gutter geometry: spine rests at x=26 so the bottom 23px leftward whip (x≈3px) never clips.
-const GUTTER_W = 58
-const REST_X = 26
+// Expanded vertical gutter geometry: left spine aligns with the pill label's left edge (border 1px + px-3 12px = 13px).
+const REST_LEFT_X = 13
+const WAVE_GUTTER_W = 36
 const REST_TOP_Y = 48
 const EXPANDED_ROW_GAP = 0.8
 const EXPANDED_CELL_MAX = 3.0
@@ -114,7 +114,7 @@ function createParticleSim(
     for (let row = 0; row < height; row++) {
       const cx = PILL_LEFT_X + (col + 0.5) * colPitchC
       const cy = PILL_BASELINE_Y - (row + 0.5) * PILL_ROW_PITCH
-      const ex = REST_X + row * geom.rowPitch
+      const ex = REST_LEFT_X + geom.cell * 0.5 + row * geom.rowPitch
       const ey = geom.topY + col * colPitchE
 
       if (coalesceFromLive && !expanded) {
@@ -161,7 +161,7 @@ function createParticleSim(
 function updateExpandedTargets(sim: ParticleSim, geom: ExpandedGeom) {
   const colPitchE = geom.len / (WAVE_COLS - 1)
   for (const p of sim.particles) {
-    p.ex = REST_X + p.row * geom.rowPitch
+    p.ex = REST_LEFT_X + geom.cell * 0.5 + p.row * geom.rowPitch
     p.ey = geom.topY + p.col * colPitchE
     if (sim.mode === 'expanded') {
       p.x = p.ex
@@ -194,12 +194,12 @@ function stepParticleSim(sim: ParticleSim, frameDt: number, expandedCell: number
 
     if (sim.mode === 'expanding') {
       // Staggered left-to-right launch where Y leads X by ~135ms:
-      // naturally forms a readable open-top U-loop (~220ms), J-hook (~380ms), and 23px leftward whip (~560ms),
-      // while asymmetric return damping brings the tail dead-straight with zero rightward bounce (~780ms).
+      // forms an open-top U-loop (~220ms), J-hook (~380ms), and ~12px leftward whip to the pill's left edge (~560ms)
+      // without clipping x<0, while asymmetric return damping settles the spine straight under the pill label (~780ms).
       const omegaY = 15.5
       const zetaY = 0.86
       const omegaXOut = 12.2
-      const zetaXOut = 0.33
+      const zetaXOut = 0.52
       const omegaXReturn = 17.5
       const zetaXReturn = 0.96
 
@@ -397,7 +397,7 @@ function drawParticleWave(
       ctx.fillStyle = isHovered || isSwept ? accentColor : inkColor
       const drawY = Math.round((geom.topY + c * colPitchE - geom.cell * 0.5) * 2) / 2
       for (let r = 0; r < h; r++) {
-        const drawX = Math.round((REST_X + r * geom.rowPitch - geom.cell * 0.5) * 2) / 2
+        const drawX = Math.round((REST_LEFT_X + r * geom.rowPitch) * 2) / 2
         ctx.fillRect(drawX, drawY, geom.cell, geom.cell)
       }
     }
@@ -719,9 +719,9 @@ export function ReplyTrace({
             }
             className="w-full overflow-hidden"
           >
-            <div className="pt-3">
-              <div className="grid grid-cols-[58px_minmax(0,1fr)] items-stretch gap-x-3">
-                <div aria-hidden style={{ width: GUTTER_W }} />
+            <div className="pt-3 pl-[13px]">
+              <div className="grid grid-cols-[36px_minmax(0,1fr)] items-stretch gap-x-3">
+                <div aria-hidden style={{ width: WAVE_GUTTER_W }} />
                 <ol ref={listRef} className="flex min-h-[68px] min-w-0 flex-col divide-y divide-border-subtle">
                   {steps.map((step, i) => {
                     const end = steps[i + 1]?.at ?? trace?.endedAt

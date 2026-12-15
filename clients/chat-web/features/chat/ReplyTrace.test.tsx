@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react'
+import { act, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '@/test/render'
 import { ReplyTrace } from './ReplyTrace'
@@ -90,6 +90,11 @@ describe('ReplyTrace expanded waveform bounds', () => {
     const rects = canvasMock.getRects()
     expect(rects.length).toBeGreaterThan(0)
 
+    const minX = Math.min(...rects.map((r) => r.x))
+    const maxRight = Math.max(...rects.map((r) => r.x + r.w))
+    expect(minX).toBe(13)
+    expect(maxRight).toBeLessThanOrEqual(49)
+
     const minY = Math.min(...rects.map((r) => r.y))
     const maxBottom = Math.max(...rects.map((r) => r.y + r.h))
     expect(minY).toBeGreaterThanOrEqual(listTop)
@@ -163,7 +168,53 @@ describe('ReplyTrace expanded waveform bounds', () => {
     const rects = canvasMock.getRects()
     expect(rects.length).toBeGreaterThan(0)
     expect(rects[0]?.h).toBe(3)
+    const minX = Math.min(...rects.map((r) => r.x))
+    const maxRight = Math.max(...rects.map((r) => r.x + r.w))
+    expect(minX).toBe(13)
+    expect(maxRight).toBeLessThanOrEqual(49)
     const maxBottom = Math.max(...rects.map((r) => r.y + r.h))
     expect(maxBottom).toBeLessThanOrEqual(listTop + listHeight)
+  })
+
+  it('展开动画甩尾不裁出画布左边界，静止后左缘对齐按钮内文字', async () => {
+    const canvasMock = mockCanvas2D()
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query) =>
+        ({
+          matches: false,
+          media: query,
+          onchange: null,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+          addListener: () => {},
+          removeListener: () => {},
+          dispatchEvent: () => false,
+        }) as MediaQueryList,
+    )
+
+    const frames: FrameRequestCallback[] = []
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      frames.push(cb)
+      return frames.length
+    })
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => {})
+
+    const { rerender } = renderWithProviders(<ReplyTrace trace={twoStepTrace} status="complete" folded expanded={false} />)
+    rerender(<ReplyTrace trace={twoStepTrace} status="complete" folded expanded />)
+
+    let minAnimatedX = Infinity
+    act(() => {
+      for (let step = 0; step < 80 && frames.length > 0; step++) {
+        const batch = frames.splice(0, frames.length)
+        for (const cb of batch) cb(step * 16)
+        for (const rect of canvasMock.getRects()) {
+          if (rect.x < minAnimatedX) minAnimatedX = rect.x
+        }
+      }
+    })
+
+    expect(minAnimatedX).toBeGreaterThanOrEqual(0)
+    const finalRects = canvasMock.getRects()
+    expect(Math.min(...finalRects.map((r) => r.x))).toBe(13)
   })
 })
