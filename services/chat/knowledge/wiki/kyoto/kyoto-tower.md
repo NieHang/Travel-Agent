@@ -16,8 +16,8 @@ Allow about 45 minutes for the observation deck. It stays open into the evening,
 - Hours can change without notice.[^change]
 - Rail access: 2 minutes on foot from the central exit of JR Kyoto Station.[^access]
 
-[^hours]: https://www.kyoto-tower.jp/fee/ · checked 2026-11-22 · "10:00〜21:00"
-[^last]: https://www.kyoto-tower.jp/fee/ · checked 2026-11-22 · "（最終入場20:30）"
-[^closure]: https://www.kyoto-tower.jp/fee/ · checked 2026-11-22 · "ニデック京都タワーは 年中無休 です。"
-[^change]: https://www.kyoto-tower.jp/fee/ · checked 2026-11-22 · "※営業時間を予告なく変更することがございます。"
-[^access]: https://www.kyoto-tower.jp/access/ · checked 2026-11-22 · "JR京都駅中央口より徒歩2分"
+[^hours]: https://www.kyoto-tower.jp/fee/ · checked 2026-12-15 · "10:00〜21:00"
+[^last]: https://www.kyoto-tower.jp/fee/ · checked 2026-12-15 · "（最終入場20:30）"
+[^closure]: https://www.kyoto-tower.jp/fee/ · checked 2026-12-15 · "ニデック京都タワーは 年中無休 です。"
+[^change]: https://www.kyoto-tower.jp/fee/ · checked 2026-12-15 · "※営業時間を予告なく変更することがございます。"
+[^access]: https://www.kyoto-tower.jp/access/ · checked 2026-12-15 · "JR京都駅中央口より徒歩2分"

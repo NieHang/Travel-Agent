@@ -13,6 +13,6 @@ Allow about 30 minutes. The path is a public lane, free and open at any hour, an
 - Rail access: Randen Arashiyama Station, 10 minutes on foot.[^randen]
 - Rail access: JR Saga-Arashiyama Station, 13 minutes on foot.[^jr]
 
-[^path]: https://ja.kyoto.travel/tourism/single01.php?category_id=8&tourism_id=2683 · checked 2026-11-22 · "野宮神社から天龍寺北門を通り大河内山荘へ抜ける約400メートルの道。"
-[^randen]: https://ja.kyoto.travel/tourism/single01.php?category_id=8&tourism_id=2683 · checked 2026-11-22 · "京福電車（嵐電）「嵐山」駅下車、徒歩10分"
-[^jr]: https://ja.kyoto.travel/tourism/single01.php?category_id=8&tourism_id=2683 · checked 2026-11-22 · "JR「嵯峨嵐山」駅下車、徒歩13分"
+[^path]: https://ja.kyoto.travel/tourism/single01.php?category_id=8&tourism_id=2683 · checked 2026-12-15 · "野宮神社から天龍寺北門を通り大河内山荘へ抜ける約400メートルの道。"
+[^randen]: https://ja.kyoto.travel/tourism/single01.php?category_id=8&tourism_id=2683 · checked 2026-12-15 · "京福電車（嵐電）「嵐山」駅下車、徒歩10分"
+[^jr]: https://ja.kyoto.travel/tourism/single01.php?category_id=8&tourism_id=2683 · checked 2026-12-15 · "JR「嵯峨嵐山」駅下車、徒歩13分"

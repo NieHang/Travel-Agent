@@ -14,6 +14,6 @@ Allow about 45 minutes for the lantern-lit teahouse street through the south sid
 - The street is not pedestrian-only; cars use it.[^cars]
 - Do not stop, touch, follow or photograph geiko and maiko without permission.[^geiko]
 
-[^blocking]: https://ja.kyoto.travel/news/format.php?id=428 · checked 2026-11-22 · "歩道上で待機する、写真撮影等で立ち止まる、車道にはみ出す、といった道路を塞ぐ行為はしないでください。"
-[^cars]: https://ja.kyoto.travel/news/format.php?id=428 · checked 2026-11-22 · "ここは歩行者専用道路ではありません。"
-[^geiko]: https://ja.kyoto.travel/news/format.php?id=428 · checked 2026-11-22 · "歩いている芸妓さんや舞妓さんを止める、触る、つきまとう、無断撮影するといった行為はしないでください。"
+[^blocking]: https://ja.kyoto.travel/news/format.php?id=428 · checked 2026-12-15 · "歩道上で待機する、写真撮影等で立ち止まる、車道にはみ出す、といった道路を塞ぐ行為はしないでください。"
+[^cars]: https://ja.kyoto.travel/news/format.php?id=428 · checked 2026-12-15 · "ここは歩行者専用道路ではありません。"
+[^geiko]: https://ja.kyoto.travel/news/format.php?id=428 · checked 2026-12-15 · "歩いている芸妓さんや舞妓さんを止める、触る、つきまとう、無断撮影するといった行為はしないでください。"

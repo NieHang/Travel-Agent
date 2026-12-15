@@ -15,7 +15,7 @@ Allow about an hour for the twin dragons on the hall ceiling, the Wind and Thund
 - Rail access: Keihan Gion-Shijo Station, 7 minutes on foot.[^access]
 - Bus access: Higashiyama Yasui stop, 5 minutes on foot.[^bus]
 
-[^hours]: https://www.kenninji.jp/access/ · checked 2026-11-22 · "午前10時～午後4時30分受付終了（午後5時閉門）"
-[^price]: https://www.kenninji.jp/access/ · checked 2026-11-22 · "一般 800円、学生（小・中・高） 500円 ※小学生未満のお子様は無料"
-[^access]: https://www.kenninji.jp/access/ · checked 2026-11-22 · "京阪電車「祇園四条駅」より 徒歩7分"
-[^bus]: https://www.kenninji.jp/access/ · checked 2026-11-22 · "市バス「東山安井」より 徒歩5分"
+[^hours]: https://www.kenninji.jp/access/ · checked 2026-12-15 · "午前10時～午後4時30分受付終了（午後5時閉門）"
+[^price]: https://www.kenninji.jp/access/ · checked 2026-12-15 · "一般 800円、学生（小・中・高） 500円 ※小学生未満のお子様は無料"
+[^access]: https://www.kenninji.jp/access/ · checked 2026-12-15 · "京阪電車「祇園四条駅」より 徒歩7分"
+[^bus]: https://www.kenninji.jp/access/ · checked 2026-12-15 · "市バス「東山安井」より 徒歩5分"

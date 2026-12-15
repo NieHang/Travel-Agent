@@ -13,6 +13,6 @@ Allow about an hour for the two stone-paved slopes of old townhouses, shops and 
 - Bus access: Higashiyama Yasui stop, about 5 minutes on foot.[^north]
 - Bus access from the Kiyomizu side: Gojozaka stop, about 5 minutes on foot.[^south]
 
-[^slopes]: https://ja.kyoto.travel/tourism/single01.php?category_id=8&tourism_id=160 · checked 2026-11-22 · "急な石畳の坂道約100メートル（三年坂）の先につづくこぶりな坂道。"
-[^north]: https://ja.kyoto.travel/tourism/single01.php?category_id=8&tourism_id=691 · checked 2026-11-22 · "市バス「東山安井」下車、徒歩約5分"
-[^south]: https://ja.kyoto.travel/tourism/single01.php?category_id=8&tourism_id=691 · checked 2026-11-22 · "市バス「五条坂」下車、徒歩約5分"
+[^slopes]: https://ja.kyoto.travel/tourism/single01.php?category_id=8&tourism_id=160 · checked 2026-12-15 · "急な石畳の坂道約100メートル（三年坂）の先につづくこぶりな坂道。"
+[^north]: https://ja.kyoto.travel/tourism/single01.php?category_id=8&tourism_id=691 · checked 2026-12-15 · "市バス「東山安井」下車、徒歩約5分"
+[^south]: https://ja.kyoto.travel/tourism/single01.php?category_id=8&tourism_id=691 · checked 2026-12-15 · "市バス「五条坂」下車、徒歩約5分"

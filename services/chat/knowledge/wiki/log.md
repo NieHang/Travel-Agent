@@ -2,7 +2,7 @@
 title: "Import log"
 names: {"zh": "维护日志", "ja": "更新履歴"}
 type: "topic"
-updated: "2026-12-06"
+updated: "2026-12-15"
 ---
 - 21 November 2026 — Imported the place records for Kyoto, Osaka, Tokyo and Nara and incorporated the Kyoto planning guide.
 - 21 November 2026 — Ingested official sources for seven Kyoto sights and added place pages for Kinkaku-ji, Ginkaku-ji, Nanzen-ji, Nijo Castle, Tenryu-ji, Yasaka Shrine and Katsura Imperial Villa; linked them from the Northwest, Higashiyama, Central and Arashiyama areas and the crowds and reservations topics.
@@ -23,3 +23,4 @@ updated: "2026-12-06"
 - 5 December 2026 — Re-fetched official sources for Senso-ji, Meiji Jingu, Tokyo National Museum and Tsukiji Outer Market; added twenty-four Tokyo place pages, seven Tokyo area pages and five Tokyo topic pages; restructured the Tokyo city directory; added structured closure rules (including Tokyo National Museum's year-end dates, teamLab maintenance closures and weekly museum/garden closures); pinned Google place IDs for nineteen single-site landmarks (leaving multi-block districts and streets unpinned); and added eye-checked Wikimedia Commons WebP photos for all twenty-eight Tokyo places.
 - 5 December 2026 — Reworded the Nara, Osaka and Tokyo area pages to present two-or-three-stop choices instead of chained full-day walks, matching Kyoto's Higashiyama phrasing to keep daily stop counts within pacing limits.
 - 6 December 2026 — Moved Kyoto's trip cover photo into the wiki image registry and added Pixabay Content License cover photos for Tokyo, Osaka and Nara, each resized to WebP and checked by eye.
+- 15 December 2026 — Re-fetched all 136 non-PDF official sources across Kyoto, Nara, Osaka and Tokyo (adding `scripts/wiki-fetch.ts` with Windows Schannel fallback for incomplete temple certificate chains) and refreshed `sources.json` and the local cache: added 2027 Great Kano School ticket prices to Kyoto National Museum, removed superseded November 2026 temporary entries from Nanzen-ji, Tenryu-ji and Rurikoin (and pruned the uncited Nanzen-ji notice from `sources.json`), updated footnote check dates on the 28 remaining November-checked Kyoto pages, removed Umeda Sky Building's retired special-day phrasing, added Shitenno-ji's 16 and 18 December hall cleaning closures, pinned Tokyo National Museum's source URL to `?id=113&lang=en`, added teamLab Planets' free weekday Tokyo Station/Ariake Garden shuttle, and noted that Tokyo Metropolitan Government Building's 2027 New Year sunrise lottery has closed.

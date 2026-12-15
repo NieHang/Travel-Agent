@@ -21,6 +21,7 @@
     "start:prod": "bun run dist/main.js",
     "lint": "oxlint --type-aware src/ test/ evals/ scripts/",
     "wiki:check": "bun run scripts/wiki-check.ts",
+    "wiki:fetch": "bun run scripts/wiki-fetch.ts",
     "wiki:pin": "bun run scripts/wiki-pin.ts",
     "eval:replay-check": "bun run evals/replay-check.ts",
     "eval:spike": "bun run evals/spike.ts",
