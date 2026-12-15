@@ -21,6 +21,34 @@ import { ConversationsService } from '../conversations/conversations.service.js'
 import { TurnService } from '../trip/turn.js';
 
 const CHAT_LIMIT = { default: { limit: 20, ttl: 60_000 } };
+export const SSE_HEARTBEAT_MS = 15_000;
+export const SSE_DRAIN_TIMEOUT_MS = 60_000;
+
+function waitForDrain(res: Response, abort: AbortController): Promise<void> {
+  if (abort.signal.aborted) return Promise.resolve();
+  return new Promise<void>((resolve) => {
+    const cleanup = () => {
+      clearTimeout(timer);
+      res.off('drain', onDrain);
+      abort.signal.removeEventListener('abort', onAbort);
+    };
+    const onDrain = () => {
+      cleanup();
+      resolve();
+    };
+    const onAbort = () => {
+      cleanup();
+      resolve();
+    };
+    const timer = setTimeout(() => {
+      cleanup();
+      abort.abort();
+      resolve();
+    }, SSE_DRAIN_TIMEOUT_MS);
+    res.once('drain', onDrain);
+    abort.signal.addEventListener('abort', onAbort, { once: true });
+  });
+}
 
 @Controller('api/conversations')
 export class ChatController {
@@ -59,6 +87,34 @@ export class ChatController {
     res.on('close', onClose);
     // 归属校验期间连接就断开的话，close 事件已经错过了。
     if (res.destroyed || res.closed) abort.abort();
+
+    let heartbeat: ReturnType<typeof setInterval> | null = null;
+    let draining = false;
+    const heartbeatDrain: { clear: (() => void) | null } = { clear: null };
+
+    const startHeartbeat = () => {
+      heartbeat = setInterval(() => {
+        if (abort.signal.aborted || draining || res.destroyed || res.closed) return;
+        const ok = res.write(': ping\n\n');
+        if (ok) return;
+        draining = true;
+        const timer = setTimeout(() => {
+          heartbeatDrain.clear?.();
+          abort.abort();
+        }, SSE_DRAIN_TIMEOUT_MS);
+        const onDrain = () => {
+          heartbeatDrain.clear?.();
+        };
+        heartbeatDrain.clear = () => {
+          clearTimeout(timer);
+          res.off('drain', onDrain);
+          draining = false;
+          heartbeatDrain.clear = null;
+        };
+        res.once('drain', onDrain);
+      }, SSE_HEARTBEAT_MS);
+    };
+
     try {
       // One Langfuse trace per turn, one session per conversation. The model and tool calls of the turn nest under it
       // because the stream is consumed inside this callback. Without the Langfuse keys this records nothing.
@@ -70,14 +126,22 @@ export class ChatController {
             if (!res.headersSent) {
               res.status(200);
               res.setHeader('Content-Type', 'text/event-stream');
-              res.setHeader('Cache-Control', 'no-cache');
+              res.setHeader('Cache-Control', 'no-cache, no-transform');
               res.setHeader('Connection', 'keep-alive');
+              res.setHeader('X-Accel-Buffering', 'no');
               res.flushHeaders();
+              startHeartbeat();
             }
             if (event.type === 'start') turn.update({ input: event.userMessage.content });
             if (event.type === 'done') turn.update({ output: event.message.content });
             if (event.type === 'error') turn.update({ output: event.message?.content, level: 'ERROR', statusMessage: event.code });
-            res.write(`event: message\ndata: ${JSON.stringify(event)}\n\n`);
+            const ok = res.write(`event: message\ndata: ${JSON.stringify(event)}\n\n`);
+            if (!ok) {
+              heartbeatDrain.clear?.();
+              draining = true;
+              await waitForDrain(res, abort);
+              draining = false;
+            }
           }
         },
       ), { asType: 'agent' });
@@ -90,6 +154,8 @@ export class ChatController {
       );
       if (!abort.signal.aborted) res.end();
     } finally {
+      if (heartbeat) clearInterval(heartbeat);
+      heartbeatDrain.clear?.();
       res.off('close', onClose);
     }
   }

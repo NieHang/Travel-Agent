@@ -10,7 +10,10 @@ import { DEFAULT_STALE_CLAIM_MS } from './turn.js';
 function parseSse(text: string) {
   return text
     .split('\n\n')
-    .filter((b) => b.trim())
+    .filter((b) => {
+      const trimmed = b.trim();
+      return trimmed.length > 0 && !trimmed.startsWith(':');
+    })
     .map((b) => {
       const lines = b.split('\n');
       expect(lines[0]).toBe('event: message');
