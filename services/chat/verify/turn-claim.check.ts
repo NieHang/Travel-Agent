@@ -37,7 +37,16 @@ type MessageRow = {
   createdAt: Date;
   metadata: unknown;
 };
-type Db = { tripRevision: number; tripState: unknown; title: string; updatedAt: Date; messages: MessageRow[]; nextId: number };
+type Db = {
+  tripRevision: number;
+  tripState: unknown;
+  tripClaimedAt: Date | null;
+  tripClaimMessageId: string | null;
+  title: string;
+  updatedAt: Date;
+  messages: MessageRow[];
+  nextId: number;
+};
 
 type Gate = { turn: string; label: string; local: boolean; go: () => void; fail: () => void };
 
@@ -66,14 +75,25 @@ function tables(db: Db, wrap: <T>(label: string, run: () => T) => unknown) {
       findUniqueOrThrow: (args: { where: { id: string } }) =>
         wrap('read trip state', () => {
           if (args.where.id !== CONV) unsupported('findUniqueOrThrow other id');
-          return { tripState: structuredClone(db.tripState), tripRevision: db.tripRevision };
+          return {
+            tripState: structuredClone(db.tripState),
+            tripRevision: db.tripRevision,
+            tripClaimedAt: db.tripClaimedAt ? new Date(db.tripClaimedAt.getTime()) : null,
+            tripClaimMessageId: db.tripClaimMessageId,
+          };
         }),
       updateMany: (args: { where: Record<string, unknown>; data: Record<string, unknown> }) =>
         wrap(describeUpdate(args), () => {
-          only(args.where, ['id', 'tripRevision', 'title'], 'conversation.updateMany.where');
-          only(args.data, ['tripRevision', 'tripState', 'title', 'updatedAt'], 'conversation.updateMany.data');
+          only(args.where, ['id', 'tripRevision', 'tripClaimedAt', 'tripClaimMessageId', 'title'], 'conversation.updateMany.where');
+          only(args.data, ['tripRevision', 'tripState', 'tripClaimedAt', 'tripClaimMessageId', 'title', 'updatedAt'], 'conversation.updateMany.data');
           const w = args.where;
           if ('tripRevision' in w && w.tripRevision !== db.tripRevision) return { count: 0 };
+          if ('tripClaimMessageId' in w && w.tripClaimMessageId !== db.tripClaimMessageId) return { count: 0 };
+          if ('tripClaimedAt' in w) {
+            const expected = w.tripClaimedAt instanceof Date ? w.tripClaimedAt.getTime() : w.tripClaimedAt;
+            const actual = db.tripClaimedAt ? db.tripClaimedAt.getTime() : null;
+            if (expected !== actual) return { count: 0 };
+          }
           if ('title' in w && w.title !== db.title) return { count: 0 };
           const d = args.data;
           if ('tripRevision' in d) {
@@ -83,6 +103,8 @@ function tables(db: Db, wrap: <T>(label: string, run: () => T) => unknown) {
             else unsupported('tripRevision update shape');
           }
           if ('tripState' in d) db.tripState = structuredClone(d.tripState);
+          if ('tripClaimedAt' in d) db.tripClaimedAt = d.tripClaimedAt instanceof Date ? d.tripClaimedAt : null;
+          if ('tripClaimMessageId' in d) db.tripClaimMessageId = typeof d.tripClaimMessageId === 'string' ? d.tripClaimMessageId : null;
           if (typeof d.title === 'string') db.title = d.title;
           if (d.updatedAt instanceof Date) db.updatedAt = d.updatedAt;
           return { count: 1 };
@@ -114,6 +136,20 @@ function tables(db: Db, wrap: <T>(label: string, run: () => T) => unknown) {
             .filter((m) => m.content !== args.where.content?.not && m.id !== args.where.id?.not)
             .map((m) => ({ role: m.role, content: m.content })),
         ),
+      findFirst: (args: { where: { conversationId?: string; replyToMessageId?: string } }) =>
+        wrap('find reply', () => {
+          const found = db.messages.find(
+            (m) =>
+              (args.where.conversationId === undefined || m.conversationId === args.where.conversationId) &&
+              (args.where.replyToMessageId === undefined || m.replyToMessageId === args.where.replyToMessageId),
+          );
+          return found ? structuredClone(found) : null;
+        }),
+      findUnique: (args: { where: { id: string } }) =>
+        wrap('find message', () => {
+          const found = db.messages.find((m) => m.id === args.where.id);
+          return found ? structuredClone(found) : null;
+        }),
     },
   };
 }
@@ -206,7 +242,7 @@ type Action = { label: string; fault: boolean; run: () => void };
 type Run = { trace: string[]; widths: number[]; violation: string | null; db: Db };
 
 async function runOnce(choices: number[]): Promise<Run> {
-  const db: Db = { tripRevision: 0, tripState: {}, title: '', updatedAt: new Date(0), messages: [], nextId: 1 };
+  const db: Db = { tripRevision: 0, tripState: {}, tripClaimedAt: null, tripClaimMessageId: null, title: '', updatedAt: new Date(0), messages: [], nextId: 1 };
   const sched = new Scheduler();
   const turns: Turn[] = [];
   const trace: string[] = [];

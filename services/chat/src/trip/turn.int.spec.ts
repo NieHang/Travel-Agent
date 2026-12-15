@@ -12,7 +12,7 @@ import type { Classified, Place } from './commands.js';
 import { TRIP_LLM, type TripLlm } from './llm.js';
 import type { TripState } from './state.js';
 import type { LoopEvent } from './tool-loop.js';
-import { TurnService } from './turn.js';
+import { DEFAULT_STALE_CLAIM_MS, settleStaleTripClaim, TurnService } from './turn.js';
 
 // Compaction's summarizer; the trip model itself is the ScriptedLlm below.
 const summarizer = vi.hoisted(() => ({ invoke: vi.fn() }));
@@ -532,6 +532,86 @@ describe('TurnService', () => {
     const next = done(await send({ revision: restored.revision, command: { type: 'message', text: 'budget?' } }));
     expect(next.message.metadata).toMatchObject({ revision: 3, components: previous.components });
     expect((await prisma.conversation.findUniqueOrThrow({ where: { id: conversationId } })).tripRevision).toBe(3);
+  });
+
+  it('recovers an expired claim into one error reply with active components and ignores fresh claims', async () => {
+    llm.classifications.push(planned({ destination: 'Tokyo' }));
+    const previous = done(await send({ revision: 0, command: { type: 'message', text: 'Tokyo' } }));
+    const crashedUser = await prisma.message.create({
+      data: { conversationId, role: 'USER', content: 'crash turn', metadata: { command: { type: 'message', text: 'crash turn' } } },
+    });
+
+    // Fresh claim younger than TTL must not be reaped.
+    await prisma.conversation.update({
+      where: { id: conversationId },
+      data: { tripRevision: 2, tripClaimedAt: new Date(), tripClaimMessageId: crashedUser.id },
+    });
+    expect(await settleStaleTripClaim(prisma, conversationId)).toBe(false);
+    expect(await prisma.message.count({ where: { conversationId, replyToMessageId: crashedUser.id } })).toBe(0);
+
+    // Backdate past TTL to simulate a process crash that skipped finally.
+    await prisma.conversation.update({
+      where: { id: conversationId },
+      data: { tripClaimedAt: new Date(Date.now() - DEFAULT_STALE_CLAIM_MS - 1_000) },
+    });
+    const [r1, r2] = await Promise.all([turns.getState(conversationId), turns.getState(conversationId)]);
+    expect(r1).toMatchObject({ revision: 2, components: previous.components });
+    expect(r2).toMatchObject({ revision: 2, components: previous.components });
+
+    const recovered = await prisma.message.findMany({ where: { conversationId, replyToMessageId: crashedUser.id } });
+    expect(recovered).toHaveLength(1);
+    expect(recovered[0]).toMatchObject({
+      role: 'ASSISTANT',
+      status: 'error',
+      content: '',
+      replyToMessageId: crashedUser.id,
+      metadata: { revision: 2, components: previous.components },
+    });
+    const conv = await prisma.conversation.findUniqueOrThrow({ where: { id: conversationId } });
+    expect(conv.tripClaimedAt).toBeNull();
+    expect(conv.tripClaimMessageId).toBeNull();
+
+    // User can immediately continue from revision 2.
+    llm.classifications.push(chatted);
+    const continued = done(await send({ revision: 2, command: { type: 'message', text: 'follow-up' } }));
+    expect(continued.message.metadata).toMatchObject({ revision: 3, components: previous.components });
+  });
+
+  it('prevents a late zombie turn from overwriting state or duplicating replies after stale recovery', async () => {
+    llm.classifications.push(planned({ destination: 'Tokyo' }));
+    const previous = done(await send({ revision: 0, command: { type: 'message', text: 'Tokyo' } }));
+
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    llm.classifications.push(planned({ destination: 'Kyoto' }));
+    vi.spyOn(llm, 'locate').mockImplementationOnce(async () => {
+      await gate;
+      return { japan: 'Kyoto', outside: [] };
+    });
+
+    const zombie = turns.run(conversationId, { revision: 1, command: { type: 'message', text: 'Kyoto' } }, new AbortController().signal);
+    const startEvent = (await zombie.next()).value;
+    expect(startEvent).toMatchObject({ type: 'start' });
+    const zombieUserId = startEvent && startEvent.type === 'start' ? startEvent.userMessage.id : '';
+
+    // Simulate TTL expiry and recovery while zombie is still suspended.
+    await prisma.conversation.update({
+      where: { id: conversationId },
+      data: { tripClaimedAt: new Date(Date.now() - DEFAULT_STALE_CLAIM_MS - 1_000) },
+    });
+    expect(await settleStaleTripClaim(prisma, conversationId)).toBe(true);
+
+    // Unblock zombie: saveTurn must fail ownership and saveAssistant must reuse the single error reply.
+    release();
+    const tail: TripStreamEvent[] = [];
+    for await (const e of zombie) tail.push(e);
+    expect(tail.at(-1)).toMatchObject({ type: 'error', code: 'MODEL_FAILED' });
+
+    const replies = await prisma.message.findMany({ where: { conversationId, replyToMessageId: zombieUserId } });
+    expect(replies).toHaveLength(1);
+    expect(await turns.getState(conversationId)).toMatchObject({ revision: 2, components: previous.components });
   });
 
   it('restores the last good components at the newest revision after a commit conflict and model failure', async () => {

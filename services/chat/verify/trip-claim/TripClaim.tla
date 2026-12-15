@@ -12,22 +12,24 @@ EXTENDS Naturals, Sequences, FiniteSets
 CONSTANTS Turns, None
 
 VARIABLES
-  rev,    \* conversation.tripRevision
-  st,     \* conversation.tripState, as the id of the commit that wrote it
-  log,    \* every tripState write in order: [id, parent]
-  msgs,   \* assistant messages: [rev: metadata.revision or None, comps: state they render]
-  pc,     \* each turn's place in TurnService.run()
-  seen,   \* revision the turn loaded (request.revision once it passes the 409 check)
-  base,   \* tripState the turn loaded; reduce() and render() work from it
-  lost    \* a cleanup transaction failed, so some claim has no assistant message
+  rev,        \* conversation.tripRevision
+  st,         \* conversation.tripState, as the id of the commit that wrote it
+  claimOwner, \* conversation.tripClaimMessageId owner turn, or None when settled
+  log,        \* every tripState write in order: [id, parent]
+  msgs,       \* assistant messages: [rev: metadata.revision or None, comps: state they render]
+  pc,         \* each turn's place in TurnService.run()
+  seen,       \* revision the turn loaded (request.revision once it passes the 409 check)
+  base,       \* tripState the turn loaded; reduce() and render() work from it
+  lost        \* a cleanup transaction failed, so some claim has no assistant message
 
-vars == <<rev, st, log, msgs, pc, seen, base, lost>>
+vars == <<rev, st, claimOwner, log, msgs, pc, seen, base, lost>>
 
 Origin == <<None, 0>>   \* the tripState before any turn (null in a new conversation)
 
 Init ==
   /\ rev = 0
   /\ st = Origin
+  /\ claimOwner = None
   /\ log = << [id |-> Origin, parent |-> None] >>
   /\ msgs = {}
   /\ pc = [t \in Turns |-> "idle"]
@@ -43,15 +45,16 @@ Load(t) ==
   /\ pc' = [pc EXCEPT ![t] = "loaded"]
   /\ seen' = [seen EXCEPT ![t] = rev]
   /\ base' = [base EXCEPT ![t] = st]
-  /\ UNCHANGED <<rev, st, log, msgs, lost>>
+  /\ UNCHANGED <<rev, st, claimOwner, log, msgs, lost>>
 
 \* saveUserMessage(): updateMany where tripRevision = request.revision, increment by 1,
-\* then re-reads tripState under that row lock and rolls back if it is not the loaded one.
+\* sets claimOwner = t, then re-reads tripState under that row lock.
 Claim(t) ==
   /\ pc[t] = "loaded"
   /\ rev = seen[t]
   /\ st = base[t]
   /\ rev' = rev + 1
+  /\ claimOwner' = t
   /\ pc' = [pc EXCEPT ![t] = "working"]
   /\ UNCHANGED <<st, log, msgs, seen, base, lost>>
 
@@ -60,17 +63,19 @@ Claim(t) ==
 ClaimFails(t) ==
   /\ pc[t] = "loaded"
   /\ pc' = [pc EXCEPT ![t] = "done"]
-  /\ UNCHANGED <<rev, st, log, msgs, seen, base, lost>>
+  /\ UNCHANGED <<rev, st, claimOwner, log, msgs, seen, base, lost>>
 
 Claimed(t) == seen[t] + 1   \* next.revision from reduce()
 
-\* saveTurn(): updateMany where tripRevision = next.revision writes tripState,
-\* then creates the assistant message with metadata.revision = next.revision.
+\* saveTurn(): updateMany where tripRevision = next.revision /\ tripClaimMessageId = user.id
+\* writes tripState, clears claimOwner, then creates the assistant message.
 Commit(t) ==
   /\ pc[t] = "working"
   /\ rev = Claimed(t)
+  /\ claimOwner = t
   /\ LET new == <<t, Claimed(t)>> IN
        /\ st' = new
+       /\ claimOwner' = None
        /\ log' = Append(log, [id |-> new, parent |-> base[t]])
        /\ msgs' = msgs \cup {[rev |-> Claimed(t), comps |-> new]}
   /\ pc' = [pc EXCEPT ![t] = "done"]
@@ -81,14 +86,30 @@ Commit(t) ==
 Fails(t) ==
   /\ pc[t] = "working"
   /\ pc' = [pc EXCEPT ![t] = "settling"]
-  /\ UNCHANGED <<rev, st, log, msgs, seen, base, lost>>
+  /\ UNCHANGED <<rev, st, claimOwner, log, msgs, seen, base, lost>>
 
-\* saveAssistant(): the row still at state.revision + 1 means this turn owns the
-\* newest revision, so the message carries render(state) at that revision.
+\* Process crashes mid-turn: finally never runs, leaving claimOwner = t open until TTL recovery.
+Crash(t) ==
+  /\ pc[t] = "working"
+  /\ pc' = [pc EXCEPT ![t] = "done"]
+  /\ UNCHANGED <<rev, st, claimOwner, log, msgs, seen, base, lost>>
+
+\* settleStaleTripClaim(): after TTL expires on an open claim, atomically clears claimOwner
+\* and writes one error message at the current revision with render(st).
+RecoverStale ==
+  /\ claimOwner # None
+  /\ claimOwner' = None
+  /\ msgs' = msgs \cup {[rev |-> rev, comps |-> st]}
+  /\ UNCHANGED <<rev, st, log, pc, seen, base, lost>>
+
+\* saveAssistant(): owns the revision iff rev = Claimed(t) /\ claimOwner = t.
 Settle(t) ==
   /\ pc[t] = "settling"
-  /\ msgs' = msgs \cup {[rev |-> IF rev = Claimed(t) THEN Claimed(t) ELSE None,
-                         comps |-> base[t]]}
+  /\ IF rev = Claimed(t) /\ claimOwner = t
+       THEN /\ claimOwner' = None
+            /\ msgs' = msgs \cup {[rev |-> Claimed(t), comps |-> base[t]]}
+       ELSE /\ UNCHANGED claimOwner
+            /\ msgs' = msgs \cup {[rev |-> None, comps |-> base[t]]}
   /\ pc' = [pc EXCEPT ![t] = "done"]
   /\ UNCHANGED <<rev, st, log, seen, base, lost>>
 
@@ -97,9 +118,10 @@ SettleFails(t) ==
   /\ pc[t] = "settling"
   /\ pc' = [pc EXCEPT ![t] = "done"]
   /\ lost' = TRUE
-  /\ UNCHANGED <<rev, st, log, msgs, seen, base>>
+  /\ UNCHANGED <<rev, st, claimOwner, log, msgs, seen, base>>
 
 Finished == /\ \A t \in Turns : pc[t] = "done"
+            /\ claimOwner = None
             /\ UNCHANGED vars
 
 Next ==
@@ -108,6 +130,8 @@ Next ==
   \/ \E t \in Turns : ClaimFails(t)
   \/ \E t \in Turns : Commit(t)
   \/ \E t \in Turns : Fails(t)
+  \/ \E t \in Turns : Crash(t)
+  \/ RecoverStale
   \/ \E t \in Turns : Settle(t)
   \/ \E t \in Turns : SettleFails(t)
   \/ Finished
@@ -136,10 +160,11 @@ OneLiveMessagePerRevision ==
 \* was released), unless a cleanup write failed. Revision 0 needs none: the
 \* conversation has not started.
 ClaimReleased ==
-  (\A t \in Turns : pc[t] = "done") /\ ~lost =>
+  (\A t \in Turns : pc[t] = "done") /\ claimOwner = None /\ ~lost =>
     rev = 0 \/ \E m \in msgs : m.rev = rev
 
 TypeOK ==
   /\ rev \in Nat
+  /\ claimOwner \in Turns \cup {None}
   /\ pc \in [Turns -> {"idle", "loaded", "working", "settling", "done"}]
 =============================================================================

@@ -5,6 +5,7 @@ import { TripStreamEventSchema, TripUIStateSchema } from '@autix/contracts';
 import { bearer, createTestApp, createUser } from '../../test/helpers/app.js';
 import { resetDb } from '../../test/helpers/db.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
+import { DEFAULT_STALE_CLAIM_MS } from './turn.js';
 
 function parseSse(text: string) {
   return text
@@ -58,5 +59,39 @@ describe('trip turns over HTTP (LLM_FAKE)', () => {
     await post(id, { revision: 3, command: { type: 'message', text: 'x' } }).expect(409);
     await post(id, { revision: 0, command: { type: 'confirm' } }).expect(409);
     await request(server).get(`/api/conversations/${othersId}/ui-state`).set(...bearer(token)).expect(404);
+  });
+
+  it('converges an expired crashed claim consistently across concurrent ui-state and messages loads', async () => {
+    const first = await post(id, { revision: 0, command: { type: 'message', text: '杭州' }, locale: 'zh' }).expect(200);
+    const firstDone = parseSse(first.text).at(-1)!;
+    expect(firstDone.type).toBe('done');
+    if (firstDone.type !== 'done') return;
+
+    const orphanUser = await prisma.message.create({
+      data: { conversationId: id, role: 'USER', content: '中断的轮次', metadata: { command: { type: 'message', text: '中断的轮次' } } },
+    });
+    await prisma.conversation.update({
+      where: { id },
+      data: {
+        tripRevision: 2,
+        tripClaimedAt: new Date(Date.now() - DEFAULT_STALE_CLAIM_MS - 1_000),
+        tripClaimMessageId: orphanUser.id,
+      },
+    });
+
+    const [uiRes, msgRes] = await Promise.all([
+      request(server).get(`/api/conversations/${id}/ui-state`).set(...bearer(token)).expect(200),
+      request(server).get(`/api/conversations/${id}/messages`).set(...bearer(token)).expect(200),
+    ]);
+    const uiState = TripUIStateSchema.parse(uiRes.body);
+    expect(uiState.revision).toBe(2);
+    expect(uiState.components).toEqual(firstDone.components);
+    const items = msgRes.body.items as Array<{ role: string; status: string; replyToMessageId?: string | null; metadata?: { revision?: number; components?: unknown[] } | null }>;
+    const recovered = items.filter((m) => m.role === 'ASSISTANT' && m.replyToMessageId === orphanUser.id);
+    expect(recovered).toHaveLength(1);
+    expect(recovered[0]).toMatchObject({
+      status: 'error',
+      metadata: { revision: 2, components: firstDone.components },
+    });
   });
 });

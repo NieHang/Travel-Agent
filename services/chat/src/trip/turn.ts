@@ -20,6 +20,54 @@ import { lookupCount, TurnTraceBuilder } from './trace.js';
 const library = loadLibrary();
 const tripImages = { place: stopImageLookup(library.values()), cover: coverImageLookup(library.values()) };
 
+export const DEFAULT_STALE_CLAIM_MS = 3 * 60_000;
+
+/**
+ * Settles an expired revision claim left behind by a crashed turn: clears the claim marker
+ * under the conversation row lock and appends one error reply carrying active stage components.
+ */
+export async function settleStaleTripClaim(
+  prisma: PrismaService,
+  conversationId: string,
+  now = new Date(),
+  staleClaimMs = DEFAULT_STALE_CLAIM_MS,
+): Promise<boolean> {
+  return prisma.$transaction(async (tx) => {
+    const row = await tx.conversation.findUniqueOrThrow({
+      where: { id: conversationId },
+      select: { tripState: true, tripRevision: true, tripClaimedAt: true, tripClaimMessageId: true },
+    });
+    if (!row.tripClaimedAt || now.getTime() - row.tripClaimedAt.getTime() < staleClaimMs) return false;
+    const claimedUser = row.tripClaimMessageId
+      ? await tx.message.findUnique({ where: { id: row.tripClaimMessageId }, select: { id: true, createdAt: true } })
+      : null;
+    const at = new Date(Math.max(now.getTime(), (claimedUser?.createdAt.getTime() ?? 0) + 1));
+    const settled = await tx.conversation.updateMany({
+      where: {
+        id: conversationId,
+        tripRevision: row.tripRevision,
+        tripClaimedAt: row.tripClaimedAt,
+        tripClaimMessageId: row.tripClaimMessageId,
+      },
+      data: { tripClaimedAt: null, tripClaimMessageId: null, updatedAt: at },
+    });
+    if (settled.count !== 1) return false;
+    const state = readState(row.tripState, row.tripRevision);
+    await tx.message.create({
+      data: {
+        conversationId,
+        role: 'ASSISTANT',
+        content: '',
+        status: 'error',
+        replyToMessageId: claimedUser?.id ?? null,
+        createdAt: at,
+        metadata: { components: render(state, copy(state.locale)), revision: state.revision } as unknown as Prisma.InputJsonValue,
+      },
+    });
+    return true;
+  });
+}
+
 @Injectable()
 export class TurnService {
   private readonly logger = new Logger(TurnService.name);
@@ -153,17 +201,23 @@ export class TurnService {
   private async load(conversationId: string): Promise<TripState> {
     const row = await this.prisma.conversation.findUniqueOrThrow({
       where: { id: conversationId },
-      select: { tripState: true, tripRevision: true },
+      select: { tripState: true, tripRevision: true, tripClaimedAt: true, tripClaimMessageId: true },
     });
+    if (row.tripClaimedAt && Date.now() - row.tripClaimedAt.getTime() >= DEFAULT_STALE_CLAIM_MS) {
+      if (await settleStaleTripClaim(this.prisma, conversationId)) {
+        this.contexts.delete(conversationId);
+      }
+    }
     return readState(row.tripState, row.tripRevision);
   }
 
   private async saveUserMessage(conversationId: string, content: string, loaded: TripState, command: Command) {
     // A failed user save must roll back the claim without creating an orphan assistant reply.
     return this.prisma.$transaction(async (tx) => {
+      const now = new Date();
       const claim = await tx.conversation.updateMany({
         where: { id: conversationId, tripRevision: loaded.revision },
-        data: { tripRevision: { increment: 1 } },
+        data: { tripRevision: { increment: 1 }, tripClaimedAt: now, tripClaimMessageId: null },
       });
       if (claim.count !== 1) throw new ConflictException('Trip state has changed');
       // A commit keeps the revision, so a turn that loaded while another turn held this revision
@@ -171,6 +225,7 @@ export class TurnService {
       const row = await tx.conversation.findUniqueOrThrow({ where: { id: conversationId }, select: { tripState: true } });
       if (!isDeepStrictEqual(readState(row.tripState, loaded.revision), loaded)) throw new ConflictException('Trip state has changed');
       const user = await tx.message.create({ data: { conversationId, role: 'USER', content, metadata: { command } } });
+      await tx.conversation.updateMany({ where: { id: conversationId }, data: { tripClaimMessageId: user.id } });
       await tx.conversation.updateMany({ where: { id: conversationId, title: '' }, data: { title: deriveTitle(content) } });
       return user;
     });
@@ -218,8 +273,8 @@ export class TurnService {
     const at = this.after(user.createdAt);
     const row = await this.prisma.$transaction(async (tx) => {
       const updated = await tx.conversation.updateMany({
-        where: { id: conversationId, tripRevision: next.revision },
-        data: { tripState: next as unknown as Prisma.InputJsonValue, updatedAt: at },
+        where: { id: conversationId, tripRevision: next.revision, tripClaimMessageId: user.id },
+        data: { tripState: next as unknown as Prisma.InputJsonValue, tripClaimedAt: null, tripClaimMessageId: null, updatedAt: at },
       });
       if (updated.count !== 1) throw new ConflictException('Trip state has changed');
       return tx.message.create({
@@ -250,9 +305,13 @@ export class TurnService {
     const row = await this.prisma.$transaction(async (tx) => {
       // Lock the row while checking ownership so a new claim cannot precede these components.
       const owned = await tx.conversation.updateMany({
-        where: { id: conversationId, tripRevision: state.revision + 1 },
-        data: { updatedAt: at },
+        where: { id: conversationId, tripRevision: state.revision + 1, tripClaimMessageId: user.id },
+        data: { tripClaimedAt: null, tripClaimMessageId: null, updatedAt: at },
       });
+      if (owned.count === 0) {
+        const existing = await tx.message.findFirst({ where: { conversationId, replyToMessageId: user.id } });
+        if (existing) return existing;
+      }
       const metadata = owned.count === 1
         ? { components: render(state, copy(state.locale)), revision: state.revision + 1, ...(trace ? { trace } : {}) }
         : trace ? { trace } : undefined;

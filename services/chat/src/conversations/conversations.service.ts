@@ -14,6 +14,7 @@ import type {
   Prisma,
 } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { DEFAULT_STALE_CLAIM_MS, settleStaleTripClaim } from '../trip/turn.js';
 
 type ConversationSummary = Pick<ConversationRow, 'id' | 'title' | 'createdAt' | 'updatedAt'>;
 
@@ -133,7 +134,14 @@ export class ConversationsService {
     id: string,
     query: { cursor?: string; limit: number },
   ): Promise<Page<Message>> {
-    await this.assertOwned(userId, id);
+    const owned = await this.prisma.conversation.findFirst({
+      where: { id, userId },
+      select: { id: true, tripClaimedAt: true },
+    });
+    if (!owned) throw new AppException('CONVERSATION_NOT_FOUND', 404);
+    if (!query.cursor && owned.tripClaimedAt && Date.now() - owned.tripClaimedAt.getTime() >= DEFAULT_STALE_CLAIM_MS) {
+      await settleStaleTripClaim(this.prisma, id);
+    }
     const where: Prisma.MessageWhereInput = { conversationId: id };
     if (query.cursor) {
       const { sortKey, id: cursorId } = decodeCursor(query.cursor);
