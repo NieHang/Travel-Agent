@@ -62,7 +62,10 @@
     "invalidEmail": "请输入有效的邮箱",
     "required": "请填写此项",
     "nicknameTooLong": "昵称最多 20 个字",
-    "pendingHint": "登录后将为你规划：「{prompt}」"
+    "pendingHint": "登录后将为你规划：「{prompt}」",
+    "restoreNetworkError": "网络异常，暂时无法恢复登录状态",
+    "restoreServerError": "服务暂时不可用，无法恢复登录状态",
+    "restoreRetry": "重试"
   },
   "chat": {
     "history": "历史对话",

@@ -1,8 +1,11 @@
-import { act, screen } from '@testing-library/react'
+import { act, screen, waitFor } from '@testing-library/react'
+import { http, HttpResponse } from 'msw'
 import { renderWithProviders } from '@/test/render'
 import { makeUser } from '@/test/fixtures'
+import { apiUrl, server } from '@/test/server'
 import { AuthGate, markSignOutIntent, resetSignOutIntentForTests } from './AuthGate'
 import { authStore } from './auth-store'
+import { resetRefreshForTests } from './refresh'
 
 const replace = vi.fn()
 vi.mock('next/navigation', () => ({
@@ -13,6 +16,7 @@ vi.mock('next/navigation', () => ({
 
 beforeEach(() => {
   authStore.reset()
+  resetRefreshForTests()
   replace.mockClear()
   resetSignOutIntentForTests()
 })
@@ -56,4 +60,20 @@ it('有退出意图时 guest 跳 /，意图不泄漏到之后的 guest 转换', 
   act(() => authStore.setGuest())
   expect(replace).toHaveBeenCalledTimes(1)
   expect(replace).toHaveBeenCalledWith('/login?next=%2Fchat%2Fabc')
+})
+
+it('error(network)：不跳登录页，显示重试按钮并在点击后恢复为 authed', async () => {
+  const gen = authStore.getGeneration()
+  authStore.setTransientErrorIfCurrent(gen, 'network')
+  server.use(
+    http.post(apiUrl('/api/auth/refresh'), () =>
+      HttpResponse.json({ accessToken: 'recovered', user: makeUser() }),
+    ),
+  )
+  const { user } = renderWithProviders(<AuthGate><p>secret</p></AuthGate>)
+  expect(replace).not.toHaveBeenCalled()
+  expect(screen.getByRole('alert')).toHaveTextContent('网络异常，暂时无法恢复登录状态')
+  await user.click(screen.getByRole('button', { name: '重试' }))
+  await waitFor(() => expect(screen.getByText('secret')).toBeInTheDocument())
+  expect(replace).not.toHaveBeenCalled()
 })

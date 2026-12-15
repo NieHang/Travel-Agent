@@ -50,3 +50,15 @@ it('useAuth 在 renderHook 里随 setAuthed 更新', () => {
   act(() => authStore.setAuthed({ accessToken: 't', user: makeUser() }))
   expect(result.current).toMatchObject({ status: 'authed', accessToken: 't' })
 })
+
+it('setTransientErrorIfCurrent 仅在非 authed 时进入 error，且遵守 generation 校验', () => {
+  const gen = authStore.getGeneration()
+  expect(authStore.setTransientErrorIfCurrent(gen, 'network')).toBe(true)
+  expect(authStore.getState()).toEqual({ status: 'error', reason: 'network' })
+
+  authStore.setAuthed({ accessToken: 't', user: makeUser() })
+  expect(authStore.setTransientErrorIfCurrent(gen, 'server')).toBe(false)
+  const authedGen = authStore.getGeneration()
+  expect(authStore.setTransientErrorIfCurrent(authedGen, 'server')).toBe(true)
+  expect(authStore.getState()).toMatchObject({ status: 'authed', accessToken: 't' })
+})

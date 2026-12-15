@@ -1,10 +1,13 @@
 import { useSyncExternalStore } from 'react'
 import type { AuthResult, User } from '@autix/contracts'
 
+export type AuthErrorReason = 'network' | 'server'
+
 export type AuthState =
   | { status: 'loading' }
   | { status: 'authed'; accessToken: string; user: User }
   | { status: 'guest'; reason: 'reused' | null }
+  | { status: 'error'; reason: AuthErrorReason }
 
 const LOADING: AuthState = { status: 'loading' }
 
@@ -54,6 +57,14 @@ export const authStore = {
   setGuestIfCurrent(expected: number, reason: 'reused' | null): boolean {
     if (generation !== expected) return false
     authStore.setGuest(reason)
+    return true
+  },
+  /** 临时网络/服务端故障：仅在未登录启动态置为 error；已登录态保持 authed 以免清空缓存。 */
+  setTransientErrorIfCurrent(expected: number, reason: AuthErrorReason): boolean {
+    if (generation !== expected) return false
+    if (state.status === 'authed') return true
+    generation += 1
+    set({ status: 'error', reason })
     return true
   },
 }

@@ -177,6 +177,28 @@ it('刷新失败：抛原来的 TOKEN_EXPIRED，状态为 guest', async () => {
   expect(authStore.getState()).toEqual({ status: 'guest', reason: 'reused' })
 })
 
+it('TOKEN_EXPIRED 后刷新遇网络故障：保持 authed 并抛出 NETWORK，网络恢复后可继续请求', async () => {
+  let networkDown = true
+  server.use(
+    http.get(apiUrl('/api/things'), ({ request }) =>
+      request.headers.get('authorization') === 'Bearer new'
+        ? HttpResponse.json({ ok: true })
+        : expired(),
+    ),
+    http.post(apiUrl('/api/auth/refresh'), () =>
+      networkDown
+        ? HttpResponse.error()
+        : HttpResponse.json({ accessToken: 'new', user }),
+    ),
+  )
+  await expect(api('/api/things', anything)).rejects.toMatchObject({ code: 'NETWORK', status: 0 })
+  expect(authStore.getState()).toMatchObject({ status: 'authed', accessToken: 'old' })
+
+  networkDown = false
+  await expect(api('/api/things', anything)).resolves.toEqual({ ok: true })
+  expect(authStore.getState()).toMatchObject({ status: 'authed', accessToken: 'new' })
+})
+
 it('TOKEN_INVALID 不触发刷新', async () => {
   server.use(
     http.get(apiUrl('/api/things'), () =>

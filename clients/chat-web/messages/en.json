@@ -62,7 +62,10 @@
     "invalidEmail": "Enter a valid email",
     "required": "This field is required",
     "nicknameTooLong": "Nickname can be up to 20 characters",
-    "pendingHint": "After you sign in, Hilda will plan: \"{prompt}\""
+    "pendingHint": "After you sign in, Hilda will plan: \"{prompt}\"",
+    "restoreNetworkError": "Network unavailable. Could not verify your session.",
+    "restoreServerError": "Service temporarily unavailable. Could not verify your session.",
+    "restoreRetry": "Try again"
   },
   "chat": {
     "history": "History",

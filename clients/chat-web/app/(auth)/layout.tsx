@@ -21,7 +21,7 @@ function AuthShell({ children }: { children: ReactNode }) {
     if (authed) router.replace(safeNext(next))
   }, [authed, next, router])
 
-  if (auth.status !== 'guest') return <BrandLoader />
+  if (auth.status === 'loading' || auth.status === 'authed') return <BrandLoader />
   return (
     <div className="relative isolate flex min-h-dvh flex-col overflow-hidden bg-surface-canvas text-text-primary">
       <StageGrid cols={17} rows={11} />

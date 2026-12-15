@@ -108,7 +108,13 @@ export async function apiFetch(
     if (latest !== null && latest !== usedToken) {
       return attempt(latest)
     }
-    if (!(await refreshSession())) throw error
+    const outcome = await refreshSession()
+    if (outcome.status === 'transient_error') throw outcome.error
+    if (outcome.status === 'superseded') {
+      checkAccount()
+      throw error
+    }
+    if (outcome.status !== 'authed') throw error
     return attempt(currentToken())
   }
 }
@@ -130,8 +136,8 @@ export async function api<T>(
   if (body !== undefined) headers.set('Content-Type', 'application/json')
   const payload = body === undefined ? undefined : JSON.stringify(body)
   const res = await apiFetch(path, { ...rest, headers, body: payload })
-  const data: unknown = await res.json()
   try {
+    const data: unknown = await res.json()
     return schema.parse(data)
   } catch {
     throw new ApiRequestError('INTERNAL_ERROR', res.status)
