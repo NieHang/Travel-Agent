@@ -14,15 +14,12 @@ export const TopBar = memo(function TopBar({
   drawerOpen,
   onToggleDrawer,
   center,
-  right,
   drawerButtonRef,
 }: {
   drawerOpen: boolean
   onToggleDrawer: () => void
   /** The panel tabs (desktop). */
   center?: ReactNode
-  /** After the avatar: the save button (desktop). */
-  right?: ReactNode
   drawerButtonRef?: Ref<HTMLButtonElement>
 }) {
   const t = useTranslations('chat')
@@ -49,7 +46,6 @@ export const TopBar = memo(function TopBar({
       <div className="flex items-center gap-2">
         <ThemeSwitch size="md" />
         <UserMenu />
-        {right}
       </div>
     </header>
   )

@@ -33,8 +33,6 @@ export type LiveTripPanelsProps = {
   conversationId: string | null
   /** Shown at the top of the sheet: the mobile tabs. */
   tabs?: ReactNode
-  /** Shown at the bottom of the sheet: the mobile save button. */
-  footer?: ReactNode
   /** Mobile: the plan shows a checklist reminder that calls this instead of the full checklist. */
   onOpenChecklist?: () => void
 }
@@ -44,7 +42,7 @@ export type LiveTripPanelsProps = {
  * lg and up and the mobile sheet only below lg, so `lg:` variants switch between the two designs.
  */
 export const LiveTripPanels = memo(function LiveTripPanels({
-  tab, data, draft = NO_DRAFT, markPlayed = ignore, busy = false, onCommand, conversationId, tabs, footer, onOpenChecklist,
+  tab, data, draft = NO_DRAFT, markPlayed = ignore, busy = false, onCommand, conversationId, tabs, onOpenChecklist,
 }: LiveTripPanelsProps) {
   const [day, setDay] = useState(0)
   const writing = draft.status === 'writing'
@@ -79,7 +77,6 @@ export const LiveTripPanels = memo(function LiveTripPanels({
           onDay={setDay}
           onOpenChecklist={onOpenChecklist}
         />
-        {footer}
       </div>
     </div>
   )

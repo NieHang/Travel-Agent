@@ -31,7 +31,7 @@ import {
   runThemeSweep,
 } from '@/lib/theme-sweep'
 import { useCountdown } from '@/lib/use-countdown'
-import { PanelTabs, SaveTripButton } from '@/features/panels/TripPanels'
+import { PanelTabs } from '@/features/panels/TripPanels'
 import { panelTabs, type PanelTab } from '@/features/panels/tabs'
 import { useIsDesktop } from '@/lib/use-media-query'
 import type { StreamDraft } from '@/stores/ai-ui.store'
@@ -189,11 +189,6 @@ export function ChatScreen(): ReactNode {
         <PanelTabs tabs={tabs} tab={shownTab} onChange={setPanelTab} />
       ) : null,
     [isDesktop, tabs, shownTab],
-  )
-  const hasPlan = hasItineraryPlan(panelData)
-  const topBarRight = useMemo(
-    () => (isDesktop ? <SaveTripButton disabled={!hasPlan} /> : null),
-    [isDesktop, hasPlan],
   )
 
   const stick = useStickToBottom(
@@ -477,7 +472,6 @@ export function ChatScreen(): ReactNode {
     >
       <TopBar
         center={topBarCenter}
-        right={topBarRight}
         drawerButtonRef={drawerButtonRef}
         drawerOpen={drawerOpen}
         onToggleDrawer={toggleDrawer}

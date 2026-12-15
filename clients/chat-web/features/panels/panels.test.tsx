@@ -2,7 +2,6 @@ import { act, fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ResultItem, TripView } from '@autix/contracts'
 import { useStore } from 'zustand'
-import { Toaster } from '@/components/ui/toast'
 import { createAIUIStore } from '@/stores/ai-ui.store'
 import { makeMessage, makeTripView } from '@/test/fixtures'
 import { renderWithProviders } from '@/test/render'
@@ -10,7 +9,7 @@ import { cityMotif } from './DayMap'
 import { LiveTripPanels } from './LiveTripPanels'
 import { MobileTrip } from './MobileTrip'
 import { panelTabs } from './tabs'
-import { PanelTabs, SaveTripButton } from './TripPanels'
+import { PanelTabs } from './TripPanels'
 
 type Day = TripView['days'][number]
 type Stop = Day['stops'][number]
@@ -60,12 +59,6 @@ const kyoto = makeTripView({
   ],
   stayPlan: [{ nights: { from: 0, to: 3 }, stay: granvia, options: [granvia] }],
   hotels: [granvia],
-})
-
-it('保存按钮提供即将上线提示', async () => {
-  const { user } = renderWithProviders(<><Toaster /><SaveTripButton /></>)
-  await user.click(screen.getByRole('button', { name: '保存行程' }))
-  expect(await screen.findByText('保存行程即将上线')).toBeInTheDocument()
 })
 
 describe('行程页', () => {
@@ -216,7 +209,6 @@ describe('手机底部面板', () => {
     const { rerender } = renderWithProviders(<MobileTrip data={kyoto} conversationId="c-tabs" />)
     const tabs = () => within(screen.getByRole('tablist', { name: '你的行程' })).getAllByRole('tab').map((tab) => tab.textContent)
     expect(tabs()).toEqual(['行程', '清单', '酒店'])
-    expect(screen.getByRole('button', { name: '保存行程' })).toBeInTheDocument()
     rerender(<MobileTrip data={{ ...kyoto, routes: [hotel('r1', 'Philosopher’s Path')] }} conversationId="c-tabs" />)
     expect(tabs()).toEqual(['行程', '清单', '酒店', '路线'])
   })
@@ -436,14 +428,6 @@ describe('草稿与空态', () => {
     rerender(<LiveTripPanels tab="hotels" data={null} conversationId={null} />)
     expect(screen.queryByTestId('plan-blueprint')).toBeNull()
     expect(screen.getByText('还没有行程')).toBeInTheDocument()
-  })
-
-  it('手机面板在尚无行程时禁用保存按钮，有行程后可用', () => {
-    const { rerender } = renderWithProviders(<MobileTrip data={null} conversationId={null} />)
-    expect(screen.getByTestId('plan-blueprint')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '保存行程' })).toBeDisabled()
-    rerender(<MobileTrip data={kyoto} conversationId="c-mobile" />)
-    expect(screen.getByRole('button', { name: '保存行程' })).toBeEnabled()
   })
 })
 

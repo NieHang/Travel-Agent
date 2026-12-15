@@ -6,7 +6,6 @@ import { useState } from 'react'
 import { PillTabs } from '@/components/ui/PillTabs'
 import { LiveTripPanels, type LiveTripPanelsProps } from './LiveTripPanels'
 import { sheetTabs, type SheetTab } from './tabs'
-import { SaveTripButton } from './TripPanels'
 
 const TAB_ICONS: Record<SheetTab, LucideIcon> = {
   plan: MapIcon,
@@ -16,11 +15,10 @@ const TAB_ICONS: Record<SheetTab, LucideIcon> = {
   hotspots: Flame,
 }
 
-/** The mobile sheet's trip: tile tabs under the cover and the save button at the end. */
-export function MobileTrip(props: Omit<LiveTripPanelsProps, 'tab' | 'tabs' | 'footer' | 'onOpenChecklist'>) {
+/** The mobile sheet's trip: tile tabs under the cover. */
+export function MobileTrip(props: Omit<LiveTripPanelsProps, 'tab' | 'tabs' | 'onOpenChecklist'>) {
   const t = useTranslations('panels')
   const [tab, setTab] = useState<SheetTab>('plan')
-  const hasPlan = Boolean(props.data && (props.data.days.length || props.data.itineraryMarkdown))
   return (
     <LiveTripPanels
       {...props}
@@ -36,7 +34,6 @@ export function MobileTrip(props: Omit<LiveTripPanelsProps, 'tab' | 'tabs' | 'fo
           items={sheetTabs(props.data).map((value) => ({ value, label: t(`tabs.${value}`), icon: TAB_ICONS[value] }))}
         />
       }
-      footer={<SaveTripButton block disabled={!hasPlan} />}
     />
   )
 }

@@ -60,7 +60,7 @@ token 定义在 [app/globals.css](app/globals.css)，主题切换逻辑在 [lib/
 | 场景 | 使用组件 | 规则 |
 |---|---|---|
 | 常规按钮与图标按钮 | `GlassButton`（经 `PillButton`） | 仅图标按钮用 `w-10 !px-0`（`md`），必带 `aria-label` |
-| 每屏唯一异步主操作 | `GlassActionButton` | 每屏最多一个（开始规划、登录/注册、保存行程） |
+| 每屏唯一异步主操作 | `GlassActionButton` | 每屏最多一个（开始规划、登录/注册） |
 | 关联工具栏按钮 | `GlassButtonGroup` | 共享同一块玻璃透镜 |
 | 分段切换、语言切换 | `GlassTabs` | 选中态以放大透镜滑动切换 |
 | 自定义标签滑动透镜 | `GlassLens` | 用于 `DayPicker` 等自定义结构 |

@@ -848,7 +848,7 @@ it('顶栏：抽屉开关切换图标但标签不变；头像菜单在顶栏里'
   ).toBeInTheDocument()
 })
 
-it('窄屏查看行程打开底部面板，面板里有行程、清单、酒店标签和保存按钮', async () => {
+it('窄屏查看行程打开底部面板，面板里有行程、清单、酒店标签', async () => {
   const { user } = renderScreen()
   expect(screen.queryByRole('tab', { name: '酒店' })).not.toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: '查看行程' }))
@@ -859,9 +859,6 @@ it('窄屏查看行程打开底部面板，面板里有行程、清单、酒店�
   await user.click(within(dialog).getByRole('tab', { name: '酒店' }))
   expect(within(dialog).getByRole('tab', { name: '酒店' })).toHaveAttribute('aria-selected', 'true')
   expect(within(dialog).getByText('还没有行程')).toBeInTheDocument()
-  expect(
-    within(dialog).getByRole('button', { name: '保存行程' }),
-  ).toBeInTheDocument()
   await user.click(within(dialog).getByRole('button', { name: '关闭' }))
   await waitFor(() =>
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),

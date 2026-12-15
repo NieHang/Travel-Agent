@@ -1,6 +1,6 @@
 # Hilda 用户前端
 
-Next.js App Router + HeroUI + Motion，支持中文和英文。登录态通过内存 access token 与 HttpOnly refresh Cookie 恢复；对话与右侧行程、酒店、路线、热点面板都来自服务端的行程状态。首页浮动卡片使用双语示例数据（`features/panels/mock`）。「保存行程」当前只展示提示。
+Next.js App Router + HeroUI + Motion，支持中文和英文。登录态通过内存 access token 与 HttpOnly refresh Cookie 恢复；对话与右侧行程、酒店、路线、热点面板都来自服务端的行程状态。首页浮动卡片使用双语示例数据（`features/panels/mock`）。
 
 ## 页面
 
