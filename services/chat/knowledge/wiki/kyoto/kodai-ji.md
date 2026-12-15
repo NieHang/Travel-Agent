@@ -15,7 +15,7 @@ Allow about an hour for the gardens, teahouses and small bamboo grove. It lies b
 - Admission: adults 800 yen.[^price]
 - The bamboo grove is inside the garden and needs the temple admission.[^bamboo]
 
-[^hours]: https://www.kodaiji.com/haikan.html · checked 2026-11-22 · "9:00～17:30 (17:00受付終了)"
-[^night]: https://www.kodaiji.com/haikan.html · checked 2026-11-22 · "17:00点灯～22:00 (21:30受付終了)"
-[^price]: https://www.kodaiji.com/haikan.html · checked 2026-11-22 · "大人 ---------- 800円"
-[^bamboo]: https://www.kodaiji.com/haikan.html · checked 2026-11-22 · "竹林は高台寺庭園内のため高台寺拝観料が必要です。"
+[^hours]: https://www.kodaiji.com/haikan.html · checked 2026-12-15 · "9:00～17:30 (17:00受付終了)"
+[^night]: https://www.kodaiji.com/haikan.html · checked 2026-12-15 · "17:00点灯～22:00 (21:30受付終了)"
+[^price]: https://www.kodaiji.com/haikan.html · checked 2026-12-15 · "大人 ---------- 800円"
+[^bamboo]: https://www.kodaiji.com/haikan.html · checked 2026-12-15 · "竹林は高台寺庭園内のため高台寺拝観料が必要です。"

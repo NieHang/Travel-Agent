@@ -17,9 +17,9 @@ Allow about an hour for the long hall and its rows of Kannon statues. It is indo
 - From Kyoto Station: city bus 100, 206 or 208, about 10 minutes.[^bus]
 - Rail access: Keihan Shichijo Station, about 7 minutes on foot.[^access]
 
-[^hours]: https://www.sanjusangendo.jp/visit/ · checked 2026-11-22 · "4月1日～11月15日 8時30分～17時"
-[^winter]: https://www.sanjusangendo.jp/visit/ · checked 2026-11-22 · "11月16日～3月31日 9時～16時"
-[^last]: https://www.sanjusangendo.jp/visit/ · checked 2026-11-22 · "※受付終了は閉門時間の30分前"
-[^price]: https://www.sanjusangendo.jp/visit/ · checked 2026-11-22 · "一般 600円（550円）"
-[^bus]: https://www.sanjusangendo.jp/visit/ · checked 2026-11-22 · "京都駅からの場合、市バス100、206、208系統で約10分。"
-[^access]: https://www.sanjusangendo.jp/visit/ · checked 2026-11-22 · "京阪電車「七条駅」2番出口より徒歩約7分"
+[^hours]: https://www.sanjusangendo.jp/visit/ · checked 2026-12-15 · "4月1日～11月15日 8時30分～17時"
+[^winter]: https://www.sanjusangendo.jp/visit/ · checked 2026-12-15 · "11月16日～3月31日 9時～16時"
+[^last]: https://www.sanjusangendo.jp/visit/ · checked 2026-12-15 · "※受付終了は閉門時間の30分前"
+[^price]: https://www.sanjusangendo.jp/visit/ · checked 2026-12-15 · "一般 600円（550円）"
+[^bus]: https://www.sanjusangendo.jp/visit/ · checked 2026-12-15 · "京都駅からの場合、市バス100、206、208系統で約10分。"
+[^access]: https://www.sanjusangendo.jp/visit/ · checked 2026-12-15 · "京阪電車「七条駅」2番出口より徒歩約7分"

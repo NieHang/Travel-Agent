@@ -17,9 +17,9 @@ Allow about an hour for the five-storey pagoda, Japan's tallest wooden tower, an
 - Rail access: Kintetsu Toji Station, 10 minutes on foot.[^access]
 - From Kyoto Station: 15 minutes on foot from the Hachijo exit.[^walk]
 
-[^gates]: https://toji.or.jp/admission/ · checked 2026-11-22 · "午前5時 開門、午後5時 閉門"
-[^halls]: https://toji.or.jp/admission/ · checked 2026-11-22 · "午前8時〜午後5時（午後4時30分 受付終了）"
-[^free]: https://toji.or.jp/admission/ · checked 2026-11-22 · "御影堂、食堂などの拝観は無料です。"
-[^special]: https://toji.or.jp/admission/ · checked 2026-11-22 · "宝物館の公開は、特別公開などの会期中に限られていますので、ご注意ください。"
-[^access]: https://toji.or.jp/access/ · checked 2026-11-22 · "「東寺駅」より徒歩10分です。（約0.6km）"
-[^walk]: https://toji.or.jp/access/ · checked 2026-11-22 · "「京都駅」八条口より徒歩15分です。（約1.1km）"
+[^gates]: https://toji.or.jp/admission/ · checked 2026-12-15 · "午前5時 開門、午後5時 閉門"
+[^halls]: https://toji.or.jp/admission/ · checked 2026-12-15 · "午前8時〜午後5時（午後4時30分 受付終了）"
+[^free]: https://toji.or.jp/admission/ · checked 2026-12-15 · "御影堂、食堂などの拝観は無料です。"
+[^special]: https://toji.or.jp/admission/ · checked 2026-12-15 · "宝物館の公開は、特別公開などの会期中に限られていますので、ご注意ください。"
+[^access]: https://toji.or.jp/access/ · checked 2026-12-15 · "「東寺駅」より徒歩10分です。（約0.6km）"
+[^walk]: https://toji.or.jp/access/ · checked 2026-12-15 · "「京都駅」八条口より徒歩15分です。（約1.1km）"

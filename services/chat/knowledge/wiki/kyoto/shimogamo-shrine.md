@@ -14,6 +14,6 @@ Allow about an hour, including the walk through the old Tadasu no Mori forest to
 - From Kyoto Station: city bus 4 or 205 to Shimogamo Jinja-mae or Tadasunomori-mae.[^bus]
 - Rail access: Keihan Demachiyanagi Station, 12 minutes on foot.[^access]
 
-[^hours]: https://www.shimogamo-jinja.or.jp/access · checked 2026-11-22 · "楼門内 午前6時半開門/午後5時閉門"
-[^bus]: https://www.shimogamo-jinja.or.jp/access · checked 2026-11-22 · "京都駅～下鴨神社前（もしくは糺ノ森前）まで市バス4番・205番"
-[^access]: https://www.shimogamo-jinja.or.jp/access · checked 2026-11-22 · "京阪祇園四条駅～出町柳駅→徒歩12分：下鴨神社"
+[^hours]: https://www.shimogamo-jinja.or.jp/access · checked 2026-12-15 · "楼門内 午前6時半開門/午後5時閉門"
+[^bus]: https://www.shimogamo-jinja.or.jp/access · checked 2026-12-15 · "京都駅～下鴨神社前（もしくは糺ノ森前）まで市バス4番・205番"
+[^access]: https://www.shimogamo-jinja.or.jp/access · checked 2026-12-15 · "京阪祇園四条駅～出町柳駅→徒歩12分：下鴨神社"

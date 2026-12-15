@@ -14,6 +14,6 @@ Allow about 45 minutes for the rock garden of fifteen stones in raked gravel, th
 - Open every day of the year.[^closure]
 - Access by Keifuku (Randen) train to Ryoanji Station, 8 minutes on foot, or by city or JR bus to the Ryoanji-mae stop.[^access]
 
-[^hours]: https://ja.kyoto.travel/tourism/single01.php?category_id=7&tourism_id=482 · checked 2026-11-21 · "営業時間 8：00～17：00 ※入場開始：12～2月は8：30 ※施設終了：12～2月は16：30"
-[^closure]: https://ja.kyoto.travel/tourism/single01.php?category_id=7&tourism_id=482 · checked 2026-11-21 · "定休日 無休"
-[^access]: https://ja.kyoto.travel/tourism/single01.php?category_id=7&tourism_id=482 · checked 2026-11-21 · "京福電車「龍安寺」下車、徒歩約8分 市バス・JRバス「龍安寺前」下車、徒歩約1分"
+[^hours]: https://ja.kyoto.travel/tourism/single01.php?category_id=7&tourism_id=482 · checked 2026-12-15 · "営業時間 8：00～17：00 ※入場開始：12～2月は8：30 ※施設終了：12～2月は16：30"
+[^closure]: https://ja.kyoto.travel/tourism/single01.php?category_id=7&tourism_id=482 · checked 2026-12-15 · "定休日 無休"
+[^access]: https://ja.kyoto.travel/tourism/single01.php?category_id=7&tourism_id=482 · checked 2026-12-15 · "京福電車「龍安寺」下車、徒歩約8分 市バス・JRバス「龍安寺前」下車、徒歩約1分"

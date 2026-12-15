@@ -1,15 +1,15 @@
 [
   {
     "url": "https://art-view.roppongihills.com/jp/info/",
-    "fetchedOn": "2026-12-06",
-    "sha256": "1c5d7c43e4b5cef9154b2315e5a1b4732294e596afa16c537b8972afa8d0ec4d",
+    "fetchedOn": "2026-12-15",
+    "sha256": "315b5f9dba52912c13ee8351a8a259dc984ba57abd5f8d30be527e8f8d015436",
     "pages": [
       "tokyo/mori-art-museum"
     ]
   },
   {
     "url": "https://fng.or.jp/shinjuku/access/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "27bf0afa87e4a69b8301ab4ee6e4315be5ac48cef49ed5b4f4f108854d6a5ca0",
     "pages": [
       "tokyo/shinjuku-gyoen"
@@ -17,15 +17,15 @@
   },
   {
     "url": "https://fng.or.jp/shinjuku/guide/",
-    "fetchedOn": "2026-12-06",
-    "sha256": "18c7dc5346af90492c422594d655695d652cd9c83245e36ee884c197a5c72593",
+    "fetchedOn": "2026-12-15",
+    "sha256": "8de4b7914b711861fb1c2a2cdc80f29334ced27b6f08b9cd31a1a940e043b61e",
     "pages": [
       "tokyo/shinjuku-gyoen"
     ]
   },
   {
     "url": "https://inari.jp/access/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "73a8178c1c741527bebb5c1d826e34fde31187ef2d5d3a212f81ed5b6f22741e",
     "pages": [
       "kyoto/fushimi-inari-taisha"
@@ -33,7 +33,7 @@
   },
   {
     "url": "https://intosaihoji.com/nichinichi/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "878be66db19277a8d1be0f0c92c6febf37ef2018405dbcf67c36e4c1df391d98",
     "pages": [
       "kyoto/saiho-ji"
@@ -41,7 +41,7 @@
   },
   {
     "url": "https://isuien.or.jp/access",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "48ad7cdc3886dafa2140b8db05f472a1eb1b25b0c6f099f8365aaed022a35e18",
     "pages": [
       "nara/isuien-garden"
@@ -49,79 +49,79 @@
   },
   {
     "url": "https://ja.kyoto.travel/flower/momiji/single.php?flower_id=1172",
-    "fetchedOn": "2026-12-06",
-    "sha256": "a7e94ebb0f2df949b909e7fc03f3a6467d6f4d0a64981a5c3db8d751a06b430d",
+    "fetchedOn": "2026-12-15",
+    "sha256": "343c5bd0eb5d19e8566b1729ba6895c4d9aee02cffd6c0e57df70422c7b80467",
     "pages": [
       "kyoto/rurikoin"
     ]
   },
   {
     "url": "https://ja.kyoto.travel/flower/momiji/single.php?flower_id=1184",
-    "fetchedOn": "2026-12-06",
-    "sha256": "9662d43b3ba6b47c5cc5340d120225d30fdac754eaa48a7d3ce5637c6ca5bf18",
+    "fetchedOn": "2026-12-15",
+    "sha256": "f68dd67f1ac6db3357b5fdcb27b7126c836aa7539c1af8344de3e1e64054cc93",
     "pages": [
       "kyoto/philosophers-path"
     ]
   },
   {
     "url": "https://ja.kyoto.travel/news/format.php?id=428",
-    "fetchedOn": "2026-12-06",
-    "sha256": "07c22d87254d9fd4b8decd51ca484c28b4d94b2c4bdd099aba56486ed5b45c3d",
+    "fetchedOn": "2026-12-15",
+    "sha256": "609b50af236833275d6cf121911d0c6d33b042062a809c8b557372f397602374",
     "pages": [
       "kyoto/hanamikoji"
     ]
   },
   {
     "url": "https://ja.kyoto.travel/tourism/single01.php?category_id=11&tourism_id=850",
-    "fetchedOn": "2026-12-06",
-    "sha256": "729ce991802b4bb42ff865d5accafef230aff6e27e42d74da429d4bb4375ad1b",
+    "fetchedOn": "2026-12-15",
+    "sha256": "c19ebad874c78a75da2d60b822d44b4b3be4abf966627534870674b5dc664282",
     "pages": [
       "kyoto/kyoto-railway-museum"
     ]
   },
   {
     "url": "https://ja.kyoto.travel/tourism/single01.php?category_id=7&tourism_id=482",
-    "fetchedOn": "2026-12-06",
-    "sha256": "195207f870fbc72f750318513c5e9ba4292058f3e9fd70aad8ba0b331c241a00",
+    "fetchedOn": "2026-12-15",
+    "sha256": "49513996e858d03d1c8564d8acda3208f4fcd8df2e3a853616a674bc74d151e0",
     "pages": [
       "kyoto/ryoan-ji"
     ]
   },
   {
     "url": "https://ja.kyoto.travel/tourism/single01.php?category_id=8&tourism_id=160",
-    "fetchedOn": "2026-12-06",
-    "sha256": "cd010cf167690e698ffcc057ada0d26433d5f8de307eb6ac87d24cb6dda0fa99",
+    "fetchedOn": "2026-12-15",
+    "sha256": "8f26c7ea58f824089af5b62777e89bfecedaefd884889e7dc4055757e289531c",
     "pages": [
       "kyoto/sannenzaka-ninenzaka"
     ]
   },
   {
     "url": "https://ja.kyoto.travel/tourism/single01.php?category_id=8&tourism_id=2682",
-    "fetchedOn": "2026-12-06",
-    "sha256": "a8a63a9fe1df22b3e2f7cc7d9ecc3c8b7f77173f17a0ffee0f676048e6faea91",
+    "fetchedOn": "2026-12-15",
+    "sha256": "fa7f80c1860363cca7a1dcdb76a9fc68da9f2fcd994640058b5807f0e0f7f46f",
     "pages": [
       "kyoto/togetsukyo-bridge"
     ]
   },
   {
     "url": "https://ja.kyoto.travel/tourism/single01.php?category_id=8&tourism_id=2683",
-    "fetchedOn": "2026-12-06",
-    "sha256": "dabdffb405a271270985788979f4a390a134c8f69e2ebe36b0a7ec6112727e10",
+    "fetchedOn": "2026-12-15",
+    "sha256": "f55e3d41a1c2846f032fca03b327cb648cffda3874f7c895fa1141dfb7c23a48",
     "pages": [
       "kyoto/arashiyama-bamboo-grove"
     ]
   },
   {
     "url": "https://ja.kyoto.travel/tourism/single01.php?category_id=8&tourism_id=691",
-    "fetchedOn": "2026-12-06",
-    "sha256": "41e71586019090834aee2bba2dfc0933676973a12f4a33ca82154a964388caf2",
+    "fetchedOn": "2026-12-15",
+    "sha256": "47ff32214575a906230f80cf75046131a4abb87957553ce39ff850924ef00126",
     "pages": [
       "kyoto/sannenzaka-ninenzaka"
     ]
   },
   {
     "url": "https://kifunejinja.jp/access/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "d83a57a30c0c5605384e4d64162c1b399b3647afee6373e857e7e493726c623a",
     "pages": [
       "kyoto/kifune-shrine"
@@ -129,7 +129,7 @@
   },
   {
     "url": "https://kifunejinja.jp/info/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "ea58bfe996f62972e7587ceb950e3749bef924147057486ce0832d8f83405cd2",
     "pages": [
       "kyoto/kifune-shrine"
@@ -137,7 +137,7 @@
   },
   {
     "url": "https://kyoto-gosho.kunaicho.go.jp/katsura-rikyu",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "dc23ade28de999773a0e4783f244656ee00b12d5456647188d84cd4a92dfc00c",
     "pages": [
       "kyoto/katsura-imperial-villa"
@@ -145,7 +145,7 @@
   },
   {
     "url": "https://kyoto-gosho.kunaicho.go.jp/katsura-rikyu/access",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "592c1b3f6e3a574518ca3bd567e8e773f506e556492367dc4df648e72cf6b2cd",
     "pages": [
       "kyoto/katsura-imperial-villa"
@@ -153,7 +153,7 @@
   },
   {
     "url": "https://kyoto-gosho.kunaicho.go.jp/katsura-rikyu/visit",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "15fa7db2002edb041131d7f3535cb4c8f7562366215e60a106c8dd5962500ce2",
     "pages": [
       "kyoto/katsura-imperial-villa"
@@ -161,7 +161,7 @@
   },
   {
     "url": "https://nakka-art.jp/faq/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "544928a7e7d72e6c8451a989ba5d2b7707e1258e904124386253c90705107de5",
     "pages": [
       "osaka/nakanoshima-museum-of-art"
@@ -169,7 +169,7 @@
   },
   {
     "url": "https://nakka-art.jp/visit/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "4520405e433a25e66da710e9a2bde4669688e9360700cae5400d28878d5ea6cb",
     "pages": [
       "osaka/nakanoshima-museum-of-art"
@@ -177,7 +177,7 @@
   },
   {
     "url": "https://nakka-art.jp/visit/info/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "fb4238276b133be06e37ac186674953347e3258e5cc4891310ebf3fd67e2a6f1",
     "pages": [
       "osaka/nakanoshima-museum-of-art"
@@ -185,7 +185,7 @@
   },
   {
     "url": "https://nambayasaka.jp/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "57883dd2d9562e8faa087add0c12bfd939322e1eeda7d096b5e11c14e7fcc809",
     "pages": [
       "osaka/namba-yasaka-shrine"
@@ -193,15 +193,15 @@
   },
   {
     "url": "https://nanzenji.or.jp/about_rinzaishu/visit",
-    "fetchedOn": "2026-12-06",
-    "sha256": "333b99018c2807f30d7a9d30206dcfddfc3a7fcd5007be2facafa3fae009ed7c",
+    "fetchedOn": "2026-12-15",
+    "sha256": "e33eab80061b36d372ac390c32a1d930c1828d46e2e0b6c20cbd99775c76457b",
     "pages": [
       "kyoto/nanzen-ji"
     ]
   },
   {
     "url": "https://nanzenji.or.jp/profile",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "acd34dbeb05b577aeff3d3b3c6ff63e8a0cf3f70f03c6362b3bac1000d78ead8",
     "pages": [
       "kyoto/nanzen-ji"
@@ -209,31 +209,31 @@
   },
   {
     "url": "https://narashikanko.or.jp/feature/naramachi",
-    "fetchedOn": "2026-12-06",
-    "sha256": "b2bb33b7fbeabb168ff6d4437cd473602e2dc65f3de63ab67d4c6b958b965b61",
+    "fetchedOn": "2026-12-15",
+    "sha256": "8dbe002db4b44eaf2ecb8cfe4f5d4820773d23c46b0ce3ece2f321faa2fa3b7e",
     "pages": [
       "nara/naramachi"
     ]
   },
   {
     "url": "https://narashikanko.or.jp/feature/narapark",
-    "fetchedOn": "2026-12-06",
-    "sha256": "60b2623247b36757857e1f70c7e851c0caa2a125260cbc4bef6c931b23015740",
+    "fetchedOn": "2026-12-15",
+    "sha256": "e1f8489578ed5ff1eb31ca92950027a24aabab92276802924fd78d81f6505d8b",
     "pages": [
       "nara/nara-park"
     ]
   },
   {
     "url": "https://narashikanko.or.jp/spot/detail_10108.html",
-    "fetchedOn": "2026-12-06",
-    "sha256": "748e8ffa9d45592fac2861188a929fdba7e409aa9165371114af52d645534860",
+    "fetchedOn": "2026-12-15",
+    "sha256": "8f75f11f03ad73b0c2c0cb38579637ad7b0996fc1be2bf5b81eab61795e1787c",
     "pages": [
       "nara/mount-wakakusa"
     ]
   },
   {
     "url": "https://nijo-jocastle.city.kyoto.lg.jp/access/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "06fd64265a43da56b7a47c7fd542a9015d464dd0eabdb111b8a8b29a7330c82e",
     "pages": [
       "kyoto/nijo-castle"
@@ -241,7 +241,7 @@
   },
   {
     "url": "https://nijo-jocastle.city.kyoto.lg.jp/guide/annai/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "5f5c4f7257829d7401fe5d260d0c5e80ea2ec509d5fd53b4721ccc28f3261f03",
     "pages": [
       "kyoto/nijo-castle"
@@ -249,7 +249,7 @@
   },
   {
     "url": "https://osaka-info.jp/spot/dotonbori/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "b5bbb558110eee32e3d8b4821419556ee8fcfe6f8ae7cf98959535e877832f39",
     "pages": [
       "osaka/dotonbori"
@@ -257,7 +257,7 @@
   },
   {
     "url": "https://osaka-info.jp/spot/hozenji-yokocho/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "39b63b87b7ca36e97bb3616927c3ca83166541cea785067f1b300089f63f760e",
     "pages": [
       "osaka/hozenji-yokocho"
@@ -265,7 +265,7 @@
   },
   {
     "url": "https://osaka-info.jp/spot/kansai-international-airport/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "3b8e0df18a51c71d9c1f46f41634b3ab235ba725b285f2b06a39ad18a75d31f1",
     "pages": [
       "osaka/kansai-international-airport"
@@ -273,7 +273,7 @@
   },
   {
     "url": "https://osaka-info.jp/spot/katsuoji/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "791e94d2335069de5dbf9f545e7bd6ac9a97c8d11e3d7e9c3da4a5716f651261",
     "pages": [
       "osaka/katsuo-ji"
@@ -281,7 +281,7 @@
   },
   {
     "url": "https://osaka-info.jp/spot/kuromon-market/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "c0fd2471aaba079e2a02a62014b91672cf980adb35c6b555a6909a9ce16021c3",
     "pages": [
       "osaka/kuromon-market"
@@ -289,7 +289,7 @@
   },
   {
     "url": "https://osaka-info.jp/spot/universal-studios-japan/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "fa987222d138334f097b485d438a4b34a1672acfdbcf60316b74a6e0a5e847e9",
     "pages": [
       "osaka/universal-studios-japan"
@@ -297,7 +297,7 @@
   },
   {
     "url": "https://saihoji-kokedera.com/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "48272b5f48f6a3d53d1832ea9c11274b1bf1058d34cad8da09d3c1f3e799c247",
     "pages": [
       "kyoto/saiho-ji"
@@ -305,7 +305,7 @@
   },
   {
     "url": "https://shinjuku-omoide.com/access/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "3af0590f0d00a1095ee1bf51af0b38fc2dfff79665accd41c27bb8ff30999a7d",
     "pages": [
       "tokyo/omoide-yokocho"
@@ -313,7 +313,7 @@
   },
   {
     "url": "https://tofukuji.jp/access/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "280fbe7fbdb539cb14fa086e771c03ff853219998830fe4a3d7bcd85b94a23ce",
     "pages": [
       "kyoto/tofuku-ji"
@@ -321,7 +321,7 @@
   },
   {
     "url": "https://tofukuji.jp/guide/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "26d086334d809652e81ceaaa34b37f500bb44c1a3c8cc6d54e1760955380a9db",
     "pages": [
       "kyoto/tofuku-ji"
@@ -329,7 +329,7 @@
   },
   {
     "url": "https://toji.or.jp/access/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "32e5e5e969436cd9434bc7e3bbb119661aa82fd2304bbbc42303068e67bcc69e",
     "pages": [
       "kyoto/to-ji"
@@ -337,7 +337,7 @@
   },
   {
     "url": "https://toji.or.jp/admission/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "756c17be0625898aaf50512bc2a919a199b8464384a271ad07cc4bcbe2abd5d9",
     "pages": [
       "kyoto/to-ji"
@@ -345,7 +345,7 @@
   },
   {
     "url": "https://toshodaiji.jp/haikan.html",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "f3811711647d35bdc2916821064230944bc5406d0e9a658dd31d99d53e755b41",
     "pages": [
       "nara/toshodai-ji"
@@ -353,7 +353,7 @@
   },
   {
     "url": "https://www.abenoharukas-300.jp/access.html",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "fe2984dec162e39742405fb9bb4b020ae902cd4dfb032193642c75a21ac27873",
     "pages": [
       "osaka/abeno-harukas-300"
@@ -361,7 +361,7 @@
   },
   {
     "url": "https://www.abenoharukas-300.jp/observatory/information.html",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "bec9cb6a756ece48dc2c6c0b85112f71828eb8ba8d6daa58e238a4dc3df811bb",
     "pages": [
       "osaka/abeno-harukas-300"
@@ -369,7 +369,7 @@
   },
   {
     "url": "https://www.byodoin.or.jp/faq/public/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "02c0cd5f52a1ff4a25d69c061e8718b98fef7acf0a6e0035b62c375c046627ac",
     "pages": [
       "kyoto/byodo-in"
@@ -377,7 +377,7 @@
   },
   {
     "url": "https://www.byodoin.or.jp/guide/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "f1754faeee70997cada2c3b9a2a7423890986b5384e8b21bc5288c2668f40d64",
     "pages": [
       "kyoto/byodo-in"
@@ -385,7 +385,7 @@
   },
   {
     "url": "https://www.ghibli-museum.jp/info/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "fffe12854a3bb71ff891af5e91e1c4fea06b5a642033cbc7eb695366221fa575",
     "pages": [
       "tokyo/ghibli-museum"
@@ -393,7 +393,7 @@
   },
   {
     "url": "https://www.ghibli-museum.jp/ticket/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "e8e23fcb3e76ea264c9adee0d44cd644f25ec1b8f810adc76d85bae09e70e465",
     "pages": [
       "tokyo/ghibli-museum"
@@ -401,7 +401,7 @@
   },
   {
     "url": "https://www.gotokyo.org/jp/destinations/central-tokyo/akihabara/index.html",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "fa4f61f9d231a30fd28466b2ab875893b67ece5ce248e51d810f3e07727b50ad",
     "pages": [
       "tokyo/akihabara"
@@ -409,7 +409,7 @@
   },
   {
     "url": "https://www.gotokyo.org/jp/destinations/central-tokyo/ginza/index.html",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "6efce07b26996b780f160febcf6d02bf6938d48adf36f7ecff96ba44300b7491",
     "pages": [
       "tokyo/ginza"
@@ -417,7 +417,7 @@
   },
   {
     "url": "https://www.gotokyo.org/jp/destinations/central-tokyo/tokyo-station-and-marunouchi/index.html",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "f3bdc2110ae9b1070dbee4a07b27b520c347faef9edc6640808c2f9677ed03f7",
     "pages": [
       "tokyo/tokyo-station"
@@ -425,7 +425,7 @@
   },
   {
     "url": "https://www.gotokyo.org/jp/destinations/northern-tokyo/ueno/index.html",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "33f0c3ca90f8747343aefb178a9517fa1213ea6f15595c67eac84c048fe98d87",
     "pages": [
       "tokyo/ueno-park"
@@ -433,7 +433,7 @@
   },
   {
     "url": "https://www.gotokyo.org/jp/destinations/western-tokyo/shibuya/index.html",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "c9ea6b15e5c3d6474835dfcea514ee12803bc9158a55bb0ddd502143a5e1a87d",
     "pages": [
       "tokyo/shibuya-crossing",
@@ -442,7 +442,7 @@
   },
   {
     "url": "https://www.gotokyo.org/jp/spot/39/index.html",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "034e22ae8ecf750e05b5b37d99b6ac6f90c7e903dd8e12c8104572688e4d3ee7",
     "pages": [
       "tokyo/odaiba-seaside-park"
@@ -450,7 +450,7 @@
   },
   {
     "url": "https://www.heianjingu.or.jp/access/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "854fdfbd2cee7445f76ae7406a5fb1ef0739f0e972eab06ea7a64f23907a4444",
     "pages": [
       "kyoto/heian-jingu"
@@ -458,7 +458,7 @@
   },
   {
     "url": "https://www.heianjingu.or.jp/visit/worship/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "0fbc6e4da1ceb1a34e4d2eab3df380a90867e1a76c01d005236add31b73a10c7",
     "pages": [
       "kyoto/heian-jingu"
@@ -466,7 +466,7 @@
   },
   {
     "url": "https://www.higashihonganji.or.jp/worship/access/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "1a21cf78259d258df98bc6be23368bdb924f1d0106f47243b4bc7b604c7f2b3d",
     "pages": [
       "kyoto/higashi-hongan-ji"
@@ -474,7 +474,7 @@
   },
   {
     "url": "https://www.horyuji.or.jp/annai/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "1e82aba02af18da8b8f2841932850c3c3ef855ee5f062465ca2de65f0cc77453",
     "pages": [
       "nara/horyu-ji"
@@ -482,7 +482,7 @@
   },
   {
     "url": "https://www.kaiyukan.com/info/access/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "1452f49c989fe7394ee651aea359f679e9e663c375abbbe5084eebea7a702fdd",
     "pages": [
       "osaka/kaiyukan"
@@ -490,7 +490,7 @@
   },
   {
     "url": "https://www.kaiyukan.com/info/hours/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "befac49673962ca147bf031008d8618c2a925992d698e8eba21dcdd3990eb1ca",
     "pages": [
       "osaka/kaiyukan"
@@ -498,7 +498,7 @@
   },
   {
     "url": "https://www.kaiyukan.com/info/ticket/kaiyukan/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "e4760c97bd98101ed0651ade6e117c03d49a499f422ccc0e6940c6d780e94c8c",
     "pages": [
       "osaka/kaiyukan"
@@ -506,15 +506,15 @@
   },
   {
     "url": "https://www.kasugataisha.or.jp/about/basic/",
-    "fetchedOn": "2026-12-06",
-    "sha256": "e22ce21b3560b072b83dfab6a6aa6033ad6ec026582ed96a33fb6ec0840bb069",
+    "fetchedOn": "2026-12-15",
+    "sha256": "87048eda68da0cef17cb84100e4018bb4e2fc7a90a0a78c6a9622a99546b6529",
     "pages": [
       "nara/kasuga-taisha"
     ]
   },
   {
     "url": "https://www.kenninji.jp/access/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "2f36dba87f44f0cbcceeaf5616fa705c4a074d0256234793e103d59367f12162",
     "pages": [
       "kyoto/kennin-ji"
@@ -522,7 +522,7 @@
   },
   {
     "url": "https://www.kiyomizudera.or.jp/access.php",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "eaca7d577e407682ee5195d4cc3c9c41bcf8f5c7700d5a4f5aaa69b00735941a",
     "pages": [
       "kyoto/kiyomizu-dera"
@@ -530,7 +530,7 @@
   },
   {
     "url": "https://www.kodaiji.com/haikan.html",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "6f713b076cc0e2ba7b127194e0f6de0cf94fdf7713ed2d65a0514b92e70792e1",
     "pages": [
       "kyoto/kodai-ji"
@@ -538,7 +538,7 @@
   },
   {
     "url": "https://www.kohfukuji.com/about/maintenanceplan",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "6f9cb09d1aaa106e6995f5c82413f79d1695ed6bb17a325daf0a554ec4e2d8aa",
     "pages": [
       "nara/kofuku-ji"
@@ -546,7 +546,7 @@
   },
   {
     "url": "https://www.kohfukuji.com/info/info-access/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "b935c7b9daa9e6f2c73426f90e32aa4f09524e2d5b0656a0f737265f043a7640",
     "pages": [
       "nara/kofuku-ji"
@@ -554,7 +554,7 @@
   },
   {
     "url": "https://www.kohfukuji.com/info/info-guide/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "9ea22bfefe181975e78a215e9ecd0c6baad9070a96b2863c93a974d2db5046e5",
     "pages": [
       "nara/kofuku-ji"
@@ -562,15 +562,15 @@
   },
   {
     "url": "https://www.kunaicho.go.jp/event/higashigyoen/higashigyoen.html",
-    "fetchedOn": "2026-12-06",
-    "sha256": "251d4a26f0ab244e02c34f3a98eb1d3780cc9a420e3e2f5f4db35e1276c9e60a",
+    "fetchedOn": "2026-12-15",
+    "sha256": "09b776dc75dc5b51be112fadac7ee5d52af70f38d0ca24e28e5770d3d7182dc7",
     "pages": [
       "tokyo/imperial-palace-east-gardens"
     ]
   },
   {
     "url": "https://www.kuramadera.or.jp/access.html",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "3adc30c50428724d333a46dbcc6ff99256cbcb3f5cec6f8bfd58eef18a01ba86",
     "pages": [
       "kyoto/kurama-dera"
@@ -578,7 +578,7 @@
   },
   {
     "url": "https://www.kuramadera.or.jp/nyuzan.html",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "6382b046b4d5b8ac2b6fc976252e951cad0d6816738373f218ff578e39a6bb7d",
     "pages": [
       "kyoto/kurama-dera"
@@ -586,23 +586,23 @@
   },
   {
     "url": "https://www.kyohaku.go.jp/jp/visit/access/",
-    "fetchedOn": "2026-12-06",
-    "sha256": "4442eed9e23c9341d4005738d8cd7230d0e3db168e97d378bed8f45a48e737de",
+    "fetchedOn": "2026-12-15",
+    "sha256": "0a94e9c8695ed45f576a258df4ca3d38932a8853e558095b79c81677ee8ba7be",
     "pages": [
       "kyoto/kyoto-national-museum"
     ]
   },
   {
     "url": "https://www.kyohaku.go.jp/jp/visit/info/",
-    "fetchedOn": "2026-12-06",
-    "sha256": "0038644530c9ff4a8e8de397e2a57a1a20e0db6c9ae57d5eaacf3f75050e433a",
+    "fetchedOn": "2026-12-15",
+    "sha256": "68d9dcada02af6ddcf24b2a454ed03860a69d9c016b34f9da86d0ddf13f259b9",
     "pages": [
       "kyoto/kyoto-national-museum"
     ]
   },
   {
     "url": "https://www.kyoto-nishiki.or.jp/access/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "035aee047f30b2d7c2ca82541c91b938a1da8500ee1830a8b421b92bb285fbfd",
     "pages": [
       "kyoto/nishiki-market"
@@ -610,7 +610,7 @@
   },
   {
     "url": "https://www.kyoto-nishiki.or.jp/contact/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "d17cf74a93b670e863ba102c392e75a5c44fe8ffaa5a7de1b88006a49861d7d1",
     "pages": [
       "kyoto/nishiki-market"
@@ -618,7 +618,7 @@
   },
   {
     "url": "https://www.kyoto-tower.jp/access/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "863c07584eaf0909de4498eb5796d14af06f5c1d3217995917c6b767a5b2f581",
     "pages": [
       "kyoto/kyoto-tower"
@@ -626,7 +626,7 @@
   },
   {
     "url": "https://www.kyoto-tower.jp/fee/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "e3681732696dd0550a6340648b7a73bfbd66798e444693a29aeffb80cb59bd44",
     "pages": [
       "kyoto/kyoto-tower"
@@ -642,7 +642,7 @@
   },
   {
     "url": "https://www.meijijingu.or.jp/sanpai/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "ead81afaa3898e6e8c38a21fd62e84624cc2be85c2420463e3e5310962b338c4",
     "pages": [
       "tokyo/meiji-jingu"
@@ -650,7 +650,7 @@
   },
   {
     "url": "https://www.meijijingu.or.jp/sanpai/2.php",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "904d795db7612ded51788ecdeb3b4d12a0cdbcb77676baee7a3c5e67ce7ae222",
     "pages": [
       "tokyo/meiji-jingu"
@@ -658,7 +658,7 @@
   },
   {
     "url": "https://www.mino-park.jp/access/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "c93e30d97dacefff7aeb9b4326ff7161310368cea7a14126f5da3b4f59acca13",
     "pages": [
       "osaka/minoo-park"
@@ -666,7 +666,7 @@
   },
   {
     "url": "https://www.nact.jp/information/access/index.html",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "76c08af2ee700cec66d7fab071216e8fe216208d664f7442ab0c7564a23bdccb",
     "pages": [
       "tokyo/national-art-center-tokyo"
@@ -674,7 +674,7 @@
   },
   {
     "url": "https://www.nact.jp/information/index.html",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "dcfd60a42d1a8e2e29caee64919180066646c2356fcd880be4cb3abda2f5c27b",
     "pages": [
       "tokyo/national-art-center-tokyo"
@@ -682,23 +682,15 @@
   },
   {
     "url": "https://www.nanzenji.or.jp/information/20260108",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "d1f287502a6d1d1cda8b7a31800b3b6824438c00cf266e52df7d64a26d8a1013",
     "pages": [
       "kyoto/nanzen-ji"
     ]
   },
   {
-    "url": "https://www.nanzenji.or.jp/information/202601101-1",
-    "fetchedOn": "2026-12-06",
-    "sha256": "4637cd7f78aa6b0bd437caf3b45dd0b2f0a997c3680f7385fff9645730a61d37",
-    "pages": [
-      "kyoto/nanzen-ji"
-    ]
-  },
-  {
     "url": "https://www.narahaku.go.jp/guide/access/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "544484dbf829a83962d8944949c29920f1ba6d0d3248fa42c12e57bdff10a3c8",
     "pages": [
       "nara/nara-national-museum"
@@ -706,7 +698,7 @@
   },
   {
     "url": "https://www.narahaku.go.jp/info/fee/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "eb2423f7c1cbc95dfed4990987a59500107a945fbd67357394370f8ed6052db2",
     "pages": [
       "nara/nara-national-museum"
@@ -714,7 +706,7 @@
   },
   {
     "url": "https://www.nezu-muse.or.jp/jp/visit/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "bec7f8e3daefd6ef7d1ab68643e93e091c638fe741bbb7da7ab145a70e3af784",
     "pages": [
       "tokyo/nezu-museum"
@@ -722,7 +714,7 @@
   },
   {
     "url": "https://www.nmwa.go.jp/jp/visit/index.html",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "63d15f08f7a111fc82f286a72d2b21e5d44c237204f58d4a42b273c6594c056d",
     "pages": [
       "tokyo/national-museum-of-western-art"
@@ -730,7 +722,7 @@
   },
   {
     "url": "https://www.osaka-angenet.jp/konjyakukan/access",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "9a35216f8d81de5a76a1d4e6c4470617a02f22cee14d5f6b90a8c80677296e78",
     "pages": [
       "osaka/osaka-museum-of-housing-and-living"
@@ -738,7 +730,7 @@
   },
   {
     "url": "https://www.osaka-angenet.jp/konjyakukan/guide",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "97dc9f0f0fa8df4270498bdf0103ae352beffe318504754492ac69bdd73c1d50",
     "pages": [
       "osaka/osaka-museum-of-housing-and-living"
@@ -746,7 +738,7 @@
   },
   {
     "url": "https://www.osakacastle.net/access/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "ebed39791c6c8ae38189f324dd0f1c0280c961e841653a6ade53b5e8439ca6cc",
     "pages": [
       "osaka/osaka-castle-main-tower"
@@ -754,7 +746,7 @@
   },
   {
     "url": "https://www.osakacastle.net/guide/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "1a5582f385e45977700e605a4cc722ad754c88bd376eb247191eb14c4c9fdbe1",
     "pages": [
       "osaka/osaka-castle-main-tower"
@@ -762,7 +754,7 @@
   },
   {
     "url": "https://www.osakamushis.jp/visit/access.html",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "1f3faa4aedf8cde75194abc6363f15b8570cda3db6a224a3e45558f6b2f0146e",
     "pages": [
       "osaka/osaka-museum-of-history"
@@ -770,7 +762,7 @@
   },
   {
     "url": "https://www.osakamushis.jp/visit/fee.html",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "2b429adaedef918a336be26a7ab92f3c2ff2cad1c12fc0e291664bd26ffba124",
     "pages": [
       "osaka/osaka-museum-of-history"
@@ -778,7 +770,7 @@
   },
   {
     "url": "https://www.sagano-kanko.co.jp/about/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "99fde4ec51d08e1ba489fc625cb2c86d843bbcd3c0465bdfa50237abcdaa2be9",
     "pages": [
       "kyoto/sagano-scenic-railway"
@@ -794,7 +786,7 @@
   },
   {
     "url": "https://www.sagano-kanko.co.jp/faq/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "4ea14e3c60ef5b02be88c61c413778ace39611a1184a1b6f8e0fcf62c62fc221",
     "pages": [
       "kyoto/sagano-scenic-railway"
@@ -802,15 +794,15 @@
   },
   {
     "url": "https://www.sanjusangendo.jp/visit/",
-    "fetchedOn": "2026-12-06",
-    "sha256": "585dc51a4b84ee21f282b7573f1ce9ba1c632417d784165ddfcd314ad2e6e3b2",
+    "fetchedOn": "2026-12-15",
+    "sha256": "0e787ba84011ed7e201bd28cae3b9223a401b7ef305951e0823d73d4b116f2ba",
     "pages": [
       "kyoto/sanjusangen-do"
     ]
   },
   {
     "url": "https://www.sanzenin.or.jp/access/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "97e9e9f32580b32a8cf15686d21a9700c5f985926a3a54d01f1edce30464d658",
     "pages": [
       "kyoto/sanzen-in"
@@ -818,7 +810,7 @@
   },
   {
     "url": "https://www.sanzenin.or.jp/guide/info/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "7c4f76360f7c10790e8546a9e6f3d2ab3e20b4bf911bd2e8746321e5ab12f783",
     "pages": [
       "kyoto/sanzen-in"
@@ -826,7 +818,7 @@
   },
   {
     "url": "https://www.senso-ji.jp/access/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "70a0978940b6b24764b553151599f014e03405e0a93a7191a7e7738a1cc70026",
     "pages": [
       "tokyo/senso-ji"
@@ -834,7 +826,7 @@
   },
   {
     "url": "https://www.senso-ji.jp/guide/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "e04728b7eecd72292b42b80ee1ec351505541cb40afd946857f8080142873159",
     "pages": [
       "tokyo/senso-ji"
@@ -842,7 +834,7 @@
   },
   {
     "url": "https://www.shibuya-scramble-square.com/access/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "81223833bf6f7d5b6b463fce09be198900d142732844127c7a675cc27cfa6dbd",
     "pages": [
       "tokyo/shibuya-sky"
@@ -850,7 +842,7 @@
   },
   {
     "url": "https://www.shimogamo-jinja.or.jp/access",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "9b01ea6735fd75f835af99807ff4cac5feb8137a049cb40bb9ec086c5f6f1aa8",
     "pages": [
       "kyoto/shimogamo-shrine"
@@ -858,7 +850,7 @@
   },
   {
     "url": "https://www.shinsaibashi.or.jp/access",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "22dffad205617035d6d3963a6773883501f649700a2cb80aaf8921f168e4da48",
     "pages": [
       "osaka/shinsaibashi"
@@ -866,15 +858,15 @@
   },
   {
     "url": "https://www.shitennoji.or.jp/access.html",
-    "fetchedOn": "2026-12-06",
-    "sha256": "4285b1125c1d96a2446fa25daf65ad6aab3548a3244b4e3cb31e836ed6e1ea3c",
+    "fetchedOn": "2026-12-15",
+    "sha256": "2e2f1d1882a2e04b9035f7cd476956ac318448bef7e5289bca3a424bf48ffb72",
     "pages": [
       "osaka/shitenno-ji"
     ]
   },
   {
     "url": "https://www.shokoku-ji.jp/ginkakuji/access/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "44f961b4c1dcd017364c0ed2899357599a1e606a1d8c0a4f37455dbd00eb880d",
     "pages": [
       "kyoto/ginkaku-ji"
@@ -882,7 +874,7 @@
   },
   {
     "url": "https://www.shokoku-ji.jp/kinkakuji/access/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "10b274c5bf6c57c8e4d6bf7ebf6bf26983ccf1b6822676ce4a1854c1c7bb7ff8",
     "pages": [
       "kyoto/kinkaku-ji"
@@ -890,7 +882,7 @@
   },
   {
     "url": "https://www.skybldg.co.jp/access/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "96c6116b4cb2cdf337a930126c690464b2aea085c6378e613671bcd06e27e152",
     "pages": [
       "osaka/umeda-sky-building"
@@ -898,39 +890,39 @@
   },
   {
     "url": "https://www.skybldg.co.jp/en/observatory/",
-    "fetchedOn": "2026-12-06",
-    "sha256": "fd58bf54be6df4b94fa0a94ce8296132f359e74573430b837b341853cfca0114",
+    "fetchedOn": "2026-12-15",
+    "sha256": "45289f0cc3fe417a6950851f30e32ad52d956fa418be658241b9e0e4ba88f1b3",
     "pages": [
       "osaka/umeda-sky-building"
     ]
   },
   {
     "url": "https://www.sumiyoshitaisha.net/access/",
-    "fetchedOn": "2026-12-06",
-    "sha256": "82552266ac0ef2f760639a4469d500e865924970658ef61d44291f6a244f7c6d",
+    "fetchedOn": "2026-12-15",
+    "sha256": "d82b2e84cfe5fef76f266f61c0bca5f8975ea33f594e543b88d09531fed79b3d",
     "pages": [
       "osaka/sumiyoshi-taisha"
     ]
   },
   {
     "url": "https://www.teamlab.art/jp/e/borderless-azabudai/",
-    "fetchedOn": "2026-12-06",
-    "sha256": "38ebcc797219edc0c75f1954418117360df94ea76be3158ffcb03629db7e05d6",
+    "fetchedOn": "2026-12-15",
+    "sha256": "d71ee34e9afad2f0e1824ac7a1be5fdc1061c6cdb5bceede6802d3112bb83c68",
     "pages": [
       "tokyo/teamlab-borderless"
     ]
   },
   {
     "url": "https://www.teamlab.art/jp/e/planets/",
-    "fetchedOn": "2026-12-06",
-    "sha256": "5fa0ea4033738281aab72e21894df67ede2853943272d7041bdf58ed8b2b5de4",
+    "fetchedOn": "2026-12-15",
+    "sha256": "f562399284a8a4e9c2df8f5600f48cf79baf6eb9ac22114005783c5cbb0540f5",
     "pages": [
       "tokyo/teamlab-planets"
     ]
   },
   {
     "url": "https://www.tenjin123.com/access/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "034e165cc08d9f4ac8d7b26b9e6f8ba4dc06110a21a88ae0c5915d48cf746b54",
     "pages": [
       "osaka/tenjinbashisuji-shopping-street"
@@ -938,63 +930,63 @@
   },
   {
     "url": "https://www.tenryuji.com/visit/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "422b7756364d264f34319004270dc0ba2a35ed2ed38db9c52e9b12fb25c41189",
     "pages": [
       "kyoto/tenryu-ji"
     ]
   },
   {
-    "url": "https://www.tnm.jp/modules/r_free_page/index.php?id=113",
-    "fetchedOn": "2026-12-06",
-    "sha256": "0d3b67c0261f4ba5ebca2dbab3f636bc17f7936a0fe9286a4b8d49eec947b494",
+    "url": "https://www.tnm.jp/modules/r_free_page/index.php?id=113&lang=en",
+    "fetchedOn": "2026-12-15",
+    "sha256": "a150617f5bdfbde730fec9583c0bd0792d4d7e22980520acd15ac79cbddd5c9c",
     "pages": [
       "tokyo/tokyo-national-museum"
     ]
   },
   {
     "url": "https://www.todaiji.or.jp/information/access/",
-    "fetchedOn": "2026-12-06",
-    "sha256": "c46b80c8b9b2d0cb557be92a90515a58949647fb1174599734cd34cd5fea1abd",
+    "fetchedOn": "2026-12-15",
+    "sha256": "4ab8f951d6f961cb450e9c2f823bc2aa790cd226a02ae655260c7149141f860c",
     "pages": [
       "nara/todai-ji"
     ]
   },
   {
     "url": "https://www.todaiji.or.jp/information/haikan/",
-    "fetchedOn": "2026-12-06",
-    "sha256": "ebb764dad02f1e11abbff90597382e6ea1bea2b496db23ad70a0187bd3227415",
+    "fetchedOn": "2026-12-15",
+    "sha256": "efbb8f5755ef59b4934192b3c76f1e2872ed0a2931f98c2ed51e44e7480e77a8",
     "pages": [
       "nara/todai-ji"
     ]
   },
   {
     "url": "https://www.tokyo-park.or.jp/park/hama-rikyu/index.html",
-    "fetchedOn": "2026-12-06",
-    "sha256": "bce222825a250fa8e294dae14393c2dbb9819ab8b97c1060cd39722558e300c9",
+    "fetchedOn": "2026-12-15",
+    "sha256": "479ec13f339849363d61e07d6f8525ef3aeaec106337f0244a3985e249227bbf",
     "pages": [
       "tokyo/hamarikyu-gardens"
     ]
   },
   {
     "url": "https://www.tokyo-park.or.jp/park/koishikawakorakuen/index.html",
-    "fetchedOn": "2026-12-06",
-    "sha256": "d5725f68599288dedc98aaa6b7b484910ab2416dbc94cac2af5930a76f2c84c0",
+    "fetchedOn": "2026-12-15",
+    "sha256": "51fc174bc33ac24f93f8857e8620edeea55fdb1fd4241c31ec8d308a9865c33d",
     "pages": [
       "tokyo/koishikawa-korakuen"
     ]
   },
   {
     "url": "https://www.tokyo-park.or.jp/park/yoyogi/index.html",
-    "fetchedOn": "2026-12-06",
-    "sha256": "3d237f322899beba55c9a762d32b656a4e726a040aa03d156c9ecda0879148cf",
+    "fetchedOn": "2026-12-15",
+    "sha256": "bce558c1149e88c4e3456688dfa65fcc25262bf077c30f590ef85635c77befab",
     "pages": [
       "tokyo/yoyogi-park"
     ]
   },
   {
     "url": "https://www.tokyo-skytree.jp/access/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "e3373de2b8f91840ff29326d3477aaa0e0f6dcd6fd77efb67d9660fbb51fdaf2",
     "pages": [
       "tokyo/tokyo-skytree"
@@ -1002,15 +994,15 @@
   },
   {
     "url": "https://www.tokyo-skytree.jp/en/ticket/individual/",
-    "fetchedOn": "2026-12-06",
-    "sha256": "f0441de25099769b9026ac9f850d97056020823ab6a7c3194ed8da6b286f9d49",
+    "fetchedOn": "2026-12-15",
+    "sha256": "3c4a37d770ec80e9597ecb0dc90d5be78a34e51a774527231045d7f0e3abc22d",
     "pages": [
       "tokyo/tokyo-skytree"
     ]
   },
   {
     "url": "https://www.tokyotower.co.jp/access/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "5c01aca22879bdcab5b0cbeb96584b92dba07a8261b47ece4a462feb2ed2c29b",
     "pages": [
       "tokyo/tokyo-tower"
@@ -1018,7 +1010,7 @@
   },
   {
     "url": "https://www.tokyotower.co.jp/fee/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "7e8dbd356c023b88157c9b4865c6fb8da455fc7f07da6ba13bca20b8d07542b6",
     "pages": [
       "tokyo/tokyo-tower"
@@ -1026,7 +1018,7 @@
   },
   {
     "url": "https://www.tonbori.jp/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "5b7382b7f2c6c2fc67b99ffa4469202e484f04fca474591dd3fc9694c9206acb",
     "pages": [
       "osaka/dotonbori"
@@ -1034,31 +1026,31 @@
   },
   {
     "url": "https://www.tptc.co.jp/park/01_02",
-    "fetchedOn": "2026-12-06",
-    "sha256": "5353cf567830409c011f24192e359eb788168b706cf0fe5b7643be3001edfb32",
+    "fetchedOn": "2026-12-15",
+    "sha256": "6d709ace8f746a84e325e88c023c79aa6c9d2af3fbd619a7752670568abdf7a6",
     "pages": [
       "tokyo/odaiba-seaside-park"
     ]
   },
   {
     "url": "https://www.tsukiji.or.jp/access/",
-    "fetchedOn": "2026-12-06",
-    "sha256": "4d43e341c82ebab36dc0ba1bead85e4439ef9bcbf9c0fd4a6ad1f015af09b0c3",
+    "fetchedOn": "2026-12-15",
+    "sha256": "3cc4ba16c771920be9ba4a520d2c8a613d2e8d8c78df43d59ff2fbf4f28af111",
     "pages": [
       "tokyo/tsukiji-outer-market"
     ]
   },
   {
     "url": "https://www.tsukiji.or.jp/calendar/",
-    "fetchedOn": "2026-12-06",
-    "sha256": "e106664f1dd91f0019b74aa744c8e864e0354c2d837f0281e7d728b7b3e43b1f",
+    "fetchedOn": "2026-12-15",
+    "sha256": "0ba0c1150f7edf4c614440264a343c7a8484d375248f10a704a06c1058103e40",
     "pages": [
       "tokyo/tsukiji-outer-market"
     ]
   },
   {
     "url": "https://www.tsutenkaku.co.jp/access/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "7d9378ff5780cf2ed7fa66ce14780af8e1fa0f4758410bd5850b1976652fe64d",
     "pages": [
       "osaka/tsutenkaku"
@@ -1066,7 +1058,7 @@
   },
   {
     "url": "https://www.tsutenkaku.co.jp/annai/index.html",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "edaddbd40353497ba08d3abcd371e724e1f4a71adbe700d4084443e9bea4d965",
     "pages": [
       "osaka/tsutenkaku"
@@ -1082,15 +1074,15 @@
   },
   {
     "url": "https://www.yanakaginza.com/",
-    "fetchedOn": "2026-12-06",
-    "sha256": "c6a4921053f3145bcc514fdd0f969cc8e04aa538379d4027e1859fa2aab8f069",
+    "fetchedOn": "2026-12-15",
+    "sha256": "6f5de57cd2cae320a8fb8c7b18088275cfd95f75bcf9df16f88eaae7a2a8ff50",
     "pages": [
       "tokyo/yanaka-ginza"
     ]
   },
   {
     "url": "https://www.yasaka-jinja.or.jp/access/",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "9e20628f528f028566a588e01e92d97b6a3403ceee8a398757d5be79a475ccc4",
     "pages": [
       "kyoto/yasaka-shrine"
@@ -1098,15 +1090,15 @@
   },
   {
     "url": "https://www.zaimu.metro.tokyo.lg.jp/tochousha/goannai/tenbou",
-    "fetchedOn": "2026-12-06",
-    "sha256": "f48d1ebaff979fd6b372ca16130e3329a72a624fbd33e9191c65e278f43a8dd1",
+    "fetchedOn": "2026-12-15",
+    "sha256": "195e7c52abb63a640116c0b2dee0ecc9eaeb407db9f8298cbae5d5e9d3c25939",
     "pages": [
       "tokyo/tokyo-metropolitan-government-building"
     ]
   },
   {
     "url": "https://yakushiji.or.jp/access.html",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "25fa79688a30f0557ecde85ee1fcf990e417a68ff3ca362b2cbb74d16ecb5e13",
     "pages": [
       "nara/yakushi-ji"
@@ -1114,7 +1106,7 @@
   },
   {
     "url": "https://yakushiji.or.jp/forvisitors.html",
-    "fetchedOn": "2026-12-06",
+    "fetchedOn": "2026-12-15",
     "sha256": "16e4996bec283f53a4c9a47979852a9f55e14fd641dea3fbc11cc82784f8e5b6",
     "pages": [
       "nara/yakushi-ji"
