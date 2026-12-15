@@ -30,6 +30,7 @@ const a = makeMessage({
   conversationId: 'c1',
   role: 'ASSISTANT',
   content: '好的，这是行程',
+  replyToMessageId: 'u1',
 })
 const aError = makeMessage({
   id: 'a2',
@@ -37,6 +38,7 @@ const aError = makeMessage({
   role: 'ASSISTANT',
   content: '好的',
   status: 'error',
+  replyToMessageId: 'u1',
 })
 const msg = (text: string): SendTurnRequest => ({
   revision: 0,
@@ -733,6 +735,7 @@ describe('useChatStream', () => {
         id: 'srv1',
         conversationId: 'c1',
         role: 'ASSISTANT',
+        replyToMessageId: u.id,
       })
       server.use(
         http.get(apiUrl('/api/conversations/:id/messages'), () => {

@@ -35,14 +35,16 @@ function localAssistantMessage(
   conversationId: string,
   content: string,
   status: 'partial' | 'error',
+  replyToMessageId: string,
 ): Message {
   return {
-    id: `local-${crypto.randomUUID()}`,
+    id: `local-${replyToMessageId}`,
     conversationId,
     role: 'ASSISTANT',
     content,
     status,
     metadata: null,
+    replyToMessageId,
     createdAt: new Date().toISOString(),
   }
 }
@@ -194,7 +196,7 @@ export function useChatStream(conversationId: string | null): {
       }
 
       let accText = ''
-      let gotUserMessage = false
+      let userMessageId: string | null = null
 
       try {
         // InfiniteQuery 分页会按请求开始时的快照写回，发送前先取消它。
@@ -228,7 +230,7 @@ export function useChatStream(conversationId: string | null): {
               }
               switch (event.type) {
                 case 'start':
-                  gotUserMessage = true
+                  userMessageId = event.userMessage.id
                   upsertMessage(queryClient, targetId, event.userMessage)
                   void queryClient.invalidateQueries({ queryKey: CONVERSATIONS_ROOT })
                   break
@@ -262,7 +264,7 @@ export function useChatStream(conversationId: string | null): {
           flushBufferedText()
           if (!signal.aborted && !(error instanceof ApiRequestError))
             throw error
-          if (!gotUserMessage) {
+          if (userMessageId === null) {
             if (
               !accountChanged() &&
               (signal.aborted ||
@@ -295,7 +297,7 @@ export function useChatStream(conversationId: string | null): {
 
         if (signal.aborted) {
           uiStore.getState().cancel(requestId)
-          if (!gotUserMessage) {
+          if (userMessageId === null) {
             void invalidateMessages(queryClient, targetId)
             return { ok: false, error: aborted() }
           }
@@ -303,21 +305,21 @@ export function useChatStream(conversationId: string | null): {
           upsertMessage(
             queryClient,
             targetId,
-            localAssistantMessage(targetId, accText, 'partial'),
+            localAssistantMessage(targetId, accText, 'partial', userMessageId),
           )
           void invalidateMessages(queryClient, targetId)
           return { ok: true }
         }
 
         // 流结束但没有 done / error：不能把已收到的 delta 当成完整回复
-        if (!gotUserMessage) {
+        if (userMessageId === null) {
           void invalidateMessages(queryClient, targetId)
           return { ok: false, error: new ApiRequestError('NETWORK', 0) }
         }
         upsertMessage(
           queryClient,
           targetId,
-          localAssistantMessage(targetId, accText, 'error'),
+          localAssistantMessage(targetId, accText, 'error', userMessageId),
         )
         void invalidateMessages(queryClient, targetId)
         return { ok: true }

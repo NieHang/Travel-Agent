@@ -40,6 +40,7 @@ export function toMessageContract(row: MessageRow): Message {
     content: row.content,
     status: row.status,
     metadata: publicMetadata(row.metadata),
+    replyToMessageId: row.replyToMessageId ?? null,
     createdAt: row.createdAt.toISOString(),
   };
 }

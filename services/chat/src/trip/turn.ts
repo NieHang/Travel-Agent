@@ -58,18 +58,18 @@ export class TurnService {
     };
     let turn:
       | { status: 'unclaimed' }
-      | { status: 'preparing' | 'streaming'; userCreatedAt: Date }
+      | { status: 'preparing' | 'streaming'; userId: string; userCreatedAt: Date }
       | { status: 'saved' }
       | { status: 'settled'; message: Message } = { status: 'unclaimed' };
     let status: 'partial' | 'error' = 'partial';
     try {
       const user = await this.saveUserMessage(conversationId, describe(request.command, copy(state.locale), state), loaded, request.command);
-      turn = { status: 'preparing', userCreatedAt: user.createdAt };
+      turn = { status: 'preparing', userId: user.id, userCreatedAt: user.createdAt };
       const context = await this.context(conversationId, user.id);
       const current = new HumanMessage(user.content);
       context.addMessage(current);
       yield { type: 'start', userMessage: toMessageContract(user) };
-      turn = { status: 'streaming', userCreatedAt: user.createdAt };
+      turn = { status: 'streaming', userId: user.id, userCreatedAt: user.createdAt };
 
       // Compact before classifying, so every model call of this turn gets the compacted context.
       await context.maybeCompact(signal);
@@ -130,7 +130,7 @@ export class TurnService {
       signal.throwIfAborted();
       const c = copy(next.locale);
       const components = render(next, c);
-      const message = await this.saveTurn(conversationId, next, reply ?? stageMessage(next, c, command), components, user.createdAt,
+      const message = await this.saveTurn(conversationId, next, reply ?? stageMessage(next, c, command), components, { id: user.id, createdAt: user.createdAt },
         trace.started ? trace.finish(new Date().toISOString()) : undefined);
       turn = { status: 'saved' };
       yield { type: 'done', message, components, trip: toTripView(next, tripImages) };
@@ -142,7 +142,7 @@ export class TurnService {
     } finally {
       // Reached on abort, including when the consumer stops iterating: keep what was streamed.
       if (turn.status === 'preparing' || turn.status === 'streaming') {
-        const message = await this.saveAssistant(conversationId, text, status, turn.userCreatedAt, state,
+        const message = await this.saveAssistant(conversationId, text, status, { id: turn.userId, createdAt: turn.userCreatedAt }, state,
           trace.started ? trace.finish(new Date().toISOString()) : undefined);
         turn = { status: 'settled', message };
       }
@@ -212,10 +212,10 @@ export class TurnService {
     next: TripState,
     content: string,
     components: Component[],
-    userCreatedAt: Date,
+    user: { id: string; createdAt: Date },
     trace: TurnTrace | undefined,
   ): Promise<Message> {
-    const at = this.after(userCreatedAt);
+    const at = this.after(user.createdAt);
     const row = await this.prisma.$transaction(async (tx) => {
       const updated = await tx.conversation.updateMany({
         where: { id: conversationId, tripRevision: next.revision },
@@ -228,6 +228,7 @@ export class TurnService {
           role: 'ASSISTANT',
           content,
           status: 'complete',
+          replyToMessageId: user.id,
           createdAt: at,
           metadata: { components, revision: next.revision, ...(trace ? { trace } : {}) } as unknown as Prisma.InputJsonValue,
         },
@@ -241,11 +242,11 @@ export class TurnService {
     conversationId: string,
     content: string,
     status: 'partial' | 'error',
-    userCreatedAt: Date,
+    user: { id: string; createdAt: Date },
     state: TripState,
     trace: TurnTrace | undefined,
   ): Promise<Message> {
-    const at = this.after(userCreatedAt);
+    const at = this.after(user.createdAt);
     const row = await this.prisma.$transaction(async (tx) => {
       // Lock the row while checking ownership so a new claim cannot precede these components.
       const owned = await tx.conversation.updateMany({
@@ -256,7 +257,7 @@ export class TurnService {
         ? { components: render(state, copy(state.locale)), revision: state.revision + 1, ...(trace ? { trace } : {}) }
         : trace ? { trace } : undefined;
       return tx.message.create({
-        data: { conversationId, role: 'ASSISTANT', content, status, createdAt: at, metadata: metadata as Prisma.InputJsonValue | undefined },
+        data: { conversationId, role: 'ASSISTANT', content, status, replyToMessageId: user.id, createdAt: at, metadata: metadata as Prisma.InputJsonValue | undefined },
       });
     });
     this.remember(conversationId, content);

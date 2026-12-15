@@ -33,6 +33,7 @@ type MessageRow = {
   role: 'USER' | 'ASSISTANT';
   content: string;
   status: 'complete' | 'partial' | 'error';
+  replyToMessageId: string | null;
   createdAt: Date;
   metadata: unknown;
 };
@@ -99,6 +100,7 @@ function tables(db: Db, wrap: <T>(label: string, run: () => T) => unknown) {
           const row: MessageRow = {
             id: `m${db.nextId++}`,
             status: 'complete',
+            replyToMessageId: null,
             createdAt: new Date(),
             metadata: null,
             ...args.data,

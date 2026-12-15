@@ -62,8 +62,11 @@ function replyKeys(messages: Message[]): {
     let key = `m:${message.id}`
     if (message.role === 'USER') {
       lastUserId = message.id
-    } else if (lastUserId && !used.has(`reply:${lastUserId}`)) {
-      key = `reply:${lastUserId}`
+    } else {
+      const targetUserId = message.replyToMessageId ?? lastUserId
+      if (targetUserId && !used.has(`reply:${targetUserId}`)) {
+        key = `reply:${targetUserId}`
+      }
     }
     used.add(key)
     keys.push(key)
@@ -232,8 +235,11 @@ export const MessageList = memo(function MessageList({
  */
 function resumeCommand(messages: Message[], index: number, onCommand: (command: Command) => void) {
   const reply = messages[index]
-  const asked = messages[index - 1]
-  if (reply?.role !== 'ASSISTANT' || reply.status === 'complete' || asked?.role !== 'USER') return undefined
+  if (reply?.role !== 'ASSISTANT' || reply.status === 'complete') return undefined
+  const asked = reply.replyToMessageId
+    ? messages.find((m) => m.id === reply.replyToMessageId)
+    : messages[index - 1]
+  if (asked?.role !== 'USER') return undefined
   const command = CommandSchema.safeParse(asked.metadata?.command)
   return command.success ? () => onCommand(command.data) : undefined
 }

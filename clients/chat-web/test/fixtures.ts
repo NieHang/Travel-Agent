@@ -61,6 +61,7 @@ export function makeMessage(over: Partial<Message> = {}): Message {
     content: 'hello',
     status: 'complete',
     metadata: null,
+    replyToMessageId: null,
     createdAt: NOW,
     ...over,
   }

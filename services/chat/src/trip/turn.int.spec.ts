@@ -474,6 +474,31 @@ describe('TurnService', () => {
     const trace = TurnTraceSchema.parse((assistant.metadata as { trace: unknown }).trace);
     expect(trace.steps.map((step) => step.phase)).toEqual(['understanding', 'searching']);
     expect(assistant.metadata).toEqual({ trace });
+    const firstUser = await prisma.message.findFirstOrThrow({ where: { conversationId, role: 'USER', content: 'hello' } });
+    expect(assistant.replyToMessageId).toBe(firstUser.id);
+  });
+
+  it('persists replyToMessageId on complete, partial, and error assistant replies', async () => {
+    llm.classifications.push(planned({ destination: 'Tokyo' }));
+    const firstEvents = await send({ revision: 0, command: { type: 'message', text: 'Tokyo' } });
+    const firstStart = firstEvents.find((e) => e.type === 'start');
+    const firstDone = done(firstEvents);
+    expect(firstStart?.type).toBe('start');
+    expect(firstDone.message.replyToMessageId).toBe(firstStart?.type === 'start' ? firstStart.userMessage.id : null);
+
+    llm.classifications.push(chatted);
+    vi.spyOn(llm, 'respond').mockImplementationOnce(async function* () {
+      yield { type: 'text', delta: '' };
+      throw new Error('boom');
+    });
+    const errorEvents = await send({ revision: 1, command: { type: 'message', text: 'will fail' } });
+    const errorStart = errorEvents.find((e) => e.type === 'start');
+    const errorReply = errorEvents.find((e) => e.type === 'error');
+    expect(errorStart?.type).toBe('start');
+    expect(errorReply?.type).toBe('error');
+    if (errorStart?.type === 'start' && errorReply?.type === 'error') {
+      expect(errorReply.message?.replyToMessageId).toBe(errorStart.userMessage.id);
+    }
   });
 
   it('refuses a turn that loaded the state another turn then saved at the same revision', async () => {

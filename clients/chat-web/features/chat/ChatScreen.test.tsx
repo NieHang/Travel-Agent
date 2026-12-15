@@ -493,15 +493,16 @@ it('发送返回 CONVERSATION_NOT_FOUND：显示「找不到这段对话」', as
 it('点击停止：已生成部分保留并标注「已停止」', async () => {
   nav.path = '/chat/conv_1'
   const first = { items: [] as Message[], nextCursor: null }
+  const sent = userMsg({
+    conversationId: 'conv_1',
+    metadata: { command: { type: 'message', text: '里斯本 5 天' } },
+  })
   const partial = assistantMsg({
     id: 'a-server',
     conversationId: 'conv_1',
     content: '好的，我先',
     status: 'partial',
-  })
-  const sent = userMsg({
-    conversationId: 'conv_1',
-    metadata: { command: { type: 'message', text: '里斯本 5 天' } },
+    replyToMessageId: sent.id,
   })
   let afterStop = false
   server.use(

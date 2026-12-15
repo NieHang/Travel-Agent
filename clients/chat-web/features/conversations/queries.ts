@@ -33,6 +33,30 @@ type DeleteContext = { removed: Removed[] }
 
 const CONVERSATIONS_ROOT = ['conversations'] as const
 const MAX_RETRIES = 3
+const LOCAL_SYNC_WINDOW_MS = 10_000
+
+function mergePendingLocalMessages(
+  serverItems: Message[],
+  existing: Message[],
+): Message[] {
+  const pending = existing.filter((message) => {
+    if (!message.id.startsWith('local-')) return false
+    const replyTo = message.replyToMessageId
+    if (!replyTo) return false
+    return !serverItems.some(
+      (row) => row.role === 'ASSISTANT' && row.replyToMessageId === replyTo,
+    )
+  })
+  if (pending.length === 0) return serverItems
+  const merged = [...serverItems]
+  for (const local of pending) {
+    const anchorIndex = merged.findIndex(
+      (row) => row.id === local.replyToMessageId,
+    )
+    if (anchorIndex >= 0) merged.splice(anchorIndex, 0, local)
+  }
+  return merged
+}
 
 export const conversationsKey = (q: string) =>
   ['conversations', { q }] as const
@@ -78,20 +102,26 @@ export function useMessages(
     queryFn: async ({ pageParam, signal }) => {
       const page = await listMessages(id as string, { cursor: pageParam }, signal)
       if (pageParam !== undefined) return page
-      const existing = client.getQueryData<InfiniteData<Page<Message>>>(messagesKey(id))?.pages.flatMap(p => p.items) ?? []
-      const pending = existing.filter((message, index) => {
-        if (!message.id.startsWith('local-')) return false
-        const anchor = existing.slice(index + 1).find(row => row.role === 'USER')
-        const serverIndex = page.items.findIndex(row => row.id === anchor?.id)
-        return serverIndex <= 0 || page.items[serverIndex - 1].role !== 'ASSISTANT'
-      })
-      return { ...page, items: [...pending, ...page.items] }
+      const existing =
+        client
+          .getQueryData<InfiniteData<Page<Message>>>(messagesKey(id))
+          ?.pages.flatMap((p) => p.items) ?? []
+      return { ...page, items: mergePendingLocalMessages(page.items, existing) }
     },
     initialPageParam: undefined,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
     enabled: id !== null && !paused,
     staleTime: Infinity,
-    refetchInterval: (query) => !paused && query.state.data?.pages.some(page => page.items.some(message => message.id.startsWith('local-'))) ? 1000 : false,
+    refetchInterval: (query) => {
+      if (paused) return false
+      const now = Date.now()
+      const hasFreshLocal = query.state.data?.pages[0]?.items.some(
+        (message) =>
+          message.id.startsWith('local-') &&
+          now - Date.parse(message.createdAt) < LOCAL_SYNC_WINDOW_MS,
+      )
+      return hasFreshLocal ? 1000 : false
+    },
     retry: retryUnlessNotFound,
   })
 }

@@ -175,6 +175,91 @@ describe('useMessages', () => {
     await waitFor(() => expect(boom.result.current.isError).toBe(true))
     expect(failing).toBeGreaterThan(1)
   })
+
+  it('按 replyToMessageId 锚定并替换临时消息，不依赖相邻位置', async () => {
+    const u1 = makeMessage({ id: 'u1', role: 'USER', content: '第一问' })
+    const u2 = makeMessage({ id: 'u2', role: 'USER', content: '第二问' })
+    const a1 = makeMessage({
+      id: 'a1',
+      role: 'ASSISTANT',
+      content: '第一答',
+      replyToMessageId: 'u1',
+    })
+    const localU1 = makeMessage({
+      id: 'local-u1',
+      role: 'ASSISTANT',
+      status: 'partial',
+      content: '第一答（临时）',
+      replyToMessageId: 'u1',
+      createdAt: new Date().toISOString(),
+    })
+
+    let serverItems = [u2, u1]
+    server.use(
+      http.get(apiUrl('/api/conversations/c1/messages'), () =>
+        HttpResponse.json({ items: serverItems, nextCursor: null }),
+      ),
+    )
+
+    const { Wrapper, queryClient } = createWrapper()
+    queryClient.setQueryData(messagesKey('c1'), {
+      pages: [{ items: [localU1, u1], nextCursor: null }],
+      pageParams: [undefined],
+    })
+    void queryClient.invalidateQueries({ queryKey: messagesKey('c1') })
+
+    const { result } = renderHook(() => useMessages('c1'), { wrapper: Wrapper })
+    // 即使新用户消息 u2 已在最前面，local-u1 仍紧跟 u1（新到旧顺序为 u2 -> local-u1 -> u1）
+    await waitFor(() =>
+      expect(result.current.data?.pages[0].items.map((m) => m.id)).toEqual([
+        'u2',
+        'local-u1',
+        'u1',
+      ]),
+    )
+
+    // 服务端落库 a1（带 replyToMessageId: u1）后，即使不紧挨 u1，local-u1 也被替换掉
+    serverItems = [u2, a1, u1]
+    await act(() => result.current.refetch())
+    await waitFor(() =>
+      expect(result.current.data?.pages[0].items.map((m) => m.id)).toEqual([
+        'u2',
+        'a1',
+        'u1',
+      ]),
+    )
+  })
+
+  it('超时未落库的本地临时消息停止轮询', async () => {
+    const u1 = makeMessage({ id: 'u1', role: 'USER', content: '第一问' })
+    const staleLocal = makeMessage({
+      id: 'local-u1',
+      role: 'ASSISTANT',
+      status: 'partial',
+      content: '已过期临时消息',
+      replyToMessageId: 'u1',
+      createdAt: new Date(Date.now() - 20_000).toISOString(),
+    })
+    let calls = 0
+    server.use(
+      http.get(apiUrl('/api/conversations/c1/messages'), () => {
+        calls += 1
+        return HttpResponse.json({ items: [u1], nextCursor: null })
+      }),
+    )
+
+    const { Wrapper, queryClient } = createWrapper()
+    queryClient.setQueryData(messagesKey('c1'), {
+      pages: [{ items: [staleLocal, u1], nextCursor: null }],
+      pageParams: [undefined],
+    })
+    void queryClient.invalidateQueries({ queryKey: messagesKey('c1') })
+
+    renderHook(() => useMessages('c1'), { wrapper: Wrapper })
+    await waitFor(() => expect(calls).toBe(1))
+    await new Promise((r) => setTimeout(r, 1250))
+    expect(calls).toBe(1)
+  })
 })
 
 describe('useRenameConversation', () => {

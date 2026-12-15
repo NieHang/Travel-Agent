@@ -20,6 +20,7 @@ export const MessageSchema = z.object({
   content: z.string(),
   status: z.enum(['complete', 'partial', 'error']),
   metadata: MessageMetadataSchema.nullable(),
+  replyToMessageId: z.string().nullable().optional(),
   createdAt: z.string().datetime(),
 });
 export type Message = z.infer<typeof MessageSchema>;
