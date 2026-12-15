@@ -209,7 +209,6 @@ describe('useMessages', () => {
     void queryClient.invalidateQueries({ queryKey: messagesKey('c1') })
 
     const { result } = renderHook(() => useMessages('c1'), { wrapper: Wrapper })
-    // 即使新用户消息 u2 已在最前面，local-u1 仍紧跟 u1（新到旧顺序为 u2 -> local-u1 -> u1）
     await waitFor(() =>
       expect(result.current.data?.pages[0].items.map((m) => m.id)).toEqual([
         'u2',
@@ -218,7 +217,6 @@ describe('useMessages', () => {
       ]),
     )
 
-    // 服务端落库 a1（带 replyToMessageId: u1）后，即使不紧挨 u1，local-u1 也被替换掉
     serverItems = [u2, a1, u1]
     await act(() => result.current.refetch())
     await waitFor(() =>

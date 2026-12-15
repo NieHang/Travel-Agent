@@ -1,7 +1,7 @@
 # ToDoList：已知问题与待办
 
-更新日期：2026-11-18（Asia/Shanghai）
-分析基线：`origin/main` 806b283，加上分支 `chore/review-fixes` 的改动
+更新日期：2026-12-15（Asia/Shanghai）
+分析基线：`origin/main` 43dac53，加上分支 `fix/p1-p2-todos` 的改动
 
 本文整理认证、对话、行程流程与面板中仍未解决的问题。依据为代码静态检查与相关测试，未做线上复现。验收标准是待完成工作的目标，不代表已经验证。
 
@@ -13,55 +13,15 @@
 
 - **TODO-01 实验接口越权**：LangChain 演示接口（`/requirement/extract`、`/api/langchain/*`、`/api/memory`、`/api/files`、`/api/embedding`、`/api/agents`、`/api/advanced`）默认不再注册，只有设置 `LLM_DEMO_ROUTES=1` 才挂载，生产环境开启该变量会拒绝启动。
 - **TODO-02 发送幂等**、**TODO-03 同会话并发**：每次发送带上 `revision`，服务端在事务里认领该 revision（`services/chat/src/trip/turn.ts`）。重复提交、断线重试和多标签页并发都只有一个请求认领成功，其余返回 409；认领存在数据库里，多实例同样生效。
+- **TODO-04 本地消息与服务端消息的对应关系**：`Message` 表与 `@autix/contracts` 增加 `replyToMessageId`，助手回复落库时记录对应用户消息 ID；`useMessages` 按 `replyToMessageId` 精确锚定与替换本地占位消息并限制 10 秒轮询窗口，`MessageList` 优先按 `replyToMessageId` 匹配 key 与重试命令。
+- **TODO-05 进程崩溃后的生成恢复**：`Conversation` 记录 `tripClaimedAt` 与 `tripClaimMessageId`，`saveTurn` / `saveAssistant` 按 `tripClaimMessageId` 校验所有权；`TurnService.load` 与 `ConversationsService.listMessages` 对超过 3 分钟的失联认领执行幂等收敛，生成单条带当前阶段可操作组件的 `error` 助手消息并清空认领标记。
+- **TODO-06 「保存行程」的含义**：行程状态已随每轮对话自动落库，且短期无独立跨会话保存/导出需求，已移除仅弹“即将上线”提示的 `SaveTripButton` 及相关死属性与文案。
 - **TODO-07 模型上下文**：`TurnService` 为每个会话维护 `ContextManager`，超出预算时压缩；出行条件保存在行程状态里，每轮都随状态传给模型，不依赖历史条数。
 - **TODO-08 JSON 响应校验**：`api(path, schema, init)` 在 API 边界按 contracts 的 Schema 解析响应，不符合契约时抛 `INTERNAL_ERROR` 并保留 status。
+- **TODO-09 区分认证刷新失败与临时网络故障**：`AuthState` 新增可恢复的 `error(network | server)` 态；凭证失效或重用时退出为 `guest`，冷启动遇网络/5xx 故障在 `AuthGate` 提供手动重试且不跳登录页，已登录态遇临时刷新故障保留会话与缓存并向上抛真实错误，登出与切换账号仍通过 `generation` 优先于在途重试。
 - **TODO-10 需求抽取**：旧的需求分析发送路径（`ChatService`）已删除，消息只走行程流程。
-
-## P1：对话可靠性与旅行产品闭环
-
-### [ ] TODO-05 进程崩溃后的生成恢复
-
-- **现状与影响**：停止和失败时，`TurnService.run()` 的 `finally` 会保存已流出的文字并结束认领。进程崩溃时 `finally` 不执行：revision 已加一但行程状态没写入，用户消息没有对应回复，已显示的文字丢失。重新加载后，最后一条助手消息的 revision 落后于当前 revision，它的按钮和表单都变成只读，用户只能输入文字继续。
-- **建议**：定义失联认领的判定（如认领时间加超时），在下次读取状态时把它收敛为一条 `error` 助手消息并重新渲染当前组件；视需要为流出的文字保存检查点。
-- **验收**：模拟进程在流式输出中终止并重启后，会话收敛到明确状态，当前步骤的组件可以操作，界面不会永久等待。
-- **代码**：`services/chat/src/trip/turn.ts`、`services/chat/prisma/schema.prisma`。
-
-### [ ] TODO-06 「保存行程」的含义
-
-- **现状与影响**：行程面板已改为读取服务端行程状态，预订链接来自酒店结果。「保存行程」按钮仍只弹出“即将上线”提示；行程状态本来就随会话自动保存，按钮的用途对用户不明确。
-- **建议**：先确定保存的含义（例如跨会话的行程列表、导出或分享），再设计接口；若短期没有计划，移除按钮。
-- **验收**：按钮要么完成明确的动作并能在重新登录后找回结果，要么不再出现。
-- **代码**：`clients/chat-web/features/panels/TripPanels.tsx`（`SaveTripButton`）、`clients/chat-web/features/chat/ChatScreen.tsx`。
-
-## P2：接口一致性、体验与维护性
-
-### [ ] TODO-04 本地消息与服务端消息的对应关系
-
-- **现状与影响**：流式事件已直接返回落库后的用户消息（`start`）和助手消息（`done` / `error`）。但流进行中历史被重新拉取时，`useMessages` 仍按“下一条用户消息之前是否紧挨一条助手消息”判断本地临时消息是否已落库，并为此每秒轮询；数据库里助手消息也没有指向其用户消息的字段，只靠创建时间排序。
-- **建议**：给助手消息记录它回复的用户消息 ID（或用 revision 关联），前端按 ID 替换临时消息，去掉按相邻位置的推断。
-- **验收**：并发、重试和停止后再刷新，临时消息的替换不依赖消息相邻关系，并有对应测试。
-- **代码**：`clients/chat-web/features/conversations/queries.ts`（`useMessages`）、`services/chat/prisma/schema.prisma`、`services/chat/src/trip/turn.ts`。
-
-### [ ] TODO-09 区分认证刷新失败与临时网络故障
-
-- **现状与影响**：`runRefresh()` 的任何失败都会把状态置为 guest，网络异常也一样。短暂断网或后端临时不可用会表现为退出登录。
-- **建议**：区分凭证失效、Token 重用、网络故障和服务端临时故障；明确可恢复状态与重试策略，保持账号切换和登出优先于迟到请求的现有保证。
-- **验收**：凭证失效或重用时正确退出；临时网络故障得到可恢复的反馈；重试不能覆盖用户主动登出或切换账号。
-- **代码**：`clients/chat-web/features/auth/refresh.ts`、`clients/chat-web/features/auth/auth-store.ts`。
-
-### [ ] TODO-11 拆分聊天流与缓存协调逻辑
-
-- **现状与影响**：`ChatScreen.tsx`（约 400 行）同时负责创建会话、发送、错误反馈与视图协调；`use-chat-stream.ts`（约 290 行）同时处理读流、事件、认证变化、中止和缓存写入。新增恢复类功能时维护成本会继续增长。
-- **建议**：按职责提取事件状态转换与缓存协调；保留现有 Hook 的入口，不按文件长度机械拆分。
-- **验收**：拆分前后行为一致，继续覆盖停止、切换会话、切换账号、迟到分页和临时消息对齐。
-- **代码**：`clients/chat-web/features/chat/use-chat-stream.ts`、`clients/chat-web/features/chat/ChatScreen.tsx`。
-
-### [ ] TODO-12 加固长连接传输
-
-- **现状与影响**：`ChatController.send()` 写 SSE 时没有心跳，也不等待 `res.write()` 的背压。模型调用工具时可能长时间没有输出，代理可能因空闲超时断开连接。
-- **建议**：结合实际部署链路定义心跳、超时、背压及代理缓冲策略，保持连接关闭时取消模型调用的现有行为。
-- **验收**：长时间无文本输出和慢客户端场景下，连接按规则保持或结束；在实际代理配置下验证流式输出。
-- **代码**：`services/chat/src/chat/chat.controller.ts`。
+- **TODO-11 拆分聊天流与缓存协调逻辑**：将流式缓存协调集中到 `features/chat/message-cache.ts`，从 `ChatScreen.tsx` 提取 `useConversationSwitch` 与 `useTurnSubmit`，保留 `useChatStream` 与 `ChatScreen` 原有入口。
+- **TODO-12 加固长连接传输**：`ChatController.send()` 输出 `Cache-Control: no-cache, no-transform` 与 `X-Accel-Buffering: no`，启动 15 秒 `: ping` 注释心跳并在背压期间暂停，按 `res.write` 返回值等待 `drain` 并设置 60 秒慢客户端超时中止。
 
 ## P3：按需求推进的能力与架构决策
 
@@ -104,7 +64,4 @@
 
 ## 建议推进顺序
 
-1. TODO-05、TODO-06：补齐崩溃恢复，确定「保存行程」的去留。
-2. TODO-04、TODO-09、TODO-12：消息对应关系、认证故障区分和长连接。
-3. TODO-11 在 TODO-04 之后做，避免先拆后改。
-4. TODO-13～17 在需求或测量结果支持时再实施。
+1. P1 与 P2 条目均已解决；P3（TODO-13～17）在需求或测量结果支持时再实施。

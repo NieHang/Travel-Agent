@@ -22,10 +22,6 @@ const tripImages = { place: stopImageLookup(library.values()), cover: coverImage
 
 export const DEFAULT_STALE_CLAIM_MS = 3 * 60_000;
 
-/**
- * Settles an expired revision claim left behind by a crashed turn: clears the claim marker
- * under the conversation row lock and appends one error reply carrying active stage components.
- */
 export async function settleStaleTripClaim(
   prisma: PrismaService,
   conversationId: string,

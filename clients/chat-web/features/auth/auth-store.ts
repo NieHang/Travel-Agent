@@ -59,7 +59,6 @@ export const authStore = {
     authStore.setGuest(reason)
     return true
   },
-  /** 临时网络/服务端故障：仅在未登录启动态置为 error；已登录态保持 authed 以免清空缓存。 */
   setTransientErrorIfCurrent(expected: number, reason: AuthErrorReason): boolean {
     if (generation !== expected) return false
     if (state.status === 'authed') return true

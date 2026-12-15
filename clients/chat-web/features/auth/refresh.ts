@@ -62,7 +62,6 @@ async function runRefresh(): Promise<RefreshOutcome> {
       if (!isRetryableRefreshError(error)) {
         throw error
       }
-      // 多标签页并发刷新或短暂网络/服务端抖动：等一会再试一次
       await new Promise((resolve) => setTimeout(resolve, REFRESH_RETRY_DELAY_MS))
       if (authStore.getGeneration() !== generation) {
         return { status: 'superseded' }
@@ -94,7 +93,6 @@ async function runRefresh(): Promise<RefreshOutcome> {
   }
 }
 
-/** 单飞。按结果区分登录成功、凭证失效、临时故障与被外部切换取代，不抛错。 */
 export function refreshSession(): Promise<RefreshOutcome> {
   inflight ??= runRefresh().finally(() => {
     inflight = null
@@ -102,7 +100,6 @@ export function refreshSession(): Promise<RefreshOutcome> {
   return inflight
 }
 
-/** 启动期幂等刷新；若遇临时网络/服务端故障则允许后续手动重试。 */
 export function bootstrapAuth(): Promise<void> {
   bootstrap ??= refreshSession().then((outcome) => {
     if (outcome.status === 'transient_error') {

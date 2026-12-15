@@ -15,7 +15,6 @@ const TAB_ICONS: Record<SheetTab, LucideIcon> = {
   hotspots: Flame,
 }
 
-/** The mobile sheet's trip: tile tabs under the cover. */
 export function MobileTrip(props: Omit<LiveTripPanelsProps, 'tab' | 'tabs' | 'onOpenChecklist'>) {
   const t = useTranslations('panels')
   const [tab, setTab] = useState<SheetTab>('plan')

@@ -541,7 +541,6 @@ describe('TurnService', () => {
       data: { conversationId, role: 'USER', content: 'crash turn', metadata: { command: { type: 'message', text: 'crash turn' } } },
     });
 
-    // Fresh claim younger than TTL must not be reaped.
     await prisma.conversation.update({
       where: { id: conversationId },
       data: { tripRevision: 2, tripClaimedAt: new Date(), tripClaimMessageId: crashedUser.id },
@@ -549,7 +548,6 @@ describe('TurnService', () => {
     expect(await settleStaleTripClaim(prisma, conversationId)).toBe(false);
     expect(await prisma.message.count({ where: { conversationId, replyToMessageId: crashedUser.id } })).toBe(0);
 
-    // Backdate past TTL to simulate a process crash that skipped finally.
     await prisma.conversation.update({
       where: { id: conversationId },
       data: { tripClaimedAt: new Date(Date.now() - DEFAULT_STALE_CLAIM_MS - 1_000) },
@@ -571,7 +569,6 @@ describe('TurnService', () => {
     expect(conv.tripClaimedAt).toBeNull();
     expect(conv.tripClaimMessageId).toBeNull();
 
-    // User can immediately continue from revision 2.
     llm.classifications.push(chatted);
     const continued = done(await send({ revision: 2, command: { type: 'message', text: 'follow-up' } }));
     expect(continued.message.metadata).toMatchObject({ revision: 3, components: previous.components });
@@ -596,14 +593,12 @@ describe('TurnService', () => {
     expect(startEvent).toMatchObject({ type: 'start' });
     const zombieUserId = startEvent && startEvent.type === 'start' ? startEvent.userMessage.id : '';
 
-    // Simulate TTL expiry and recovery while zombie is still suspended.
     await prisma.conversation.update({
       where: { id: conversationId },
       data: { tripClaimedAt: new Date(Date.now() - DEFAULT_STALE_CLAIM_MS - 1_000) },
     });
     expect(await settleStaleTripClaim(prisma, conversationId)).toBe(true);
 
-    // Unblock zombie: saveTurn must fail ownership and saveAssistant must reuse the single error reply.
     release();
     const tail: TripStreamEvent[] = [];
     for await (const e of zombie) tail.push(e);
