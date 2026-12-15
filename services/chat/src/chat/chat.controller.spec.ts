@@ -35,6 +35,10 @@ function fakeResponse(state: { destroyed?: boolean; writeResult?: boolean } = {}
     end: () => {
       res.ended = true;
     },
+    destroy: vi.fn(() => {
+      res.destroyed = true;
+      return res;
+    }),
   });
   return res;
 }
@@ -160,6 +164,7 @@ describe('ChatController.send', () => {
     await vi.advanceTimersByTimeAsync(SSE_DRAIN_TIMEOUT_MS);
     await pending;
     expect(aborted).toBe(true);
+    expect(res.destroy).toHaveBeenCalledTimes(1);
     expect(res.listenerCount('drain')).toBe(0);
     expect(res.listenerCount('close')).toBe(0);
   });

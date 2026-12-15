@@ -43,6 +43,7 @@ function waitForDrain(res: Response, abort: AbortController): Promise<void> {
     const timer = setTimeout(() => {
       cleanup();
       abort.abort();
+      res.destroy();
       resolve();
     }, SSE_DRAIN_TIMEOUT_MS);
     res.once('drain', onDrain);
@@ -101,6 +102,7 @@ export class ChatController {
         const timer = setTimeout(() => {
           heartbeatDrain.clear?.();
           abort.abort();
+          res.destroy();
         }, SSE_DRAIN_TIMEOUT_MS);
         const onDrain = () => {
           heartbeatDrain.clear?.();
